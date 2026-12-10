@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initialState, execute, reconcile, score } from "../src/lib/classroom";
+import {
+  initialState,
+  execute,
+  reconcile,
+  score,
+  projectedRoundScore,
+} from "../src/lib/classroom";
 test("all ideology thresholds and partial bonuses", () => {
   const s = initialState();
   for (const [name, res, partial, full] of [
@@ -64,6 +70,9 @@ test("tribute transfers add together and score after transfer", () => {
     c.master = "UK";
     c.econ = 2;
   }
+  assert.equal(score(master, s), 1);
+  assert.equal(projectedRoundScore(master, s), 3);
+  assert.equal(master.econ, 8);
   const next = reconcile(s, 1001);
   assert.equal(next.countries.find((c) => c.name === "UK")!.econ, 10);
   assert.equal(next.summaries[0].scores.UK, 3);
@@ -97,4 +106,17 @@ test("occupied recovery failure still consumes cost and order", () => {
   assert.equal(next.master, "Japan");
   assert.equal(next.used, 1);
   assert.equal(next.pol, before - 2);
+});
+test("three allies still earn one additional point in a ten-country room", () => {
+  const s = initialState();
+  s.countries = s.countries.slice(0, 10);
+  const c = s.countries.find((country) => country.name === "UK")!;
+  const before = score(c, s);
+  s.alliances = [
+    ["UK", "France"],
+    ["UK", "USA"],
+  ];
+  assert.equal(score(c, s), before);
+  s.alliances.push(["UK", "Poland"]);
+  assert.equal(score(c, s), before + 1);
 });

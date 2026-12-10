@@ -11,13 +11,12 @@ import {
   type Lang,
   type ActionId,
 } from "@/lib/presentation";
-import { BUILD_RULES } from "@/lib/rules";
 import type { Country, State } from "@/lib/classroom";
 const GROUPS = [
-  copy("Develop your country", "国を発展させる"),
-  copy("Work with other countries", "他国と協力する"),
-  copy("Military and intelligence", "軍事と諜報"),
-  copy("Your country’s special power", "国の特殊能力"),
+  copy("Develop", "発展"),
+  copy("Treaties", "条約"),
+  copy("Security", "安全保障"),
+  copy("Special power", "特殊能力"),
 ];
 export default function ActionCards({
   state: s,
@@ -63,73 +62,61 @@ export default function ActionCards({
           </button>
         ))}
       </nav>
-      {GROUPS.map((g, index) => {
-        const list = ACTIONS.filter(
-          (a) =>
-            a.group === index &&
-            (c.master
-              ? ["REBUILD", "RESIST"].includes(a.id)
-              : !["REBUILD", "RESIST"].includes(a.id)),
-        );
-        if (!list.length || index !== activeGroup) return null;
-        return (
-          <section key={index}>
-            <h2>{text(lang, g)}</h2>
-            <div className="decision-grid">
-              {list.map((a) => {
-                const theme = themeFor(a.id, c.name, s.round),
-                  reason = unavailable(s, c, a.id, lang),
-                  rule = BUILD_RULES[a.id];
-                return (
-                  <article
-                    className={"decision-card " + (reason ? "unavailable" : "")}
-                    key={a.id}
-                  >
-                    <Image
-                      src={"/art/" + (theme?.art ?? a.art) + ".webp"}
-                      alt={text(lang, theme?.title ?? a.title)}
-                      width={480}
-                      height={240}
-                    />
-                    <div className="decision-content">
-                      {theme && (
-                        <span className="card-category">
-                          {text(lang, a.title)}
-                        </span>
-                      )}
-                      <h3>{text(lang, theme?.title ?? a.title)}</h3>
-                      <p>{text(lang, a.purpose)}</p>
-                      <p className="card-cost">{costText(a.id, c, lang)}</p>
-                      <p className="card-result">{text(lang, a.result)}</p>
-                      {rule && (
-                        <small>
-                          {text(
-                            lang,
-                            copy(
-                              `${(11 - rule.threshold) * 10}% chance to gain 2; otherwise gain 1.`,
-                              `${(11 - rule.threshold) * 10}%で2獲得。それ以外は1獲得。`,
-                            ),
-                          )}
-                        </small>
-                      )}
-                      {reason && <p className="availability">{reason}</p>}
-                      <button
-                        disabled={disabled || !!reason}
-                        onClick={() => onChoose(a.id)}
-                      >
-                        {text(
-                          lang,
-                          copy("Review this decision", "この行動を確認"),
+      {available
+        .filter(({ index }) => index === activeGroup)
+        .map(({ g, index, list }) => {
+          return (
+            <section key={index} aria-label={text(lang, g)}>
+              <div className="decision-grid">
+                {list.map((a, cardIndex) => {
+                  const theme = themeFor(a.id, c.name, s.round),
+                    reason = unavailable(s, c, a.id, lang);
+                  return (
+                    <article
+                      className={
+                        "decision-card " + (reason ? "unavailable" : "")
+                      }
+                      key={a.id}
+                    >
+                      <Image
+                        src={"/art/" + (theme?.art ?? a.art) + ".webp"}
+                        alt=""
+                        width={480}
+                        height={240}
+                        sizes="(max-width: 760px) 100vw, 480px"
+                        loading={cardIndex === 0 ? "eager" : undefined}
+                      />
+                      <div className="decision-content">
+                        <h3>
+                          <button
+                            className="decision-title"
+                            disabled={disabled || !!reason}
+                            onClick={() => onChoose(a.id)}
+                          >
+                            {text(lang, a.title)}{" "}
+                            <span aria-hidden="true">→</span>
+                          </button>
+                        </h3>
+                        {theme && (
+                          <p className="card-category">
+                            {text(lang, theme.title)}
+                          </p>
                         )}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
+                        <p className="card-cost">
+                          {costText(a.id, c, lang)}{" "}
+                          <span className="card-result">
+                            {text(lang, a.result)}
+                          </span>
+                        </p>
+                        {reason && <p className="availability">{reason}</p>}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
     </div>
   );
 }

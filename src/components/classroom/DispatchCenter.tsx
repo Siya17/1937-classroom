@@ -3,10 +3,15 @@ import {
   copy,
   countryName,
   costText,
-  unavailable,
+  friendlyError,
   type Lang,
 } from "@/lib/presentation";
-import type { State, Country, Command } from "@/lib/classroom";
+import {
+  treatyAcceptanceError,
+  type State,
+  type Country,
+  type Command,
+} from "@/lib/classroom";
 export default function DispatchCenter({
   state: s,
   country: c,
@@ -55,21 +60,19 @@ export default function DispatchCenter({
         {s.proposals
           .slice()
           .reverse()
+          .sort(
+            (a, b) =>
+              Number(b.status === "PENDING") - Number(a.status === "PENDING"),
+          )
           .map((p) => {
             const from = s.countries.find((c) => c.name === p.from)!,
               to = s.countries.find((c) => c.name === p.to)!,
-              incoming = p.to === c?.name,
-              reason =
-                (unavailable(s, from, p.kind, lang, to)
-                  ? countryName(from.name, lang) +
-                    ": " +
-                    unavailable(s, from, p.kind, lang, to)
-                  : "") ||
-                (unavailable(s, to, p.kind, lang, from)
-                  ? countryName(to.name, lang) +
-                    ": " +
-                    unavailable(s, to, p.kind, lang, from)
-                  : "");
+              incoming = p.to === c?.name;
+            const problem =
+              p.status === "PENDING" && incoming
+                ? treatyAcceptanceError(s, from, to, p.kind)
+                : null;
+            const reason = problem ? friendlyError(problem, lang) : "";
             return (
               <article
                 className={"dispatch " + (selected === p.id ? "highlight" : "")}
@@ -100,7 +103,7 @@ export default function DispatchCenter({
                         "双方が政治力1を獲得し、同盟国になります。同盟1国につき2、最大4の援軍を得られます。",
                       )}
                 </p>
-                {incoming && (
+                {incoming && p.status === "PENDING" && (
                   <button onClick={() => onRead("offer:" + p.id)}>
                     {read.includes("offer:" + p.id)
                       ? L("Read", "確認済み")
@@ -109,7 +112,7 @@ export default function DispatchCenter({
                 )}
                 {p.status === "PENDING" && incoming && (
                   <>
-                    <p className="availability">{reason}</p>
+                    {reason && <p className="availability">{reason}</p>}
                     <div className="controls">
                       <button
                         className="primary"

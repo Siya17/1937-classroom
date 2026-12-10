@@ -18,6 +18,7 @@ import {
   type Command,
 } from "@/lib/classroom";
 import { INITIAL_COUNTRIES } from "@/lib/gameEngine";
+import { BUILD_RULES } from "@/lib/rules";
 export default function ActionReview({
   state: s,
   country: c,
@@ -43,7 +44,8 @@ export default function ActionReview({
     t = s.countries.find((c) => c.name === target),
     reason = unavailable(s, c, action, lang, t),
     L = (en: string, ja: string) => text(lang, copy(en, ja)),
-    theme = themeFor(action, c.name, s.round);
+    theme = themeFor(action, c.name, s.round),
+    build = BUILD_RULES[action];
   return (
     <section
       id="action-review"
@@ -53,18 +55,11 @@ export default function ActionReview({
     >
       <div className="panel-body">
         <div className="section-heading">
-          <h2>{text(lang, theme?.title ?? a.title)}</h2>
+          <h2>{text(lang, a.title)}</h2>
           <button onClick={onClose}>{L("Close review", "確認を閉じる")}</button>
         </div>
+        {theme && <p className="card-category">{text(lang, theme.title)}</p>}
         <p>{text(lang, a.purpose)}</p>
-        {theme && (
-          <p>
-            {L(
-              "The story changes each round. This is still the same development action.",
-              "物語はラウンドごとに変わりますが、行動の効果は同じです。",
-            )}
-          </p>
-        )}
         {a.target && (
           <label>
             {L("Choose another country", "相手の国を選ぶ")}
@@ -104,11 +99,19 @@ export default function ActionReview({
                 )
               : text(lang, a.result)}
           </p>
+          {build && (
+            <p>
+              {L(
+                `${(11 - build.threshold) * 10}% chance to gain 2; otherwise gain 1.`,
+                `${(11 - build.threshold) * 10}%で2獲得。それ以外は1獲得。`,
+              )}
+            </p>
+          )}
           {["TRADE", "ALLIANCE"].includes(action) && (
             <p>
               {L(
-                "Neither team pays when you send this. Both pay only if the other team accepts. Acceptance checks both teams’ remaining actions and resources again.",
-                "送信時は双方とも消費しません。相手の承認時に双方が消費します。その時点の行動回数と資源を再確認します。",
+                "Sending reserves nothing. Both teams need an action and enough diplomatic influence when the other team accepts.",
+                "送信時に行動や資源は確保されません。承認時に双方の残り行動と外交力が必要です。",
               )}
             </p>
           )}

@@ -106,9 +106,8 @@ test("accept revalidates resources without partial mutation", () => {
 test("only one trade per pair per round", () => {
   let s = act(running(), { type: "PROPOSE", action: "TRADE", target: "UK" });
   s = act(s, { type: "ACCEPT", proposalId: s.proposals[0].id }, "UK");
-  s = act(s, { type: "PROPOSE", action: "TRADE", target: "UK" });
   assert.throws(
-    () => act(s, { type: "ACCEPT", proposalId: s.proposals[1].id }, "UK"),
+    () => act(s, { type: "PROPOSE", action: "TRADE", target: "UK" }),
     /Already traded/,
   );
 });

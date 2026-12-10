@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Lang } from "./presentation";
 export function usePreference<T>(
   key: string,
   fallback: T,
@@ -46,4 +47,11 @@ export function usePreference<T>(
     update,
     stored.key === key,
   ];
+}
+export function useLanguage() {
+  const [lang, setLang] = usePreference<Lang>("1937-language", "dual");
+  useEffect(() => {
+    document.documentElement.lang = lang === "ja" ? "ja" : "en";
+  }, [lang]);
+  return [lang, setLang] as const;
 }

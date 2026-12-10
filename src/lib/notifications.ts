@@ -1,12 +1,28 @@
 import type { State } from "./classroom";
-import { copy, countryName, text, type Lang } from "./presentation";
+import { EVENT_DECK } from "./gameEngine";
+import { copy, countryName, readable, text, type Lang } from "./presentation";
 export type Notice = {
   id: string;
   message: string;
+  headline?: string;
   proposalId?: string;
-  kind: "offer" | "event";
+  kind: "offer" | "reply" | "news" | "round" | "event";
 };
 export function getNotices(s: State, country: string, lang: Lang): Notice[] {
+  const worldEvent = EVENT_DECK.find((event) => event.code === s.event);
+  const description =
+    worldEvent && readable(copy(worldEvent.desc_en, worldEvent.desc_ja));
+  const news: Notice[] =
+    worldEvent && description && ["RUNNING", "PAUSED"].includes(s.phase)
+      ? [
+          {
+            id: "news:" + s.round,
+            kind: "news",
+            headline: text(lang, copy(worldEvent.name_en, worldEvent.name_ja)),
+            message: text(lang, description),
+          },
+        ]
+      : [];
   const offers = s.proposals
     .filter((p) => p.to === country && p.status === "PENDING")
     .map((p) => ({
@@ -26,33 +42,35 @@ export function getNotices(s: State, country: string, lang: Lang): Notice[] {
   const replies: Notice[] = s.proposals
     .filter(
       (p) =>
-        p.from === country &&
         p.round === s.round &&
-        ["ACCEPTED", "DECLINED"].includes(p.status),
+        ((p.from === country && ["ACCEPTED", "DECLINED"].includes(p.status)) ||
+          (p.to === country && p.status === "CANCELLED")),
     )
     .map((p) => ({
       id: "reply:" + p.id + ":" + p.status,
       proposalId: p.id,
-      kind: "event",
+      kind: "reply",
       message:
-        countryName(p.to, lang) +
+        countryName(p.status === "CANCELLED" ? p.from : p.to, lang) +
         " " +
         text(
           lang,
           p.status === "ACCEPTED"
             ? copy("accepted your proposal.", "が提案を承認しました。")
-            : copy("declined your proposal.", "が提案を拒否しました。"),
+            : p.status === "CANCELLED"
+              ? copy("withdrew the proposal.", "が提案を取り消しました。")
+              : copy("declined your proposal.", "が提案を拒否しました。"),
         ),
     }));
   const events = s.events
     .filter((e) => e.round === s.round)
-    .flatMap((e) => {
+    .flatMap<Notice>((e) => {
       const change = e.changes?.find((c) => c.country === country);
       if (e.category === "ROUND")
         return [
           {
             id: "event:" + e.sequence,
-            kind: "event" as const,
+            kind: "round" as const,
             message: text(
               lang,
               copy(
@@ -104,9 +122,34 @@ export function getNotices(s: State, country: string, lang: Lang): Notice[] {
             ),
           },
         ];
+      if (
+        change &&
+        e.command?.target === country &&
+        (e.command.action === "SPY" || e.command.type === "ADJUST")
+      )
+        return [
+          {
+            id: "event:" + e.sequence,
+            kind: "event" as const,
+            message: text(
+              lang,
+              e.command.type === "ADJUST"
+                ? copy(
+                    "Your teacher adjusted your country’s resources or points.",
+                    "教員が自国の資源または得点を調整しました。",
+                  )
+                : copy(
+                    "Another country’s action changed your resources.",
+                    "他国の行動で自国の資源が変わりました。",
+                  ),
+            ),
+          },
+        ];
       return [];
     });
   return Array.from(
-    new Map([...offers, ...replies, ...events].map((n) => [n.id, n])).values(),
+    new Map(
+      [...offers, ...replies, ...news, ...events].map((n) => [n.id, n]),
+    ).values(),
   );
 }

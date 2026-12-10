@@ -2,8 +2,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api, ServerError } from "@/lib/client";
-import { usePreference } from "@/lib/preferences";
-import { PHASE_NAMES, type Command, type Event } from "@/lib/classroom";
+import { useLanguage, usePreference } from "@/lib/preferences";
+import {
+  PHASE_NAMES,
+  projectedRoundScore,
+  type Command,
+  type Event,
+} from "@/lib/classroom";
 import { EVENT_DECK } from "@/lib/gameEngine";
 import {
   countryName,
@@ -11,19 +16,23 @@ import {
   text,
   copy,
   friendlyError,
+  goals,
   readable,
   type Lang,
   type Resource,
   type ActionId,
 } from "@/lib/presentation";
-import { getNotices } from "@/lib/notifications";
+import { getNotices, type Notice } from "@/lib/notifications";
 import type { RoomView } from "@/lib/view";
 import CountryDossier from "@/components/classroom/CountryDossier";
 import ActionCards from "@/components/classroom/ActionCards";
 import ActionReview from "@/components/classroom/ActionReview";
 import DispatchCenter from "@/components/classroom/DispatchCenter";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
-import TeacherControls from "@/components/classroom/TeacherControls";
+import TeacherControls, {
+  JoiningCode,
+} from "@/components/classroom/TeacherControls";
+import ResourceDisplay from "@/components/classroom/ResourceDisplay";
 import WorldSituation from "@/components/classroom/WorldSituation";
 import HelpPanel from "@/components/classroom/HelpPanel";
 type Pending = { command: Command; requestId: string };
@@ -33,7 +42,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     [connected, setConnected] = useState(false),
     [now, setNow] = useState(0),
     [offset, setOffset] = useState(0),
-    [tab, setTab] = useState("decisions"),
+    [selectedTab, setTab] = useState<string | null>(null),
     [action, setAction] = useState<ActionId | null>(null),
     [target, setTarget] = useState(""),
     [busy, setBusy] = useState(false),
@@ -41,11 +50,11 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     [practice, setPractice] = useState(false),
     [forceBriefing, setForceBriefing] = useState(false),
     [selectedOffer, setSelectedOffer] = useState<string>(),
-    [banner, setBanner] = useState<string[]>([]),
     [results, setResults] = useState<Event[] | null>(null),
     [projection, setProjection] = useState(false);
-  const [lang, setLang] = usePreference<Lang>("1937-language", "dual"),
+  const [lang, setLang] = useLanguage(),
     [sound, setSound] = usePreference("1937-sound", false);
+  const tab = selectedTab ?? (view?.teacher ? "teacher" : "decisions");
   const preferenceKey =
     (view?.gameId ?? roomCode) + ":" + (view?.country ?? "teacher");
   const [acknowledged, setAcknowledged, briefReady] = usePreference(
@@ -56,11 +65,12 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       "1937-notified-v1:" + preferenceKey,
       [],
     ),
-    [read, setRead] = usePreference<string[]>(
+    [read, setRead, readReady] = usePreference<string[]>(
       "1937-read-v1:" + preferenceKey,
       [],
     );
   const audio = useRef<AudioContext | null>(null);
+  const announced = useRef(new Set<string>());
   const L = (en: string, ja: string) => text(lang, copy(en, ja));
   const refresh = useCallback(async () => {
     try {
@@ -109,39 +119,35 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     () => (view?.country ? getNotices(view.state, view.country, lang) : []),
     [view, lang],
   );
+  const visibleNotices =
+    seenReady && readReady
+      ? notices.filter((n) => !seen.includes(n.id) && !read.includes(n.id))
+      : [];
   useEffect(() => {
-    if (!seenReady) return;
-    let active = true;
-    Promise.resolve().then(() => {
-      if (!active) return;
-      const fresh = notices.filter((n) => !seen.includes(n.id));
-      if (fresh.length) {
-        setBanner((old) =>
-          Array.from(new Set([...old, ...fresh.map((n) => n.id)])),
-        );
-        setSeen([...seen, ...fresh.map((n) => n.id)]);
-        if (sound && audio.current) {
-          try {
-            const oscillator = audio.current.createOscillator(),
-              gain = audio.current.createGain();
-            gain.gain.setValueAtTime(0.04, audio.current.currentTime);
-            gain.gain.exponentialRampToValueAtTime(
-              0.001,
-              audio.current.currentTime + 0.18,
-            );
-            oscillator.frequency.value = 660;
-            oscillator.connect(gain);
-            gain.connect(audio.current.destination);
-            oscillator.start();
-            oscillator.stop(audio.current.currentTime + 0.2);
-          } catch {}
-        }
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [notices, seen, seenReady, setSeen, sound]);
+    if (!seenReady || !readReady) return;
+    const fresh = notices.filter(
+      (n) =>
+        !seen.includes(n.id) &&
+        !read.includes(n.id) &&
+        !announced.current.has(n.id),
+    );
+    fresh.forEach((n) => announced.current.add(n.id));
+    if (!fresh.length || !sound || !audio.current) return;
+    try {
+      const oscillator = audio.current.createOscillator(),
+        gain = audio.current.createGain();
+      gain.gain.setValueAtTime(0.04, audio.current.currentTime);
+      gain.gain.exponentialRampToValueAtTime(
+        0.001,
+        audio.current.currentTime + 0.18,
+      );
+      oscillator.frequency.value = 660;
+      oscillator.connect(gain);
+      gain.connect(audio.current.destination);
+      oscillator.start();
+      oscillator.stop(audio.current.currentTime + 0.2);
+    } catch {}
+  }, [notices, read, readReady, seen, seenReady, sound]);
   async function send(command: Command, retryId?: string) {
     if (practice) {
       setError(
@@ -206,11 +212,11 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
         ?.scrollIntoView({ block: "start" }),
     );
   }
-  function review(id: string, proposalId?: string) {
+  function review(notice: Notice) {
+    const { id, proposalId, kind } = notice;
     setRead(Array.from(new Set([...read, id])));
-    setTab(proposalId ? "diplomacy" : "world");
+    setTab(proposalId ? "diplomacy" : kind === "round" ? "decisions" : "world");
     setSelectedOffer(proposalId);
-    setPractice(false);
     requestAnimationFrame(() => {
       document
         .getElementById(
@@ -246,10 +252,86 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     offers = s.proposals.filter(
       (p) => p.to === c?.name && p.status === "PENDING",
     );
-  const visibleNotices = notices.filter((n) => banner.includes(n.id));
+  const noticeTitles = {
+    offer: L("Incoming proposal", "新しい提案"),
+    reply: L("Treaty reply", "提案への返答"),
+    news: L("World news", "世界ニュース"),
+    round: L("Round closed", "ラウンド終了"),
+    event: L("Country update", "自国への連絡"),
+  };
   const event = EVENT_DECK.find((e) => e.code === s.event);
-  const needsBriefing = !!c && (!acknowledged || forceBriefing);
+  const needsBriefing =
+    !!c && (forceBriefing || (!acknowledged && s.phase === "LOBBY"));
   const lastSummary = s.summaries.at(-1);
+  const roundClosed = ["BETWEEN_ROUNDS", "FINISHED", "ARCHIVED"].includes(
+    s.phase,
+  );
+  const clock =
+    Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  const debriefPrompt = L(
+    "Which choice helped your country but made cooperation harder for the room?",
+    "自国にとって有利でも、他国との協力を難しくした選択は何でしたか？",
+  );
+  const worldEvent =
+    event && text(lang, readable(copy(event.desc_en, event.desc_ja)));
+  if (projection) {
+    return (
+      <main className="command-room projected">
+        <header className="command-header">
+          <div>
+            <h1>{view.title}</h1>
+            <p>{text(lang, PHASE_NAMES[s.phase])}</p>
+          </div>
+          <button onClick={() => setProjection(false)}>
+            {L("Leave projection view", "投影表示を終了")}
+          </button>
+        </header>
+        {!connected && (
+          <p role="status">
+            {L("Connection lost. Trying again…", "接続が切れました。再接続中…")}
+          </p>
+        )}
+        {s.phase === "LOBBY" ? (
+          <section className="panel panel-body projection-phase">
+            <h2>
+              {s.locked
+                ? L("Joining is closed", "参加受付は終了しました")
+                : L("Join the classroom", "授業に参加")}
+            </h2>
+            <JoiningCode room={roomCode} lang={lang} showQr={!s.locked} />
+            <p>
+              {view.teams.length} {L("country teams joined", "か国が参加済み")}
+            </p>
+          </section>
+        ) : roundClosed ? (
+          <section className="projection-phase">
+            <h2>
+              {s.phase === "BETWEEN_ROUNDS"
+                ? L("Round discussion", "ラウンドの振り返り")
+                : L("Final results", "最終結果")}
+            </h2>
+            <p>{debriefPrompt}</p>
+            <WorldSituation state={s} lang={lang} standingsOnly />
+          </section>
+        ) : (
+          <section className="panel panel-body projection-phase">
+            <h2>
+              {L("Round", "ラウンド")} {s.round} / {s.totalRounds}
+            </h2>
+            <p className="timer" aria-label={L("Time remaining", "残り時間")}>
+              {clock}
+            </p>
+            {event && (
+              <>
+                <h3>{text(lang, copy(event.name_en, event.name_ja))}</h3>
+                <p>{worldEvent}</p>
+              </>
+            )}
+          </section>
+        )}
+      </main>
+    );
+  }
   const outcomeChanges = new Map<
     string,
     {
@@ -267,12 +349,9 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       });
     }
   return (
-    <main className={"command-room " + (projection ? "projected" : "")}>
+    <main className="command-room">
       <header className="command-header">
         <div>
-          <Link href="/" className="brand">
-            1937 <span>{L("COMMAND ROOM", "作戦室")}</span>
-          </Link>
           <h1>{view.title}</h1>
           <p>
             {c
@@ -289,7 +368,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             }
             aria-label={L("Time remaining", "残り時間")}
           >
-            {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+            {clock}
           </div>
           <strong className="actions-remaining">
             {c
@@ -299,101 +378,65 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 )
               : L("Classroom controls", "教室の進行")}
           </strong>
-          {c && (
-            <small>
-              {L("Shared by all your teammates", "チーム全員で共有します")}
-            </small>
-          )}
-          <button
-            className={"inbox-button " + (offers.length ? "has-offers" : "")}
-            onClick={() => {
-              setTab("diplomacy");
-              if (offers[0]) review("offer:" + offers[0].id, offers[0].id);
-            }}
-          >
-            {L("Diplomatic dispatches", "外交の連絡")}{" "}
-            <span className="badge">{offers.length}</span>{" "}
-            {L("awaiting reply", "返答待ち")}
-          </button>
         </div>
       </header>
-      <div className="utility-bar">
-        <nav aria-label={L("Language", "言語")}>
-          {(["dual", "en", "ja"] as Lang[]).map((l) => (
-            <button
-              key={l}
-              aria-pressed={lang === l}
-              onClick={() => setLang(l)}
-            >
-              {l === "dual"
-                ? "English / 日本語"
-                : l === "en"
-                  ? "English"
-                  : "日本語"}
-            </button>
-          ))}
-        </nav>
-        <span className={connected ? "connected" : "error"} role="status">
-          {connected
-            ? L("Connected to your classroom", "教室に接続済み")
-            : L(
-                "Disconnected. Actions are paused on this device.",
-                "切断中。この端末からは行動できません。",
-              )}
-        </span>
-        <button onClick={refresh}>{L("Refresh", "更新")}</button>
+      {view.teacher && (
         <button
-          aria-pressed={sound}
-          onClick={() => {
-            if (!sound && typeof AudioContext !== "undefined") {
-              audio.current ??= new AudioContext();
-              void audio.current.resume();
-            }
-            setSound(!sound);
-          }}
+          className="projection-button"
+          onClick={() => setProjection(true)}
         >
-          {sound ? L("Sound on", "通知音あり") : L("Sound off", "通知音なし")}
+          {L("Projection view", "投影表示")}
         </button>
-        {view.teacher && (
-          <button onClick={() => setProjection(!projection)}>
-            {projection
-              ? L("Leave projection view", "投影表示を終了")
-              : L("Projection view", "投影表示")}
-          </button>
-        )}
-      </div>
-      {visibleNotices.length > 0 && (
-        <aside
-          className="notification-banner"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          <div>
-            <strong>
-              {L(
-                `${visibleNotices.length} new ${visibleNotices.length === 1 ? "update" : "updates"}`,
-                `新しい連絡 ${visibleNotices.length}件`,
-              )}
-            </strong>
-            {visibleNotices.slice(0, 3).map((n) => (
-              <p key={n.id}>
-                {n.message}{" "}
-                <button onClick={() => review(n.id, n.proposalId)}>
-                  {n.kind === "offer"
-                    ? L("Review offer", "提案を確認")
-                    : L("Review update", "連絡を確認")}
-                </button>
-              </p>
-            ))}
-          </div>
-          <button
-            onClick={() => setBanner([])}
-            aria-label={L("Dismiss notification banner", "通知バナーを閉じる")}
-          >
-            {L("Dismiss", "閉じる")}
-          </button>
-        </aside>
       )}
+      <aside
+        className="notification-banner"
+        aria-label={L("Game updates", "ゲームからの連絡")}
+        aria-live="polite"
+        aria-relevant="additions"
+      >
+        {visibleNotices.slice(0, 3).map((notice) => (
+          <article
+            className={"notification-card notification-" + notice.kind}
+            key={notice.id}
+          >
+            <strong>{noticeTitles[notice.kind]}</strong>
+            <p>
+              {notice.headline && (
+                <>
+                  <b>{notice.headline}</b>
+                  <br />
+                </>
+              )}
+              {notice.message}
+            </p>
+            <div className="notification-actions">
+              <button onClick={() => review(notice)}>
+                {notice.kind === "offer"
+                  ? L("Review offer", "提案を確認")
+                  : notice.kind === "round"
+                    ? L("View standings", "順位表を確認")
+                    : L("View update", "連絡を確認")}
+              </button>
+              <button
+                onClick={() => setSeen([...seen, notice.id])}
+                aria-label={
+                  L("Dismiss", "閉じる") + " · " + noticeTitles[notice.kind]
+                }
+              >
+                {L("Dismiss", "閉じる")}
+              </button>
+            </div>
+          </article>
+        ))}
+        {visibleNotices.length > 3 && (
+          <small>
+            {L(
+              `${visibleNotices.length - 3} more updates`,
+              `ほか ${visibleNotices.length - 3}件の連絡`,
+            )}
+          </small>
+        )}
+      </aside>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -433,7 +476,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           </p>
         </aside>
       )}
-      {["BETWEEN_ROUNDS", "FINISHED", "ARCHIVED"].includes(s.phase) && (
+      {roundClosed && (
         <aside className="phase-banner">
           <h2>
             {s.phase === "BETWEEN_ROUNDS"
@@ -442,38 +485,43 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           </h2>
           <p>
             {L(
-              "Actions are closed. Review the victory points and discuss your choices.",
-              "行動の受付は終了しました。勝利点と選択を振り返りましょう。",
+              "Which choice helped your country but made cooperation harder for the room?",
+              "自国にとって有利でも、他国との協力を難しくした選択は何でしたか？",
             )}
           </p>
           {c && lastSummary && (
             <strong>
-              {L("Your country earned", "このラウンドの獲得点：")}{" "}
-              {lastSummary.scores[c.name]}{" "}
-              {L("victory points this round.", "勝利点")}
+              {L(
+                `+${lastSummary.scores[c.name]} at round close · ${c.vp} total victory points`,
+                `ラウンド終了時に+${lastSummary.scores[c.name]}点・合計${c.vp}点`,
+              )}
             </strong>
           )}
         </aside>
       )}
-      {event && (
-        <aside className="event-ribbon">
-          <span className="eyebrow">
-            {L("This round’s world event", "今回の世界の出来事")}
-          </span>
-          <strong>{text(lang, copy(event.name_en, event.name_ja))}</strong>
-          <p>{text(lang, readable(copy(event.desc_en, event.desc_ja)))}</p>
-        </aside>
+      {event && !roundClosed && (
+        <details className="round-event">
+          <summary>
+            {L("World event", "世界の出来事")}:{" "}
+            {text(lang, copy(event.name_en, event.name_ja))}
+          </summary>
+          <p>{worldEvent}</p>
+        </details>
       )}
       <nav
         className="room-navigation"
         aria-label={L("Classroom navigation", "教室のナビゲーション")}
       >
         {[
-          ["decisions", copy("Your decisions", "今回の行動")],
-          ["diplomacy", copy("Diplomacy", "外交")],
-          ["world", copy("World situation", "世界の状況")],
-          ["help", copy("Help and practice", "ヘルプ・練習")],
-          ...(view.teacher && !projection
+          ...(c
+            ? [
+                ["decisions", copy("Decisions", "行動")],
+                ["diplomacy", copy("Diplomacy", "外交")],
+              ]
+            : []),
+          ["world", copy("World", "情勢")],
+          ["help", copy("Help", "ヘルプ")],
+          ...(view.teacher
             ? [["teacher", copy("Teacher controls", "教員の操作")]]
             : []),
         ].map(([key, label]) => (
@@ -497,12 +545,8 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           onClose={() => setPractice(false)}
         />
       )}
-      {c && needsBriefing && tab !== "diplomacy" && !projection ? (
-        <div
-          id="country-briefing"
-          className="briefing-stage"
-          inert={practice || undefined}
-        >
+      {c && needsBriefing && tab === "decisions" ? (
+        <div id="country-briefing" className="briefing-stage">
           {briefReady ? (
             <CountryDossier
               country={c}
@@ -527,43 +571,32 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           )}
         </div>
       ) : (
-        <div
-          className={"command-layout " + (!c || projection ? "no-dossier" : "")}
-          inert={practice || undefined}
-        >
-          {c && !projection && (
-            <aside className="country-sidebar">
-              <CountryDossier
-                country={c}
-                state={s}
-                lang={lang}
-                onPractice={() => setPractice(true)}
-              />
-              <button onClick={openBriefing}>
-                {L("Read the full country briefing", "国の概要をもう一度読む")}
-              </button>
-            </aside>
-          )}
+        <div className="command-layout no-dossier">
           <section id="main-workspace" tabIndex={-1} className="main-workspace">
-            {tab === "decisions" && !projection && (
+            {roundClosed && tab === "decisions" && (
+              <WorldSituation state={s} lang={lang} standingsOnly />
+            )}
+            {tab === "decisions" && c && !roundClosed && (
               <>
                 {results && (
-                  <section className="result-panel panel" role="status">
+                  <details className="result-panel panel">
+                    <summary>
+                      {L("Last decision result", "直前の行動結果")}
+                    </summary>
                     <div className="panel-body">
                       <div className="section-heading">
                         <h2>
                           {outcomeChanges.size
                             ? L("Here is what changed", "変化したこと")
-                            : L(
-                                "Your proposal has been sent",
-                                "提案を送りました",
-                              )}
+                            : L("Decision recorded", "操作を記録しました")}
                         </h2>
                         <button onClick={() => setResults(null)}>
                           {L("Dismiss result", "結果を閉じる")}
                         </button>
                       </div>
-                      {!outcomeChanges.size && (
+                      {results.some(
+                        (result) => result.command?.type === "PROPOSE",
+                      ) && (
                         <p>
                           {L(
                             "Sending did not spend actions or resources. Wait for the other team to reply.",
@@ -594,6 +627,12 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                                 </p>
                               ))}
                           </div>
+                          {change.before.used !== change.after.used && (
+                            <p>
+                              {L("Team actions left", "チームの残り行動")}:{" "}
+                              {2 - change.before.used} → {2 - change.after.used}
+                            </p>
+                          )}
                           {change.before.master !== change.after.master && (
                             <p>
                               {change.after.master
@@ -604,82 +643,98 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                         </div>
                       ))}
                     </div>
-                  </section>
+                  </details>
                 )}
-                {c ? (
+                {c && (
                   <>
-                    <div className="section-heading">
-                      <div>
-                        <p className="eyebrow">
-                          {L(
-                            "YOUR DECISIONS THIS ROUND",
-                            "今回のラウンドの行動",
-                          )}
-                        </p>
-                        <h2>
-                          {L(
-                            "What will your country do?",
-                            "自国は何をしますか？",
-                          )}
-                        </h2>
+                    <div className="team-at-a-glance">
+                      <h2>{L("Your decisions", "今回の行動")}</h2>
+                      <p>
+                        {c.master
+                          ? L(
+                              "Rebuild or work toward independence.",
+                              "復興または独立を目指しましょう。",
+                            )
+                          : text(lang, goals(c).primary)}
+                      </p>
+                      {(s.phase === "RUNNING" || s.phase === "PAUSED") && (
                         <p>
                           {L(
-                            "Choose a card. Read the cost and possible result. Then confirm your decision.",
-                            "カードを選び、消費と結果を確認してから実行します。",
+                            "Projected at round close",
+                            "ラウンド終了時の見込得点",
                           )}
+                          : +{projectedRoundScore(c, s)} · {c.vp}{" "}
+                          {L("total points", "点（合計）")}
                         </p>
-                      </div>
-                    </div>
-                    {action && (
-                      <ActionReview
-                        state={s}
+                      )}
+                      <ResourceDisplay
                         country={c}
                         lang={lang}
-                        action={action}
-                        target={target}
-                        onTarget={setTarget}
-                        onClose={() => setAction(null)}
-                        onSend={send}
-                        busy={
-                          busy ||
-                          !!pending ||
-                          !connected ||
-                          (s.phase === "RUNNING" && seconds === 0)
-                        }
+                        showVictoryPoints={false}
                       />
+                    </div>
+                    {s.phase === "LOBBY" ? (
+                      <button onClick={openBriefing}>
+                        {L("Read the full country briefing", "国の概要を読む")}
+                      </button>
+                    ) : (
+                      <>
+                        {action && (
+                          <ActionReview
+                            state={s}
+                            country={c}
+                            lang={lang}
+                            action={action}
+                            target={target}
+                            onTarget={setTarget}
+                            onClose={() => setAction(null)}
+                            onSend={send}
+                            busy={
+                              busy ||
+                              !!pending ||
+                              !connected ||
+                              (s.phase === "RUNNING" && seconds === 0)
+                            }
+                          />
+                        )}
+                        <ActionCards
+                          state={s}
+                          country={c}
+                          lang={lang}
+                          disabled={
+                            busy ||
+                            !!pending ||
+                            !connected ||
+                            (s.phase === "RUNNING" && seconds === 0)
+                          }
+                          onChoose={(id) => {
+                            setAction(id);
+                            requestAnimationFrame(() =>
+                              document.getElementById("action-review")?.focus(),
+                            );
+                          }}
+                        />
+                      </>
                     )}
-                    <ActionCards
-                      state={s}
-                      country={c}
-                      lang={lang}
-                      disabled={
-                        busy ||
-                        !!pending ||
-                        !connected ||
-                        (s.phase === "RUNNING" && seconds === 0)
-                      }
-                      onChoose={(id) => {
-                        setAction(id);
-                        requestAnimationFrame(() =>
-                          document.getElementById("action-review")?.focus(),
-                        );
-                      }}
-                    />
+                    <details className="team-briefing">
+                      <summary>
+                        {L(
+                          "Country briefing and special power",
+                          "国の概要・特殊能力",
+                        )}
+                      </summary>
+                      <CountryDossier
+                        country={c}
+                        state={s}
+                        lang={lang}
+                        onPractice={() => setPractice(true)}
+                      />
+                    </details>
                   </>
-                ) : (
-                  <section className="panel panel-body">
-                    <h2>{L("Your classroom command room", "教室の作戦室")}</h2>
-                    <p>
-                      {L(
-                        "Use Teacher controls to begin the round, manage teams, and support the class.",
-                        "教員の操作でラウンドを始め、チームと授業を管理できます。",
-                      )}
-                    </p>
-                  </section>
                 )}
               </>
             )}
-            {tab === "diplomacy" && !projection && (
+            {tab === "diplomacy" && (
               <DispatchCenter
                 state={s}
                 country={c}
@@ -696,10 +751,8 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 onRead={(id) => setRead(Array.from(new Set([...read, id])))}
               />
             )}
-            {(tab === "world" || projection) && (
-              <WorldSituation state={s} lang={lang} />
-            )}{" "}
-            {tab === "help" && !projection && (
+            {tab === "world" && <WorldSituation state={s} lang={lang} />}{" "}
+            {tab === "help" && (
               <HelpPanel
                 lang={lang}
                 onPractice={() => setPractice(true)}
@@ -709,7 +762,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 }}
               />
             )}
-            {tab === "teacher" && view.teacher && !projection && (
+            {tab === "teacher" && view.teacher && (
               <TeacherControls
                 view={view}
                 lang={lang}
@@ -721,6 +774,50 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           </section>
         </div>
       )}
+      <details className="room-settings">
+        <summary>{L("Classroom settings", "教室の設定")}</summary>
+        <div className="utility-bar">
+          <nav aria-label={L("Language", "言語")}>
+            {(["dual", "en", "ja"] as Lang[]).map((l) => (
+              <button
+                key={l}
+                aria-pressed={lang === l}
+                onClick={() => setLang(l)}
+              >
+                {l === "dual"
+                  ? "English / 日本語"
+                  : l === "en"
+                    ? "English"
+                    : "日本語"}
+              </button>
+            ))}
+          </nav>
+          <span className={connected ? "connected" : "error"} role="status">
+            {connected
+              ? L("Connected to your classroom", "教室に接続済み")
+              : L(
+                  "Disconnected. Actions are paused on this device.",
+                  "切断中。この端末からは行動できません。",
+                )}
+          </span>
+          <Link href="/">
+            {L("Home and team joining", "ホーム・チームへの参加")}
+          </Link>
+          <button onClick={refresh}>{L("Refresh", "更新")}</button>
+          <button
+            aria-pressed={sound}
+            onClick={() => {
+              if (!sound && typeof AudioContext !== "undefined") {
+                audio.current ??= new AudioContext();
+                void audio.current.resume();
+              }
+              setSound(!sound);
+            }}
+          >
+            {sound ? L("Sound on", "通知音あり") : L("Sound off", "通知音なし")}
+          </button>
+        </div>
+      </details>
     </main>
   );
 }

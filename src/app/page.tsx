@@ -2,13 +2,49 @@
 import { useEffect, useState } from "react";
 import { INITIAL_COUNTRIES } from "@/lib/gameEngine";
 import Link from "next/link";
-import { usePreference } from "@/lib/preferences";
+import { useLanguage } from "@/lib/preferences";
 import { useRouter } from "next/navigation";
 import MissionIntro from "@/components/classroom/MissionIntro";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
-import { countryName, type Lang } from "@/lib/presentation";
+import {
+  countryName,
+  copy,
+  friendlyError,
+  text,
+  type Lang,
+} from "@/lib/presentation";
 import { PHASE_NAMES } from "@/lib/classroom";
-import { api } from "@/lib/client";
+import { api, ServerError } from "@/lib/client";
+const entryErrors = {
+  "Room is closed to new teams": copy(
+    "Joining is closed. Rejoin with your team code if you already have a country.",
+    "新規参加の受付は終了しました。参加済みの場合はチームコードで再参加してください。",
+  ),
+  "Country already claimed. Use its team rejoin code.": copy(
+    "That country already has a team. Choose another country or use its rejoin code.",
+    "その国にはすでにチームがあります。別の国を選ぶか、再参加コードを使ってください。",
+  ),
+  "Incorrect team code": copy(
+    "The team rejoin code is incorrect.",
+    "チームの再参加コードが正しくありません。",
+  ),
+  "Invalid country": copy(
+    "Choose a country from the list.",
+    "一覧から国を選んでください。",
+  ),
+  "Room not found / ルームが見つかりません": copy(
+    "Room not found. Check the room code.",
+    "ルームが見つかりません。ルームコードを確認してください。",
+  ),
+  "Game archived": copy(
+    "This game has been archived.",
+    "このゲームはアーカイブ済みです。",
+  ),
+  "Too many attempts. Wait one minute.": copy(
+    "Too many attempts. Wait one minute.",
+    "試行回数が多すぎます。1分待ってください。",
+  ),
+};
 type Saved = { room: string; title: string; phase: string };
 export default function Home() {
   const router = useRouter();
@@ -19,7 +55,8 @@ export default function Home() {
     [recovery, setRecovery] = useState<{ room: string; code: string } | null>(
       null,
     ),
-    [lang, setLang] = usePreference<Lang>("1937-language", "dual"),
+    [lang, setLang] = useLanguage(),
+    [roomLink, setRoomLink] = useState(false),
     [practice, setPractice] = useState(false),
     [joinRoom, setJoinRoom] = useState("");
   const L = (en: string, ja: string) =>
@@ -31,14 +68,19 @@ export default function Home() {
       setGames((await api<{ games: Saved[] }>({ op: "list" })).games);
   }
   useEffect(() => {
+    const room = new URLSearchParams(location.search).get("room");
+    if (room)
+      void Promise.resolve().then(() => {
+        setJoinRoom(room);
+        setRoomLink(true);
+      });
     api<{ teacher: unknown }>({ op: "me" })
       .then(async (me) => {
-        setJoinRoom(new URLSearchParams(location.search).get("room") ?? "");
         setTeacher(!!me.teacher);
         if (me.teacher)
           setGames((await api<{ games: Saved[] }>({ op: "list" })).games);
       })
-      .catch((e) => setError(e.message));
+      .catch(() => {});
   }, []);
   async function submit(event: React.FormEvent<HTMLFormElement>, op: string) {
     event.preventDefault();
@@ -53,10 +95,15 @@ export default function Home() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(values),
         });
-        if (!response.ok)
-          throw new Error(
-            "Incorrect email or password / ログイン情報を確認してください",
+        if (!response.ok) {
+          setError(
+            L(
+              "Incorrect email or password.",
+              "メールアドレスまたはパスワードが正しくありません。",
+            ),
           );
+          return;
+        }
         await load();
       } else {
         const result = await api<{ room: string; code?: string }>({
@@ -74,11 +121,82 @@ export default function Home() {
         else router.push("/dashboard/" + result.room);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Request failed");
+      const localized =
+        e instanceof ServerError
+          ? entryErrors[e.message as keyof typeof entryErrors]
+          : undefined;
+      setError(localized ? text(lang, localized) : friendlyError(e, lang));
     } finally {
       setBusy(false);
     }
   }
+  const joinForm = (
+    <section className="card" id="join-classroom">
+      <h2>{L("Join a classroom", "授業に参加")}</h2>
+      <form onSubmit={(e) => submit(e, "join")}>
+        <label>
+          {L("Room code", "ルームコード")}
+          <input
+            name="room"
+            value={joinRoom}
+            onChange={(e) => setJoinRoom(e.target.value)}
+            required
+            minLength={3}
+            maxLength={20}
+            placeholder="HIST101"
+            autoCapitalize="characters"
+          />
+        </label>
+        <label>
+          {L("Team name", "チーム名")}
+          <input name="name" required maxLength={60} />
+        </label>
+        <label>
+          {L("Country", "担当国")}
+          <select name="country">
+            {INITIAL_COUNTRIES.map((c) => (
+              <option key={c.name_en} value={c.name_en}>
+                {countryName(c.name_en, lang)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="primary" disabled={busy}>
+          {L("Claim country and join", "国を選んで参加")}
+        </button>
+      </form>
+      <details>
+        <summary>
+          {L("Rejoin or add a team device", "再参加・端末を追加")}
+        </summary>
+        <form onSubmit={(e) => submit(e, "recover")}>
+          <label>
+            {L("Room code", "ルームコード")}
+            <input
+              name="room"
+              required
+              defaultValue={roomLink ? joinRoom : ""}
+            />
+          </label>
+          <label>
+            {L("Country", "担当国")}
+            <select name="country">
+              {INITIAL_COUNTRIES.map((c) => (
+                <option key={c.name_en} value={c.name_en}>
+                  {countryName(c.name_en, lang)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {L("Team rejoin code", "チーム再参加コード")}
+            <input name="code" required autoComplete="off" />
+          </label>
+          <button disabled={busy}>{L("Rejoin team", "チームに再参加")}</button>
+        </form>
+      </details>
+    </section>
+  );
   return (
     <main className="shell">
       <header className="mast">
@@ -97,7 +215,9 @@ export default function Home() {
           ))}
         </nav>
       </header>
-      <MissionIntro lang={lang} onPractice={() => setPractice(true)} />
+      {!roomLink && (
+        <MissionIntro lang={lang} onPractice={() => setPractice(true)} />
+      )}
       {practice && (
         <PracticeTutorial lang={lang} onClose={() => setPractice(false)} />
       )}
@@ -124,72 +244,14 @@ export default function Home() {
           </a>
         </section>
       )}
-      <div className="grid two" inert={practice || undefined}>
-        <section className="card" id="join-classroom">
-          <h2>{L("Join a classroom", "授業に参加")}</h2>
-          <form onSubmit={(e) => submit(e, "join")}>
-            <label>
-              {L("Room code", "ルームコード")}
-              <input
-                name="room"
-                value={joinRoom}
-                onChange={(e) => setJoinRoom(e.target.value)}
-                required
-                minLength={3}
-                maxLength={20}
-                placeholder="HIST101"
-                autoCapitalize="characters"
-              />
-            </label>
-            <label>
-              {L("Team name", "チーム名")}
-              <input name="name" required maxLength={60} />
-            </label>
-            <label>
-              {L("Country", "担当国")}
-              <select name="country">
-                {INITIAL_COUNTRIES.map((c) => (
-                  <option key={c.name_en} value={c.name_en}>
-                    {countryName(c.name_en, lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button className="primary" disabled={busy}>
-              {L("Claim country and join", "国を選んで参加")}
-            </button>
-          </form>
-          <details>
-            <summary>
-              {L("Rejoin or add a team device", "再参加・端末を追加")}
-            </summary>
-            <form onSubmit={(e) => submit(e, "recover")}>
-              <label>
-                {L("Room code", "ルームコード")}
-                <input name="room" required />
-              </label>
-              <label>
-                {L("Country", "担当国")}
-                <select name="country">
-                  {INITIAL_COUNTRIES.map((c) => (
-                    <option key={c.name_en} value={c.name_en}>
-                      {countryName(c.name_en, lang)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {L("Team rejoin code", "チーム再参加コード")}
-                <input name="code" required autoComplete="off" />
-              </label>
-              <button disabled={busy}>
-                {L("Rejoin team", "チームに再参加")}
-              </button>
-            </form>
-          </details>
-        </section>
-        <section className="card">
-          <h2>{L("Teacher workspace", "教員ワークスペース")}</h2>
+      {roomLink && joinForm}
+      {roomLink && (
+        <MissionIntro lang={lang} onPractice={() => setPractice(true)} />
+      )}
+      <div className={roomLink ? "room-link-tools" : "grid two"}>
+        {!roomLink && joinForm}
+        <details className="card teacher-access" open={teacher || !roomLink}>
+          <summary>{L("Teacher workspace", "教員ワークスペース")}</summary>
           {teacher ? (
             <>
               <form onSubmit={(e) => submit(e, "create")}>
@@ -333,7 +395,7 @@ export default function Home() {
               </p>
               <form onSubmit={(e) => submit(e, "login")}>
                 <label>
-                  Email
+                  {L("Email", "メールアドレス")}
                   <input
                     name="email"
                     type="email"
@@ -356,7 +418,7 @@ export default function Home() {
               </form>
             </>
           )}
-        </section>
+        </details>
       </div>
       <footer>
         {L(

@@ -490,13 +490,6 @@ button[aria-pressed="true"] {
   font-size: 1.05rem;
   color: #e9d4aa;
 }
-.inbox-button {
-  margin-top: 12px;
-}
-.has-offers {
-  border-color: #efc16c;
-  background: #66512688;
-}
 .badge {
   display: inline-flex;
   justify-content: center;
@@ -539,25 +532,70 @@ button[aria-pressed="true"] {
   padding: 12px 18px;
 }
 .notification-banner {
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-  gap: 16px;
-  border: 2px solid #e7bb65;
-  background: #403723;
-  padding: 18px 22px;
-  margin: 18px 0;
-  position: relative;
+  position: fixed;
   z-index: 65;
-  box-shadow: 0 8px 20px #0005;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: min(390px, calc(100% - 24px));
+  max-height: 46dvh;
+  overflow: auto;
+  padding: 2px;
+  display: grid;
+  gap: 8px;
+  overscroll-behavior: contain;
 }
-.notification-banner p {
-  margin: 0.4rem 0;
-  color: #f4e6c8;
+.notification-banner:empty {
+  pointer-events: none;
 }
-.notification-banner button {
-  background: #5a4727;
-  border-color: #d5b57b;
+.notification-card {
+  border: 1px solid #cbb78a;
+  border-left: 5px solid #e7bb65;
+  border-radius: 8px;
+  background: #253846;
+  box-shadow: 0 6px 18px #0008;
+  padding: 10px 12px;
+  animation: notice-in 180ms ease-out;
+}
+.notification-card strong {
+  color: #ffe1a1;
+}
+.notification-card p {
+  margin: 4px 0 8px;
+  color: #fff4df;
+}
+.notification-offer {
+  background: #493b24;
+  border-left-color: #ffcf77;
+}
+.notification-news {
+  border-left-color: #9ccee9;
+}
+.notification-round {
+  border-left-color: #9ae0bb;
+}
+.notification-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.notification-actions button {
+  font-size: 0.82rem;
+  padding: 5px 9px;
+}
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notification-card {
+    animation: none;
+  }
 }
 .phase-banner {
   background: #24383588;
@@ -596,9 +634,6 @@ button[aria-pressed="true"] {
 }
 .command-layout.no-dossier {
   display: block;
-}
-.country-sidebar {
-  min-width: 0;
 }
 .main-workspace {
   min-width: 0;
@@ -675,15 +710,6 @@ button[aria-pressed="true"] {
 }
 .resource-vp dd {
   color: #f2db92;
-}
-.country-sidebar h3 {
-  font-size: 1.1rem;
-}
-.country-sidebar .panel-body {
-  padding: 20px;
-}
-.country-sidebar .dossier-cover p {
-  display: none;
 }
 .goal-list {
   padding-left: 20px;
@@ -792,13 +818,18 @@ progress {
 .decision-content small {
   margin-bottom: 12px;
 }
-.decision-content button {
-  margin-top: auto;
+.decision-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
   background: #263e48;
   border-color: #a79975;
   color: #f1dbb0;
-  width: 100%;
-  font-weight: bold;
+  text-align: left;
+  font-size: inherit;
 }
 .decision-card.unavailable > img {
   filter: saturate(0.3) brightness(0.8);
@@ -883,15 +914,18 @@ progress {
 }
 .practice-panel {
   position: fixed;
-  inset: 110px 30px auto auto;
-  width: min(760px, calc(100vw - 40px));
-  max-height: calc(100dvh - 140px);
+  inset: 0;
+  margin: auto;
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  color: inherit;
   overflow: auto;
   z-index: 60;
   border: 3px solid #cab783;
-  box-shadow:
-    0 0 0 9999px #03090d88,
-    0 20px 60px #0009;
+  box-shadow: 0 20px 60px #0009;
+}
+.practice-panel::backdrop {
+  background: #03090dbb;
 }
 .practice-panel .resource-grid {
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -932,9 +966,6 @@ table {
   display: none;
 }
 @media (min-width: 1200px) {
-  .country-sidebar .dossier {
-    position: relative;
-  }
   .command-header h1 {
     max-width: 850px;
   }
@@ -979,28 +1010,12 @@ table {
   .header-status .timer {
     grid-row: span 2;
   }
-  .header-status small {
-    grid-column: 2;
-  }
-  .header-status .inbox-button {
-    grid-column: 1/-1;
-  }
   .command-layout {
     display: flex;
     flex-direction: column;
   }
-  .country-sidebar,
   .main-workspace {
     width: 100%;
-  }
-  .country-sidebar .resource-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .country-sidebar .resource-vp {
-    grid-column: auto;
-  }
-  .country-sidebar .dossier-cover h2 {
-    font-size: 1.6rem;
   }
   .utility-bar {
     font-size: 0.8rem;
@@ -1039,20 +1054,8 @@ table {
   .practice-panel .resource-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .practice-panel {
-    inset: 140px 10px auto;
-    width: calc(100vw - 20px);
-    max-height: calc(100dvh - 155px);
-  }
   .section-heading {
     flex-wrap: wrap;
-  }
-  .notification-banner {
-    padding: 14px;
-    flex-wrap: wrap;
-  }
-  .notification-banner button {
-    font-size: 0.9rem;
   }
   .decision-content {
     padding: 19px;
@@ -1091,10 +1094,6 @@ table {
   outline-offset: 3px;
 }
 
-.notification-banner {
-  position: sticky;
-  top: 10px;
-}
 .main-workspace {
   scroll-margin-top: 160px;
 }
@@ -1109,10 +1108,129 @@ table {
   .main-workspace {
     scroll-margin-top: 155px;
   }
-  .country-sidebar .dossier-cover {
-    padding: 18px;
+}
+
+.room-settings,
+.round-event,
+.team-briefing,
+.teacher-secondary {
+  margin: 12px 0;
+}
+.room-settings > summary,
+.round-event > summary,
+.team-briefing > summary,
+.teacher-secondary > summary,
+.teacher-access > summary {
+  cursor: pointer;
+  color: #e9d4aa;
+}
+.team-briefing .dossier,
+.teacher-secondary .controls {
+  margin-top: 12px;
+}
+.team-at-a-glance {
+  margin-bottom: 16px;
+}
+.team-at-a-glance p {
+  margin: 4px 0;
+}
+.team-at-a-glance .resource-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+.team-at-a-glance .resource {
+  padding: 6px 8px;
+}
+.team-at-a-glance .resource dd {
+  font-size: 1.35rem;
+  margin: 0;
+}
+.team-at-a-glance .resource-vp {
+  grid-column: auto;
+}
+.projection-button {
+  margin-top: 12px;
+}
+.projected .command-header {
+  align-items: flex-start;
+}
+.projection-phase {
+  margin-top: 18px;
+}
+.projection-phase .timer {
+  margin: 6px 0;
+  font-size: clamp(4rem, 13vw, 10rem);
+  line-height: 1;
+  color: #f1d4a0;
+}
+.joining-code img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 8px 0;
+}
+.room-link-tools {
+  margin-top: 18px;
+}
+.command-room .decision-card > img {
+  height: 110px;
+}
+.command-room .decision-content .card-cost {
+  padding-top: 7px;
+  margin: 8px 0 12px;
+}
+.command-room .decision-content {
+  padding: 14px;
+}
+.command-room .decision-content h3 {
+  margin-top: 0;
+}
+.command-room .decision-content .card-category {
+  margin: 2px 0;
+}
+.result-panel > summary {
+  cursor: pointer;
+  padding: 10px 14px;
+}
+@media (max-width: 760px) {
+  .command-header {
+    padding: 9px 0;
+    gap: 4px;
   }
-  .country-sidebar .dossier-cover h2 {
-    font-size: 1.4rem;
+  .command-header h1 {
+    font-size: 1.45rem;
+    margin: 4px 0;
+  }
+  .command-header p {
+    margin: 3px 0;
+  }
+  .header-status .timer {
+    font-size: 2.4rem;
+  }
+  .room-navigation,
+  .decision-categories {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin: 8px 0;
+  }
+  .room-navigation button,
+  .decision-categories button {
+    padding: 6px 3px;
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+  .team-at-a-glance .resource {
+    padding: 4px 5px;
+  }
+  .team-at-a-glance .resource dt {
+    font-size: 0.72rem;
+  }
+  .command-room .decision-card > img {
+    height: 64px;
+    order: 1;
+    border-top: 1px solid #8b7c5d;
+    border-bottom: 0;
   }
 }

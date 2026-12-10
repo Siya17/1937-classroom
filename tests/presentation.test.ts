@@ -121,3 +121,43 @@ test("offers notify only the recipient and stop after a response", () => {
     0,
   );
 });
+
+test("world news is posted once per round and withdrawals stay with the recipient", () => {
+  let s = execute(initialState(), { type: "START" }, null, true, 0, () => 1);
+  const forUk = getNotices(s, "UK", "en").filter((n) => n.kind === "news");
+  const forJapan = getNotices(s, "Japan", "ja").filter(
+    (n) => n.kind === "news",
+  );
+  assert.equal(forUk.length, 1);
+  assert.equal(forUk[0].id, forJapan[0].id);
+  assert.equal(forUk[0].headline, "Stock Market Crash");
+
+  s = execute(
+    s,
+    { type: "PROPOSE", action: "TRADE", target: "UK", round: 1 },
+    "Germany",
+    false,
+    1,
+    () => 1,
+  );
+  s = execute(
+    s,
+    { type: "CANCEL", proposalId: s.proposals[0].id, round: 1 },
+    "Germany",
+    false,
+    2,
+    () => 1,
+  );
+  const notices = getNotices(s, "UK", "en");
+  assert.ok(
+    notices.some((n) => n.kind === "reply" && n.message.includes("withdrew")),
+  );
+  assert.ok(notices.every((n) => n.kind !== "offer"));
+  assert.ok(getNotices(s, "Japan", "en").every((n) => !n.proposalId));
+
+  s = execute(s, { type: "CLOSE", round: 1 }, null, true, 3, () => 1);
+  assert.deepEqual(
+    getNotices(s, "Japan", "en").map((n) => n.kind),
+    ["round"],
+  );
+});

@@ -1,6 +1,17 @@
 import { INITIAL_COUNTRIES } from "./gameEngine";
-import { allies, type Country, type State, type Event } from "./classroom";
-import { BUILD_RULES, allianceCost, scoringBreakdown } from "./rules";
+import {
+  allies,
+  treatyProposalError,
+  type Country,
+  type State,
+  type Event,
+} from "./classroom";
+import {
+  BUILD_RULES,
+  TRADE_COST,
+  allianceCost,
+  scoringBreakdown,
+} from "./rules";
 export type Lang = "dual" | "en" | "ja";
 export type Copy = { en: string; ja: string };
 export const copy = (en: string, ja: string): Copy => ({ en, ja });
@@ -388,7 +399,7 @@ export function costs(
 ): Partial<Record<Resource, number>> {
   if (BUILD_RULES[id])
     return { [BUILD_RULES[id].cost]: BUILD_RULES[id].amount };
-  if (id === "TRADE") return { dip: 1 };
+  if (id === "TRADE") return { dip: TRADE_COST };
   if (id === "ALLIANCE")
     return { dip: target ? allianceCost(c.name, target.name) : 1 };
   if (id === "BREAK" || id === "RESIST") return { pol: 2 };
@@ -481,27 +492,10 @@ export function unavailable(
         "この国は占領中です。独立国を選んでください。",
       ),
     );
-  if (target && id === "ALLIANCE" && allies(s, c.name).includes(target.name))
-    return text(lang, copy("You are already allies.", "すでに同盟国です。"));
-  if (
-    target &&
-    id === "TRADE" &&
-    s.proposals.some(
-      (p) =>
-        p.kind === "TRADE" &&
-        p.status === "ACCEPTED" &&
-        p.round === s.round &&
-        [p.from, p.to].includes(c.name) &&
-        [p.from, p.to].includes(target.name),
-    )
-  )
-    return text(
-      lang,
-      copy(
-        "These countries have already traded this round.",
-        "この2か国はこのラウンドですでに貿易しています。",
-      ),
-    );
+  if (id === "TRADE" || id === "ALLIANCE") {
+    const error = target && treatyProposalError(s, c, target, id);
+    return error ? friendlyError(error, lang) : "";
+  }
   if (id === "SPECIAL" && c.special)
     return text(
       lang,
@@ -543,15 +537,6 @@ export function unavailable(
         "この国とは同盟していません。",
       ),
     );
-  if (
-    target &&
-    id === "ALLIANCE" &&
-    (allies(s, c.name).length >= 3 || allies(s, target.name).length >= 3)
-  )
-    return text(
-      lang,
-      copy("A country can have at most 3 allies.", "同盟国は最大3か国です。"),
-    );
   return "";
 }
 export function eventTitle(e: Event, lang: Lang) {
@@ -592,9 +577,23 @@ export function friendlyError(error: unknown, lang: Lang) {
     code?: string;
     params?: Record<string, string | number>;
   };
+  const country = e.params?.country;
+  const prefix =
+    typeof country === "string" ? countryName(country, lang) + " · " : "";
   if (e.code === "INSUFFICIENT_RESOURCE") {
     const p = e.params ?? {},
       r = RESOURCE_INFO[p.resource as Resource];
+    if (prefix)
+      return (
+        prefix +
+        text(
+          lang,
+          copy(
+            `Needs ${p.required} ${r?.en.toLowerCase() ?? "resources"} (has ${p.current}).`,
+            `${r?.ja ?? "資源"}が${p.required}必要です（現在${p.current}）。`,
+          ),
+        )
+      );
     return text(
       lang,
       copy(
@@ -603,7 +602,36 @@ export function friendlyError(error: unknown, lang: Lang) {
       ),
     );
   }
+  if (e.code === "NO_ACTIONS" && prefix) {
+    return (
+      prefix +
+      text(
+        lang,
+        copy(
+          "No team actions left this round.",
+          "このラウンドの残り行動はありません。",
+        ),
+      )
+    );
+  }
   const messages: Record<string, Copy> = {
+    COUNTRY_OCCUPIED: copy("This country is occupied.", "この国は占領中です。"),
+    TRADE_DONE: copy(
+      "These countries have already traded this round.",
+      "この2か国はこのラウンドですでに貿易しています。",
+    ),
+    ALREADY_ALLIED: copy(
+      "These countries are already allies.",
+      "この2か国はすでに同盟国です。",
+    ),
+    ALLY_LIMIT: copy(
+      "A country can have at most 3 allies.",
+      "同盟国は最大3か国です。",
+    ),
+    PROPOSAL_PENDING: copy(
+      "An offer is already waiting for a reply.",
+      "返答待ちの提案があります。",
+    ),
     NO_ACTIONS: copy(
       "Your team has used both actions this round.",
       "チームはこのラウンドの2行動を使用しました。",
@@ -625,13 +653,16 @@ export function friendlyError(error: unknown, lang: Lang) {
       "この行動は現在選べません。対象国、資源、残り行動を確認してください。",
     ),
   };
-  return text(
-    lang,
-    messages[e.code ?? ""] ??
-      copy(
-        "We could not complete this request. Check your connection, or return to the home page to rejoin your team.",
-        "操作を完了できませんでした。接続を確認するか、ホーム画面からチームに再参加してください。",
-      ),
+  return (
+    prefix +
+    text(
+      lang,
+      messages[e.code ?? ""] ??
+        copy(
+          "We could not complete this request. Check your connection, or return to the home page to rejoin your team.",
+          "操作を完了できませんでした。接続を確認するか、ホーム画面からチームに再参加してください。",
+        ),
+    )
   );
 }
 

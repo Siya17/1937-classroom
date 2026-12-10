@@ -62,8 +62,8 @@ export default function HelpPanel({
           </summary>
           <p>
             {L(
-              "Sending proposals is free, but your team must still have an action available to propose. If accepted, each side spends one action and diplomatic influence. Trade gives each side 1 economy. Alliances give each side 1 political power and battle support. Same-ideology alliances or alliances involving a neutral country cost 1 diplomatic influence each; other alliances cost 2 each. At most 3 allies. One accepted trade per country pair each round. Pending proposals expire at round end.",
-              "提案は無料ですが、送信するには残り行動が必要です。承認時に双方が1行動と外交力を消費します。貿易は双方の経済力が1増加。同盟は政治力が1増加し援軍を得ます。同陣営か中立国を含む同盟は双方の外交力1、それ以外は2。最大3同盟国。同じ相手との貿易承認は1ラウンド1回まで。未承認の提案は終了時に期限切れになります。",
+              "Sending a proposal is free and reserves nothing. You still need an action left to send it. If accepted, each side spends one action and diplomatic influence. Trade gives each side 1 economy. Alliances give each side 1 political power and battle support. Same-ideology alliances or alliances involving a neutral country cost 1 diplomatic influence each; other alliances cost 2 each. At most 3 allies. One accepted trade per country pair each round. Pending proposals expire at round end.",
+              "送信に消費はなく、行動や資源は確保されません。送信には残り行動が必要です。承認時に双方が1行動と外交力を消費します。貿易は双方の経済力が1増加。同盟は政治力が1増加し援軍を得ます。同陣営か中立国を含む同盟は双方の外交力1、それ以外は2。最大3同盟国。同じ相手との貿易承認は1ラウンド1回まで。未承認の提案は終了時に期限切れになります。",
             )}
           </p>
         </details>
@@ -90,8 +90,8 @@ export default function HelpPanel({
           </summary>
           <p>
             {L(
-              "Every country earns 1 victory point per round. Independent countries also earn the bonuses listed on their country card, including partial bonuses. Tribute is paid before scores are calculated. Resources cannot exceed 15; victory points have no limit. Countries with equal final scores share a place.",
-              "各国は毎ラウンド勝利点1を獲得。独立国は国のカードに記載された追加点も獲得します。部分達成の追加点もあります。貢納の後に得点を計算。資源は最大15、勝利点は上限なし。最終得点が同じなら同順位です。",
+              "At round close, every country gets 1 victory point and independent countries also get any earned bonuses. Points from decisions during the round are added when those decisions happen. Tribute is paid before scores are calculated. Resources cannot exceed 15; victory points have no limit. Countries with equal final scores share a place.",
+              "ラウンド終了時に各国が勝利点1を獲得し、独立国は達成済みの追加点も得ます。ラウンド中の行動による得点はその場で加算されます。貢納の後に得点を計算。資源は最大15、勝利点は上限なし。最終得点が同じなら同順位です。",
             )}
           </p>
         </details>

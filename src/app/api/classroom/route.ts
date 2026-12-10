@@ -375,14 +375,33 @@ export async function POST(req: NextRequest) {
         }
         if (JSON.stringify(state) !== JSON.stringify(original))
           await save(tx, game.id, original, state);
+        const privateProposalIds = new Set(
+          state.proposals
+            .filter((p) => p.from === actor || p.to === actor)
+            .map((p) => p.id),
+        );
         const visibleState = isTeacher
           ? state
           : {
               ...state,
               proposals: state.proposals.filter(
-                (p) =>
-                  p.status === "ACCEPTED" || p.from === actor || p.to === actor,
+                (p) => p.status === "ACCEPTED" || privateProposalIds.has(p.id),
               ),
+              events: state.events.filter((event) => {
+                if (
+                  event.category !== "TREATY" ||
+                  event.command?.type === "ACCEPT"
+                )
+                  return true;
+                const proposalId =
+                  event.command?.proposalId ??
+                  (event.command?.type === "PROPOSE"
+                    ? `proposal-${event.sequence}-${event.round}`
+                    : undefined);
+                return (
+                  proposalId !== undefined && privateProposalIds.has(proposalId)
+                );
+              }),
             };
         return {
           room,

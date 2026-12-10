@@ -28,11 +28,13 @@ export default function PracticeTutorial({
   live?: boolean;
   onClose: () => void;
 }) {
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const trigger = document.activeElement as HTMLElement | null;
-    panel.current?.focus();
+    const dialog = panel.current;
+    dialog?.showModal();
     return () => {
+      dialog?.close();
       if (trigger?.isConnected) trigger.focus();
     };
   }, []);
@@ -43,12 +45,12 @@ export default function PracticeTutorial({
     action = ACTIONS.find((a) => a.id === goal.practice)!,
     L = (en: string, ja: string) => text(lang, copy(en, ja));
   return (
-    <section
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
+    <dialog
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
       }}
       ref={panel}
-      tabIndex={-1}
       className="practice-panel panel"
       aria-label={L("Practice tutorial", "練習チュートリアル")}
     >
@@ -191,6 +193,6 @@ export default function PracticeTutorial({
           </>
         )}
       </div>
-    </section>
+    </dialog>
   );
 }

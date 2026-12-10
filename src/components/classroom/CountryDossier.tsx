@@ -1,12 +1,11 @@
 import { INITIAL_COUNTRIES } from "@/lib/gameEngine";
-import { allies, type Country, type State } from "@/lib/classroom";
+import { projectedRoundScore, type Country, type State } from "@/lib/classroom";
 import {
   text,
   copy,
   goals,
   countryName,
   RESOURCE_INFO,
-  scoringBreakdown,
   type Lang,
 } from "@/lib/presentation";
 import ResourceDisplay from "./ResourceDisplay";
@@ -27,7 +26,7 @@ export default function CountryDossier({
 }) {
   const d = INITIAL_COUNTRIES.find((d) => d.name_en === c.name)!,
     g = goals(c),
-    points = scoringBreakdown(c, allies(s, c.name).length),
+    points = projectedRoundScore(c, s),
     L = (en: string, ja: string) => text(lang, copy(en, ja));
   return (
     <section
@@ -65,7 +64,18 @@ export default function CountryDossier({
           </p>
           <ul className="goal-list">
             <li>{text(lang, g.primary)}</li>
-            <li>{text(lang, g.secondary)}</li>
+            <li>
+              {text(lang, g.secondary)}
+              {(d.ideology.includes("Liberal") ||
+                d.ideology.includes("Fascist")) &&
+                s.locked &&
+                s.countries.length < 4 &&
+                " " +
+                  L(
+                    "This room has fewer than four countries, so this bonus is out of reach.",
+                    "参加国が4か国未満のため、この追加点は獲得できません。",
+                  )}
+            </li>
           </ul>
         </details>
         <label className="goal-progress">
@@ -78,13 +88,14 @@ export default function CountryDossier({
             "現在の状態でラウンドが終了すると：",
           )}{" "}
           <strong>
-            {points.total} {L("victory points", "勝利点")}
+            {points}{" "}
+            {L(points === 1 ? "victory point" : "victory points", "勝利点")}
           </strong>
         </p>
         <small>
           {L(
-            "This can change before the round ends.",
-            "終了までの変化によって得点は変わります。",
+            "Includes expected tribute. This can change before the round ends.",
+            "見込まれる貢納を含みます。終了までの変化によって得点は変わります。",
           )}
         </small>
         <h3>{L("Your national advantage", "国の特殊能力")}</h3>

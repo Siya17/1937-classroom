@@ -153,8 +153,11 @@ function requireRule(ok: unknown, message: string): asserts ok {
               : "ACTION_UNAVAILABLE",
     );
 }
+function capResource(value: number) {
+  return Math.max(0, Math.min(15, value));
+}
 function mod(c: Country, r: ResourceType, n: number) {
-  c[r] = Math.max(0, Math.min(15, c[r] + n));
+  c[r] = capResource(c[r] + n);
 }
 function cost(c: Country, r: ResourceType, n: number) {
   if (c[r] < n)
@@ -191,17 +194,25 @@ function free(c: Country) {
 export function score(c: Country, s: State) {
   return scoringBreakdown(c, allies(s, c.name).length).total;
 }
-export function closeRound(s: State, now: number) {
-  if (s.phase !== "RUNNING" && s.phase !== "PAUSED") return;
-  s.proposals
-    .filter((p) => p.status === "PENDING")
-    .forEach((p) => (p.status = "EXPIRED"));
+function tributeTransfers(s: State) {
   const transfers = new Map<string, number>();
   for (const c of s.countries)
     if (c.master && c.econ > 1) {
       transfers.set(c.name, (transfers.get(c.name) ?? 0) - 1);
       transfers.set(c.master, (transfers.get(c.master) ?? 0) + 1);
     }
+  return transfers;
+}
+export function projectedRoundScore(c: Country, s: State) {
+  const econ = capResource(c.econ + (tributeTransfers(s).get(c.name) ?? 0));
+  return score({ ...c, econ }, s);
+}
+export function closeRound(s: State, now: number) {
+  if (s.phase !== "RUNNING" && s.phase !== "PAUSED") return;
+  s.proposals
+    .filter((p) => p.status === "PENDING")
+    .forEach((p) => (p.status = "EXPIRED"));
+  const transfers = tributeTransfers(s);
   for (const c of s.countries) mod(c, "econ", transfers.get(c.name) ?? 0);
   const scores: Record<string, number> = {};
   for (const c of s.countries) {
@@ -234,6 +245,88 @@ export function reconcile(state: State, now: number): State {
   if (s.phase === "RUNNING" && s.deadline !== null && now >= s.deadline)
     closeRound(s, s.deadline);
   return s;
+}
+function between(p: Proposal, a: Country, b: Country) {
+  return (
+    (p.from === a.name && p.to === b.name) ||
+    (p.from === b.name && p.to === a.name)
+  );
+}
+
+function treatyPairError(
+  s: State,
+  a: Country,
+  b: Country,
+  kind: Proposal["kind"],
+) {
+  if (kind === "TRADE") {
+    if (
+      s.proposals.some(
+        (p) =>
+          p.kind === kind &&
+          p.status === "ACCEPTED" &&
+          p.round === s.round &&
+          between(p, a, b),
+      )
+    ) {
+      return new RuleError("Already traded this round", "TRADE_DONE");
+    }
+  } else {
+    const partners = allies(s, a.name);
+    if (partners.includes(b.name))
+      return new RuleError("Already allied", "ALREADY_ALLIED");
+    if (partners.length >= 3 || allies(s, b.name).length >= 3) {
+      return new RuleError("Maximum three allies", "ALLY_LIMIT");
+    }
+  }
+}
+export function treatyProposalError(
+  s: State,
+  from: Country,
+  to: Country,
+  kind: Proposal["kind"],
+) {
+  if (
+    s.proposals.some(
+      (p) => p.kind === kind && p.status === "PENDING" && between(p, from, to),
+    )
+  ) {
+    return new RuleError("Proposal already pending", "PROPOSAL_PENDING");
+  }
+  return treatyPairError(s, from, to, kind);
+}
+export function treatyAcceptanceError(
+  s: State,
+  from: Country,
+  to: Country,
+  kind: Proposal["kind"],
+) {
+  if (s.phase !== "RUNNING")
+    return new RuleError("Round is not accepting orders", "ROUND_CLOSED");
+  const required =
+    kind === "TRADE" ? TRADE_COST : allianceCost(from.name, to.name);
+  for (const c of [from, to]) {
+    const country = c.name;
+    if (c.master)
+      return new RuleError("Country is occupied", "COUNTRY_OCCUPIED", {
+        country,
+      });
+    if (c.used >= 2)
+      return new RuleError("No orders remaining", "NO_ACTIONS", { country });
+    if (c.dip < required) {
+      return new RuleError(
+        "Insufficient diplomatic influence",
+        "INSUFFICIENT_RESOURCE",
+        {
+          country,
+          resource: "dip",
+          required,
+          current: c.dip,
+        },
+      );
+    }
+  }
+  return treatyPairError(s, from, to, kind);
 }
 export function execute(
   state: State,
@@ -403,17 +496,9 @@ export function execute(
       cmd.action === "TRADE" || cmd.action === "ALLIANCE",
       "Invalid treaty",
     );
-    requireRule(
-      !s.proposals.some(
-        (p) =>
-          p.status === "PENDING" &&
-          p.kind === cmd.action &&
-          [p.from, p.to].includes(c.name) &&
-          [p.from, p.to].includes(target.name),
-      ),
-      "Proposal already pending",
-    );
     requireRule(c.used < 2, "No orders remaining");
+    const problem = treatyProposalError(s, c, target, cmd.action);
+    if (problem) throw problem;
     s.proposals.push({
       id: `proposal-${s.events.length + 1}-${s.round}`,
       from: c.name,
@@ -431,35 +516,18 @@ export function execute(
     );
     if (cmd.type === "ACCEPT") {
       const from = s.countries.find((c) => c.name === p.from)!;
-      independent(from);
-      independent(c);
+      const problem = treatyAcceptanceError(s, from, c, p.kind);
+      if (problem) throw problem;
       order(from);
       order(c);
+      const payment =
+        p.kind === "TRADE" ? TRADE_COST : allianceCost(from.name, c.name);
+      cost(from, "dip", payment);
+      cost(c, "dip", payment);
       if (p.kind === "TRADE") {
-        requireRule(
-          !s.proposals.some(
-            (q) =>
-              q.status === "ACCEPTED" &&
-              q.round === s.round &&
-              q.kind === "TRADE" &&
-              [q.from, q.to].includes(c.name) &&
-              [q.from, q.to].includes(from.name),
-          ),
-          "Already traded this round",
-        );
-        cost(from, "dip", TRADE_COST);
-        cost(c, "dip", TRADE_COST);
         mod(from, "econ", 1);
         mod(c, "econ", 1);
       } else {
-        requireRule(!allies(s, c.name).includes(from.name), "Already allied");
-        requireRule(
-          allies(s, c.name).length < 3 && allies(s, from.name).length < 3,
-          "Maximum three allies",
-        );
-        const n = allianceCost(from.name, c.name);
-        cost(from, "dip", n);
-        cost(c, "dip", n);
         mod(from, "pol", 1);
         mod(c, "pol", 1);
         s.alliances.push([from.name, c.name].sort() as [string, string]);
