@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
       await db.game.create({
         data: {
           roomCode: room,
-          title: data.title ?? "1937 Classroom",
+          title: data.title ?? "Can 1937 Go Right?",
           teacherId,
           state: json(initialState(data.rounds, data.duration)),
         },

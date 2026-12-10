@@ -1,10 +1,10 @@
-# 1937 Classroom
+# Can 1937 Go Right?
 
-A hosted English/Japanese classroom diplomacy game. Next.js 16, React 19, Prisma 7, PostgreSQL, Better Auth. The Python/Google Sheets implementation in the repository root remains a legacy reference.
+A hosted English/Japanese classroom diplomacy game. Next.js 16, React 19, Prisma 7, PostgreSQL, Better Auth. The original Python and Google Sheets game lives in [History-Sim-1937](https://github.com/Siya17/History-Sim-1937).
 
 ## Local setup
 
-Use Node.js 22.12+ (or a supported newer LTS) and PostgreSQL 17. From `webapp`:
+Use Node.js 22.12+ (or a supported newer LTS) and PostgreSQL 17. From the repository root:
 
 ```powershell
 Copy-Item .env.example .env
@@ -64,7 +64,7 @@ The browser tests use `TEACHER_EMAIL` and `TEACHER_PASSWORD` against an isolated
 
 ## Vercel and Neon
 
-- Import the repository with Vercel project root `webapp`.
+- Import the repository in Vercel and use the repository root as the project root.
 - Add Neon PostgreSQL using the Vercel Marketplace. Put app and database in nearby regions.
 - Configure `DATABASE_URL`, `BETTER_AUTH_SECRET` (32+ random characters) and `BETTER_AUTH_URL` (the canonical HTTPS deployment URL). Production cookies require HTTPS.
 - Provision a separate database/Neon branch for previews. Never supply production credentials to previews or untrusted pull requests.

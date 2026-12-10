@@ -83,7 +83,7 @@ export default function Home() {
     <main className="shell">
       <header className="mast">
         <Link href="/" className="brand">
-          1937 <span>CLASSROOM</span>
+          Can 1937 <span>Go Right?</span>
         </Link>
         <nav aria-label="Language">
           {["dual", "en", "ja"].map((l) => (
@@ -198,7 +198,7 @@ export default function Home() {
                   <input
                     name="title"
                     required
-                    defaultValue="1937 Classroom"
+                    defaultValue="Can 1937 Go Right?"
                     maxLength={100}
                   />
                 </label>
