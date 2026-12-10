@@ -23,6 +23,8 @@ import CountryDossier from "@/components/classroom/CountryDossier";
 import ActionCards from "@/components/classroom/ActionCards";
 import ActionReview from "@/components/classroom/ActionReview";
 import DispatchCenter from "@/components/classroom/DispatchCenter";
+import ProjectionBoard from "@/components/classroom/ProjectionBoard";
+import { roundProgress } from "@/lib/progress";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
 import TeacherControls from "@/components/classroom/TeacherControls";
 import WorldSituation from "@/components/classroom/WorldSituation";
@@ -295,7 +297,8 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
   const visibleNotices = notices.filter((n) => banner.includes(n.id));
   const event = EVENT_DECK.find((e) => e.code === s.event);
   const needsBriefing = !!c && (!acknowledged || forceBriefing);
-  const lastSummary = s.summaries.at(-1);
+  const lastSummary = s.summaries.at(-1),
+    progress = roundProgress(s);
   const outcomeChanges = new Map<
     string,
     {
@@ -343,7 +346,12 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                   `${2 - c.used} team ${2 - c.used === 1 ? "action" : "actions"} remaining`,
                   `チームの残り行動 ${2 - c.used}回`,
                 )
-              : L("Classroom controls", "教室の進行")}
+              : progress.open
+                ? L(
+                    `${progress.done} of ${progress.total} teams finished`,
+                    `${progress.total}チーム中${progress.done}チームが完了`,
+                  )
+                : L("Classroom controls", "教室の進行")}
           </strong>
           {c && (
             <small>
@@ -501,7 +509,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           )}
         </aside>
       )}
-      {event && (
+      {event && !projection && (
         <aside className="event-ribbon">
           <span className="eyebrow">
             {L("This round’s world event", "今回の世界の出来事")}
@@ -766,8 +774,10 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 onRead={(id) => setRead(Array.from(new Set([...read, id])))}
               />
             )}
-            {(tab === "world" || projection) && (
-              <WorldSituation state={s} lang={lang} />
+            {projection ? (
+              <ProjectionBoard view={view} lang={lang} />
+            ) : (
+              tab === "world" && <WorldSituation state={s} lang={lang} />
             )}{" "}
             {tab === "help" && !projection && (
               <HelpPanel

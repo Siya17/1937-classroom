@@ -835,6 +835,37 @@ progress {
   padding: 16px 22px;
   margin: 18px 0;
 }
+.odds-line {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.odds-line strong {
+  font-size: 1.8rem;
+  min-width: 4.5rem;
+}
+.progress {
+  margin: 1rem 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.progress .meter {
+  margin: 0.4rem 0;
+}
+.meter {
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  background: #1c3041;
+  overflow: hidden;
+}
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--accent);
+}
 .outcome-box h3 {
   margin: 10px 0;
 }
@@ -859,7 +890,8 @@ progress {
   scroll-margin-top: 20px;
   outline: none;
 }
-.dispatch h3 {
+.dispatch h3,
+.dispatch h4 {
   margin: 0.5rem 0;
 }
 .dispatch.highlight {
@@ -1131,4 +1163,194 @@ table {
   .country-sidebar .dossier-cover h2 {
     font-size: 1.4rem;
   }
+}
+
+/* Projection board. The four group colours are the dark-surface step of the
+   reference categorical palette, checked for colour-blind separation. */
+.board {
+  --bloc-liberal: #338ced;
+  --bloc-fascist: #e76624;
+  --bloc-communist: #00a888;
+  --bloc-neutral: #d28e05;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.board .panel {
+  margin-bottom: 0;
+}
+.board h2 {
+  margin-top: 0;
+}
+.board-sub {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+}
+.board-code strong {
+  display: block;
+  font-size: 3rem;
+  line-height: 1.2;
+  letter-spacing: 0.15em;
+  color: #f7d68b;
+}
+.joined,
+.headlines,
+.legend,
+.standings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.joined li {
+  padding: 0.25rem 0;
+}
+.headlines li {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.headlines small,
+.headlines span {
+  color: var(--muted);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0.5rem 0 1rem;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+}
+.legend i,
+.tooltip i {
+  display: inline-block;
+  flex: none;
+  background: var(--bloc);
+  border-radius: 2px;
+}
+.legend i {
+  width: 14px;
+  height: 8px;
+}
+.standings li {
+  display: grid;
+  grid-template-columns: 2rem minmax(10rem, 15rem) 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+}
+.standings .place {
+  text-align: right;
+  color: var(--muted);
+}
+.standings .who small {
+  color: var(--muted);
+}
+.standings .track {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.standings .bar {
+  flex: none;
+  height: 18px;
+  width: calc((100% - 3.5rem) * var(--ratio));
+  background: var(--bloc);
+  border-radius: 0 4px 4px 0;
+}
+/* On a phone the chart keeps a readable size and scrolls sideways inside its
+   card instead of shrinking its text or widening the page. */
+.trend-scroll {
+  overflow-x: auto;
+}
+.trend-plot {
+  position: relative;
+  min-width: 560px;
+}
+.trend svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.trend svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.trend .grid {
+  stroke: #ffffff1f;
+  stroke-width: 1;
+}
+.trend .axis {
+  stroke: #ffffff40;
+  stroke-width: 1;
+}
+.trend .tick {
+  fill: var(--muted);
+  font-size: 14px;
+}
+.trend .line {
+  fill: none;
+  stroke: var(--bloc);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.trend .leader {
+  stroke: var(--bloc);
+  stroke-width: 1;
+}
+.trend .dot {
+  fill: var(--bloc);
+  stroke: #162533;
+  stroke-width: 2;
+}
+.trend .end-label {
+  fill: var(--text);
+  font-size: 16px;
+}
+.tooltip {
+  position: absolute;
+  top: 8px;
+  z-index: 2;
+  min-width: 9rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0b141d;
+  pointer-events: none;
+}
+.tooltip small {
+  color: var(--muted);
+}
+.tooltip p {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.15rem 0;
+}
+.tooltip i {
+  width: 14px;
+  height: 3px;
+}
+.tooltip span {
+  color: var(--muted);
+}
+.chart-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.trend table {
+  width: 100%;
+  margin-top: 0.5rem;
 }

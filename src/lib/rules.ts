@@ -9,6 +9,34 @@ export const BUILD_RULES: Record<
   BUILD_DIP: { cost: "pol", gain: "dip", amount: 2, threshold: 5 },
 };
 export const TRADE_COST = 1;
+/** Every team shares this many orders in a round. */
+export const ORDERS_PER_ROUND = 2;
+/**
+ * An attack, as the engine settles it. Both sides roll one six-sided die and
+ * add their military strength plus support from allies; the attacker pays
+ * before rolling, so its strength is counted after the cost. A tie goes to the
+ * defender. The odds preview below reads these same numbers.
+ */
+export const WAR_COST = { mil: 2, pol: 1 } as const;
+export const ALLY_SUPPORT = { each: 2, max: 4 } as const;
+export function battleStrength(military: number, allies: number) {
+  return military + Math.min(ALLY_SUPPORT.max, ALLY_SUPPORT.each * allies);
+}
+/**
+ * The attacker's exact chance to win, counted over all 36 pairs of dice.
+ * `attack` and `defense` are the totals before the dice are added.
+ */
+export function warOdds(
+  attacker: { mil: number; allies: number },
+  defender: { mil: number; allies: number },
+) {
+  const attack = battleStrength(attacker.mil - WAR_COST.mil, attacker.allies),
+    defense = battleStrength(defender.mil, defender.allies);
+  let wins = 0;
+  for (let a = 1; a <= 6; a++)
+    for (let d = 1; d <= 6; d++) if (attack + a > defense + d) wins++;
+  return { attack, defense, wins, total: 36, chance: wins / 36 };
+}
 export function allianceCost(a: string, b: string) {
   const x = INITIAL_COUNTRIES.find((c) => c.name_en === a)!.ideology,
     y = INITIAL_COUNTRIES.find((c) => c.name_en === b)!.ideology;

@@ -104,3 +104,10 @@ The player interface uses country briefings, illustrated decision cards, full re
 - [Original illustration prompts and asset paths](docs/art-prompts.md)
 
 Shared rule definitions are in `src/lib/rules.ts`, presentation metadata in `src/lib/presentation.ts`, and the isolated training flow in `src/lib/practice.ts`. Player components live in `src/components/classroom`. No database migration is needed for the learning-interface update. The room response adds a public game identifier and optional structured error details; authentication and command replay remain unchanged.
+
+### Teaching aids
+
+- **Attack odds.** Choosing an attack target shows the attacker's exact chance to win, counted over all 36 pairs of dice, plus both sides' strength before the dice. `warOdds` in `src/lib/rules.ts` and the engine read the same constants (`WAR_COST`, `ALLY_SUPPORT`), and `tests/odds.test.ts` replays the engine over every dice pair so the preview cannot drift from the rules.
+- **Round progress.** While a round is open the teacher sees how many teams have used both actions (header, Teacher controls, and per team in the roster) and who has not acted yet. When every team has finished, Teacher controls offers to close the round early.
+- **Diplomacy.** Teams see "Waiting for your reply" and "Your offers" first, then "Settled this round", with earlier rounds folded away. The teacher sees all pending proposals.
+- **Projection view.** The teacher's projection view (`ProjectionBoard`) shows the round's event, the latest public developments, ranked standings, and the average victory points per country for each political group after every round, with a table version of the chart. It lists public events only: private offers, declines and cancellations are left out even though the teacher's own screen holds them. Group colours are the dark-surface step of the reference categorical palette; the chart uses four groups rather than fourteen countries so every line stays distinguishable.

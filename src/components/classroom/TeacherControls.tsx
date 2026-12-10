@@ -11,6 +11,8 @@ import {
   type Lang,
   type Resource,
 } from "@/lib/presentation";
+import { roundProgress } from "@/lib/progress";
+import { ORDERS_PER_ROUND } from "@/lib/rules";
 import type { RoomView, Send } from "@/lib/view";
 export default function TeacherControls({
   view,
@@ -32,7 +34,19 @@ export default function TeacherControls({
     // A roster change or rematch is in flight; stops double clicks.
     [working, setWorking] = useState(false);
   const L = (en: string, ja: string) => text(lang, copy(en, ja)),
-    s = view.state;
+    s = view.state,
+    progress = roundProgress(s);
+  function closeEarly() {
+    if (
+      confirm(
+        L(
+          "Close and score this round now?",
+          "ラウンドを終了して採点しますか？",
+        ),
+      )
+    )
+      send({ type: "CLOSE" });
+  }
   async function roster(op: string, country: string) {
     if (
       !confirm(
@@ -153,6 +167,59 @@ export default function TeacherControls({
             {error}
           </p>
         )}
+        {progress.open && (
+          <section
+            className="progress"
+            aria-label={L("Round progress", "ラウンドの進み具合")}
+          >
+            <h3>{L("Round progress", "ラウンドの進み具合")}</h3>
+            <p role="status">
+              <strong>
+                {L(
+                  `${progress.done} of ${progress.total} teams finished`,
+                  `${progress.total}チーム中${progress.done}チームが完了`,
+                )}
+              </strong>
+            </p>
+            <div
+              className="meter"
+              role="meter"
+              aria-label={L("Teams finished", "完了したチーム")}
+              aria-valuemin={0}
+              aria-valuemax={progress.total}
+              aria-valuenow={progress.done}
+            >
+              <span
+                style={{
+                  width: `${(progress.done / Math.max(1, progress.total)) * 100}%`,
+                }}
+              />
+            </div>
+            <p>
+              {L(
+                `A team is finished when it has used all ${ORDERS_PER_ROUND} of its actions.`,
+                `${ORDERS_PER_ROUND}回の行動をすべて使うと、そのチームは完了です。`,
+              )}
+            </p>
+            {progress.idle.length > 0 && (
+              <p>
+                {L("No action yet", "まだ行動していません")}:{" "}
+                {progress.idle.map((n) => countryName(n, lang)).join(", ")}
+              </p>
+            )}
+            {progress.allDone && (
+              <p className="hint">
+                {L(
+                  "Every team has finished. You can close the round early.",
+                  "全チームが完了しました。ラウンドを早めに終了できます。",
+                )}{" "}
+                <button disabled={busy} onClick={closeEarly}>
+                  {L("Close round early", "ラウンドを終了")}
+                </button>
+              </p>
+            )}
+          </section>
+        )}
         <div className="controls">
           {["LOBBY", "BETWEEN_ROUNDS"].includes(s.phase) && (
             <button
@@ -174,20 +241,7 @@ export default function TeacherControls({
             </button>
           )}
           {["RUNNING", "PAUSED"].includes(s.phase) && (
-            <button
-              disabled={busy}
-              onClick={() => {
-                if (
-                  confirm(
-                    L(
-                      "Close and score this round now?",
-                      "ラウンドを終了して採点しますか？",
-                    ),
-                  )
-                )
-                  send({ type: "CLOSE" });
-              }}
-            >
+            <button disabled={busy} onClick={closeEarly}>
               {L("Close round early", "ラウンドを終了")}
             </button>
           )}
@@ -268,6 +322,15 @@ export default function TeacherControls({
             <strong>
               {countryName(t.country, lang)} · {t.name}
             </strong>
+            {progress.open && (
+              <small>
+                {" "}
+                {L(
+                  `Actions used: ${progress.used(t.country)} of ${ORDERS_PER_ROUND}`,
+                  `使用した行動: ${progress.used(t.country)} / ${ORDERS_PER_ROUND}`,
+                )}
+              </small>
+            )}
             <div className="controls">
               <button
                 disabled={working}

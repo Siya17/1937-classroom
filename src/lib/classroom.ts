@@ -1,7 +1,10 @@
 import {
   BUILD_RULES,
   TRADE_COST,
+  ORDERS_PER_ROUND,
+  WAR_COST,
   allianceCost,
+  battleStrength,
   scoringBreakdown,
   RuleError,
 } from "./rules";
@@ -176,7 +179,7 @@ function cost(c: Country, r: ResourceType, n: number, partner = false) {
 }
 function order(c: Country, partner = false) {
   requireRule(
-    c.used < 2,
+    c.used < ORDERS_PER_ROUND,
     partner
       ? "The other team has no orders remaining / 相手チームの行動回数が上限です"
       : "No orders remaining / 行動回数の上限です",
@@ -470,7 +473,7 @@ export function execute(
       "Proposal already pending",
     );
     requireRule(
-      c.used < 2,
+      c.used < ORDERS_PER_ROUND,
       "No orders remaining / 行動回数の上限です",
       "NO_ACTIONS",
     );
@@ -586,14 +589,13 @@ export function execute(
           !allies(s, c.name).includes(target.name),
           "Break your alliance before attacking",
         );
-        cost(c, "mil", 2);
-        cost(c, "pol", 1);
+        cost(c, "mil", WAR_COST.mil);
+        cost(c, "pol", WAR_COST.pol);
+        // The attacker rolls first; `warOdds` in rules.ts mirrors this sum.
         const attack =
-            c.mil + roll(6) + Math.min(4, 2 * allies(s, c.name).length),
+            battleStrength(c.mil, allies(s, c.name).length) + roll(6),
           defense =
-            target.mil +
-            roll(6) +
-            Math.min(4, 2 * allies(s, target.name).length);
+            battleStrength(target.mil, allies(s, target.name).length) + roll(6);
         if (attack > defense) {
           const loot = Math.min(3, target.econ);
           mod(target, "econ", -3);

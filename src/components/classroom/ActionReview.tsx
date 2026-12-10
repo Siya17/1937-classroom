@@ -18,6 +18,7 @@ import {
   type Command,
 } from "@/lib/classroom";
 import { INITIAL_COUNTRIES } from "@/lib/gameEngine";
+import { WAR_COST, warOdds } from "@/lib/rules";
 export default function ActionReview({
   state: s,
   country: c,
@@ -43,7 +44,20 @@ export default function ActionReview({
     t = s.countries.find((c) => c.name === target),
     reason = unavailable(s, c, action, lang, t),
     L = (en: string, ja: string) => text(lang, copy(en, ja)),
-    theme = themeFor(action, c.name, s.round);
+    theme = themeFor(action, c.name, s.round),
+    // Odds only make sense against an independent country we are not allied
+    // with, and when we can pay for the attack.
+    odds =
+      action === "WAR" &&
+      t &&
+      !c.master &&
+      c.mil >= WAR_COST.mil &&
+      !allies(s, c.name).includes(t.name)
+        ? warOdds(
+            { mil: c.mil, allies: allies(s, c.name).length },
+            { mil: t.mil, allies: allies(s, t.name).length },
+          )
+        : null;
   return (
     <section
       id="action-review"
@@ -104,6 +118,36 @@ export default function ActionReview({
                 )
               : text(lang, a.result)}
           </p>
+          {odds && (
+            <div className="odds">
+              <h3>{L("Your chance to win", "勝利の確率")}</h3>
+              <div className="odds-line">
+                <strong>{Math.round(odds.chance * 100)}%</strong>
+                <div
+                  className="meter"
+                  role="meter"
+                  aria-label={L("Your chance to win", "勝利の確率")}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(odds.chance * 100)}
+                >
+                  <span style={{ width: `${odds.chance * 100}%` }} />
+                </div>
+              </div>
+              <p>
+                {L(
+                  `You win ${odds.wins} of the ${odds.total} possible dice results. A tie goes to the defender.`,
+                  `サイコロの全${odds.total}通りのうち${odds.wins}通りで勝てます。同点は防衛側の勝ちです。`,
+                )}
+              </p>
+              <p>
+                {L(
+                  `Your strength is ${odds.attack} plus one die. ${countryName(t!.name, "en")}’s is ${odds.defense} plus one die. Allies’ support is already included.`,
+                  `あなたの戦力は${odds.attack}にサイコロ1個、${countryName(t!.name, "ja")}は${odds.defense}にサイコロ1個です。同盟国の援軍を含みます。`,
+                )}
+              </p>
+            </div>
+          )}
           {["TRADE", "ALLIANCE"].includes(action) && (
             <p>
               {L(

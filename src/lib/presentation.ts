@@ -1,6 +1,11 @@
 import { INITIAL_COUNTRIES, Ideology } from "./gameEngine";
 import { allies, type Country, type State, type Event } from "./classroom";
-import { BUILD_RULES, allianceCost, scoringBreakdown } from "./rules";
+import {
+  BUILD_RULES,
+  ORDERS_PER_ROUND,
+  allianceCost,
+  scoringBreakdown,
+} from "./rules";
 export type Lang = "dual" | "en" | "ja";
 export type Copy = { en: string; ja: string };
 export const copy = (en: string, ja: string): Copy => ({ en, ja });
@@ -457,7 +462,7 @@ export function unavailable(
         "教員によるラウンドの開始・再開を待ってください。",
       ),
     );
-  if (c.used >= 2)
+  if (c.used >= ORDERS_PER_ROUND)
     return text(
       lang,
       who
