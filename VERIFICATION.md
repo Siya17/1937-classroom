@@ -33,3 +33,20 @@ No production database was modified and no cloud resource was provisioned. Verce
 - A live student pilot has not been performed; browser walkthroughs verify the intended tasks, not measured learning outcomes.
 
 Latest redesign verification: all four browser scenarios passed, including a proposal arriving while the student is scrolled down; the sticky alert remained on screen. The production build passed after these changes. No database migration was introduced.
+
+## Polling performance update (10 December 2026)
+
+Measured on one Windows machine with a production build (`next build` + `next start`), a local PostgreSQL 18 fixture and the load generator on the same machine. 60 clients (two teams' cookies) poll every 2.5 s for 30 s against a realistic round-9 state of 14 teams (169 KB stored, 156 KB per team view; 9 rounds, 194 commands). "+ writes" adds a teacher adjustment twice a second. "Burst" is 60 requests at the same instant, three times. This is not a hosted benchmark: there is no network latency to the database, so database-transfer savings are not visible in the timings.
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Steady polling p50 / p95 | 147 ms / 528 ms | 21 ms / 59 ms |
+| Polling with 2 writes/s p50 / p95 | 159 ms / 422 ms | 33 ms / 78 ms |
+| Burst of 60 p50 / p95 | 1,049 ms / 1,852 ms | 826 ms / 1,001 ms |
+| Downloaded by 60 clients in 30 s | 110 MB (156 KB per poll) | 9.2 MB (13 KB per poll) |
+| Polls answered without reading the game state | 0 of 719 | 658 of 718 |
+
+Lock-free reads alone (an old-style client sending no cursor) gave steady p95 96 ms and burst p95 1,078 ms with unchanged payloads, so the latency gain comes from removing the lock and the bandwidth gain from the cursor. The bursts remain limited by Node and the five-connection database pool. The 60-client test in `e2e/load.spec.ts` runs against the dev server with a tiny game and measured 1.8 s before and 1.9 s after; in dev mode it is CPU-bound and does not reflect this change.
+
+`e2e/polling.spec.ts` now covers unchanged and delta replies, cursor invalidation when a team joins, access checks before the shortcut, command replies carrying the room, and settling an expired round from a poll. Removing the version bump on join makes it fail. Unit tests in `tests/sync.test.ts` replay whole games for three viewers and check that a client applying only the replies always equals a full download, including across private events.
+

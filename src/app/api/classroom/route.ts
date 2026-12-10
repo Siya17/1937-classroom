@@ -15,6 +15,8 @@ import {
   type State,
   type Command,
 } from "@/lib/classroom";
+import { slimFor, unchangedReply } from "@/lib/sync";
+import type { RoomView } from "@/lib/view";
 import type { Prisma } from "@/generated/classroom/client";
 export const runtime = "nodejs";
 const json = (v: unknown) =>
@@ -49,6 +51,14 @@ const requestSchema = z.object({
   rounds: z.number().int().min(1).max(12).optional(),
   duration: z.number().int().min(60).max(900).optional(),
   requestId: z.string().uuid().optional(),
+  since: z
+    .object({
+      gameId: z.string().max(64),
+      version: z.number().int().min(0),
+      events: z.number().int().min(0),
+      summaries: z.number().int().min(0),
+    })
+    .optional(),
   command: z
     .object({
       type: z.enum([
@@ -90,6 +100,87 @@ function isUniqueViolation(e: unknown) {
   );
 }
 type Tx = Prisma.TransactionClient;
+/**
+ * The few fields a poll needs to decide whether anything changed, read without
+ * transferring the (large) game state itself.
+ */
+async function peek(room: string) {
+  const rows = await db.$queryRaw<
+    {
+      id: string;
+      version: number;
+      teacherId: string;
+      phase: State["phase"];
+      deadline: string | null;
+      round: string;
+      totalRounds: string;
+    }[]
+  >`SELECT id, version, "teacherId",
+           state->>'phase' AS phase,
+           state->>'deadline' AS deadline,
+           state->>'round' AS round,
+           state->>'totalRounds' AS "totalRounds"
+    FROM "Game" WHERE "roomCode" = ${room}`;
+  const row = rows[0];
+  return row
+    ? {
+        id: row.id,
+        version: row.version,
+        teacherId: row.teacherId,
+        phase: row.phase,
+        deadline: row.deadline === null ? null : Number(row.deadline),
+        round: Number(row.round),
+        totalRounds: Number(row.totalRounds),
+      }
+    : null;
+}
+/** The device session behind a team cookie, if any (works on `db` or a transaction). */
+async function findDevice(client: Pick<Tx, "deviceSession">, token?: string) {
+  if (!token) return null;
+  return client.deviceSession.findUnique({
+    where: { tokenHash: hash(token) },
+    select: {
+      expiresAt: true,
+      team: { select: { country: true, gameId: true } },
+    },
+  });
+}
+/** The country a device may act as in this game, or null. */
+function activeTeam(
+  device: Awaited<ReturnType<typeof findDevice>>,
+  gameId: string,
+) {
+  return device &&
+    device.expiresAt.getTime() > Date.now() &&
+    device.team.gameId === gameId
+    ? device.team.country
+    : null;
+}
+/** The complete view of a room for one viewer, before any trimming. */
+function roomView(
+  game: {
+    id: string;
+    title: string;
+    teams: { country: string; name: string }[];
+  },
+  room: string,
+  state: State,
+  version: number,
+  actor: string | null,
+  isTeacher: boolean,
+): RoomView {
+  return {
+    room,
+    gameId: game.id,
+    title: game.title,
+    state: redactFor(state, actor, isTeacher),
+    version,
+    serverNow: Date.now(),
+    teacher: isTeacher,
+    country: actor,
+    teams: game.teams.map((t) => ({ country: t.country, name: t.name })),
+  };
+}
 async function save(tx: Tx, id: string, previous: State, s: State) {
   await tx.game.update({
     where: { id },
@@ -226,6 +317,52 @@ export async function POST(req: NextRequest) {
           { status: 429 },
         );
     }
+    if (data.op === "state") {
+      // Reading never needs the row lock, so polls do not queue behind each
+      // other or behind commands. Only a round whose deadline has passed must
+      // be settled (a write), and that falls through to the locked path below.
+      const [head, device] = await Promise.all([
+        peek(room),
+        findDevice(db, jar.get("team_" + room)?.value),
+      ]);
+      if (!head) throw new Error("Room not found / ルームが見つかりません");
+      if (effectivePhase(head, Date.now()) === head.phase) {
+        const isTeacher = head.teacherId === teacherId;
+        const actor = activeTeam(device, head.id);
+        if (!isTeacher && !actor)
+          throw new Error(
+            "Join this room or sign in as its teacher / ルームに参加するか、教員としてログインしてください",
+          );
+        // Most polls find nothing new. Answer those from the peek alone, so the
+        // whole game state is never read from the database for them.
+        if (
+          data.since?.gameId === head.id &&
+          data.since.version === head.version
+        )
+          return NextResponse.json(unchangedReply(head.version, Date.now()), {
+            headers: { "Cache-Control": "no-store" },
+          });
+        const game = await db.game.findUnique({
+          where: { id: head.id },
+          select: {
+            id: true,
+            title: true,
+            version: true,
+            state: true,
+            teams: { select: { country: true, name: true } },
+          },
+        });
+        if (!game) throw new Error("Room not found / ルームが見つかりません");
+        const current = game.state as unknown as State;
+        return NextResponse.json(
+          slimFor(
+            roomView(game, room, current, game.version, actor, isTeacher),
+            data.since,
+          ),
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      }
+    }
     const result = await db.$transaction(
       async (tx) => {
         const rows = await tx.$queryRaw<
@@ -262,6 +399,10 @@ export async function POST(req: NextRequest) {
                 codeHash: hash(recoveryCode),
               },
             });
+            await tx.game.update({
+              where: { id: game.id },
+              data: { version: { increment: 1 } },
+            });
           } else {
             if (
               !team ||
@@ -287,19 +428,10 @@ export async function POST(req: NextRequest) {
             code: recoveryCode,
           };
         }
-        const token = jar.get("team_" + room)?.value;
-        const device = token
-          ? await tx.deviceSession.findUnique({
-              where: { tokenHash: hash(token) },
-              include: { team: true },
-            })
-          : null;
-        const actor =
-          device &&
-          device.expiresAt.getTime() > Date.now() &&
-          device.team.gameId === game.id
-            ? device.team.country
-            : null;
+        const actor = activeTeam(
+          await findDevice(tx, jar.get("team_" + room)?.value),
+          game.id,
+        );
         if (!isTeacher && !actor)
           throw new Error(
             "Join this room or sign in as its teacher / ルームに参加するか、教員としてログインしてください",
@@ -333,6 +465,10 @@ export async function POST(req: NextRequest) {
             if (original.phase !== "LOBBY")
               throw new Error("Teams can only be removed before starting");
             await tx.team.delete({ where: { id: team.id } });
+            await tx.game.update({
+              where: { id: game.id },
+              data: { version: { increment: 1 } },
+            });
             return { success: true };
           }
           await tx.deviceSession.deleteMany({ where: { teamId: team.id } });
@@ -347,6 +483,9 @@ export async function POST(req: NextRequest) {
           return { success: true };
         }
         let state = reconcile(original, Date.now());
+        let changedMemo: boolean | undefined;
+        const changed = () =>
+          (changedMemo ??= JSON.stringify(state) !== JSON.stringify(original));
         let commandEvents: State["events"] = [];
         let error: string | undefined;
         let errorCode: string | undefined;
@@ -398,9 +537,7 @@ export async function POST(req: NextRequest) {
             events: commandEvents,
             success: !error,
             ...(error ? { error, errorCode, errorParams } : {}),
-            version:
-              game.version +
-              (JSON.stringify(state) !== JSON.stringify(original) ? 1 : 0),
+            version: game.version + (changed() ? 1 : 0),
           };
           await tx.processedCommand.create({
             data: {
@@ -412,22 +549,19 @@ export async function POST(req: NextRequest) {
             },
           });
         }
-        if (JSON.stringify(state) !== JSON.stringify(original))
-          await save(tx, game.id, original, state);
-        const visibleState = redactFor(state, actor, isTeacher);
-        return {
+        if (changed()) await save(tx, game.id, original, state);
+        const view = roomView(
+          game,
           room,
-          gameId: game.id,
-          title: game.title,
+          state,
+          game.version + (changed() ? 1 : 0),
+          actor,
+          isTeacher,
+        );
+        return {
+          // a poll that settled an expired round is still answered with a delta
+          ...(data.op === "state" ? slimFor(view, data.since) : view),
           ...(data.op === "command" ? { events: commandEvents } : {}),
-          state: visibleState,
-          version:
-            game.version +
-            (JSON.stringify(state) !== JSON.stringify(original) ? 1 : 0),
-          serverNow: Date.now(),
-          teacher: isTeacher,
-          country: actor,
-          teams: game.teams.map((t) => ({ country: t.country, name: t.name })),
           ...(error ? { error, errorCode, errorParams } : {}),
         };
       },

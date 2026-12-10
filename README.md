@@ -42,7 +42,7 @@ Occupied teams can rebuild or resist. Every team earns survival VP; independent 
 
 ## Persistence and trust boundary
 
-A game's canonical state is a versioned JSON snapshot. Related teams, sessions, commands, events, completed rounds, alliances and treaty proposals have relational records. Every room operation locks its PostgreSQL game row in a transaction. Normalized relationship records and snapshots update atomically. This deliberately serializes a small classroom's game commands and works across Vercel instances.
+A game's canonical state is a versioned JSON snapshot. Related teams, sessions, commands, events, completed rounds, alliances and treaty proposals have relational records. Every command, join, removal and round settlement locks its PostgreSQL game row in a transaction. Normalized relationship records and snapshots update atomically. This deliberately serializes a small classroom's game commands and works across Vercel instances. Plain state polls take no lock (see below).
 
 Device tokens and team codes are stored as hashes. Country ownership comes from an HTTP-only cookie, never a URL or actor ID. Teacher sessions use Better Auth. State responses contain no credentials. Pending offers, and their declines and cancellations, are visible only to their two parties and the teacher, in both the offer list and the event history (`redactFor` in `src/lib/classroom.ts` decides this for every response). Accepted agreements and game outcomes are public within the room.
 
@@ -85,7 +85,12 @@ See [VERIFICATION.md](VERIFICATION.md) for the executed checks, workload, result
 
 ## Operational notes
 
-`GET /api/health` returns a boolean database health result. Failed API operations log a random correlation identifier and error class, without credentials. The app uses short HTTP polling (2.5 seconds while running, 10 seconds otherwise), so no persistent WebSocket server is needed.
+`GET /api/health` returns a boolean database health result. Failed API operations log a random correlation identifier and error class, without credentials. The app uses short HTTP polling (2.5 seconds while running, 10 seconds otherwise), so no persistent WebSocket server is needed. Polling is built to stay cheap as a game grows:
+
+- A poll carries a cursor (`since`: game, version, last event, summary count). If the version matches, the server answers `{ unchanged: true }` from a small version-only query and never reads the game state. If it differs, the reply holds only the events and round summaries the client lacks, plus their full totals. The client merges them and falls back to a full download if the totals do not add up (`src/lib/sync.ts`).
+- Polls take no row lock, so they never queue behind each other or behind commands. Only a poll that finds an expired round takes the lock to settle it.
+- Anything a viewer can see must bump `Game.version`: state saves, team joins and team removals do. A new kind of change that skips this would leave clients showing stale data.
+- A command reply already contains the full current room, so the browser uses it instead of fetching again.
 
 Archive retains results. Permanent deletion requires typing the room code and removes only the owning teacher's selected game and related records. There is no automatic deletion policy. Rotate team access when sharing a device or recovering a lost team code.
 

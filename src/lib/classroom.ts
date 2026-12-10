@@ -246,7 +246,10 @@ export function closeRound(s: State, now: number) {
   });
 }
 /** The phase a game is really in at `now`, without cloning or mutating it. */
-export function effectivePhase(state: State, now: number): Phase {
+export function effectivePhase(
+  state: Pick<State, "phase" | "deadline" | "round" | "totalRounds">,
+  now: number,
+): Phase {
   if (
     state.phase === "RUNNING" &&
     state.deadline !== null &&

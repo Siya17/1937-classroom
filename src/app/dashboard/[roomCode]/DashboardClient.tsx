@@ -17,6 +17,7 @@ import {
   type ActionId,
 } from "@/lib/presentation";
 import { getNotices } from "@/lib/notifications";
+import { cursorOf, mergeReply, type Reply } from "@/lib/sync";
 import type { RoomView } from "@/lib/view";
 import CountryDossier from "@/components/classroom/CountryDossier";
 import ActionCards from "@/components/classroom/ActionCards";
@@ -64,20 +65,55 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       [],
     );
   const audio = useRef<AudioContext | null>(null);
+  // The view on screen, readable from async code without re-creating callbacks.
+  const viewRef = useRef<RoomView | null>(null);
   const L = (en: string, ja: string) => text(lang, copy(en, ja));
+  // Puts `next` on screen unless it is older than what is already shown (a slow
+  // poll can finish after a newer command reply).
+  const show = useCallback((next: RoomView) => {
+    const held = viewRef.current;
+    if (held && held.gameId === next.gameId && next.version < held.version)
+      return false;
+    viewRef.current = next;
+    setView(next);
+    setNow(Date.now());
+    setOffset(next.serverNow - Date.now());
+    return true;
+  }, []);
   const refresh = useCallback(async () => {
     try {
-      const next = await api<RoomView>({ op: "state", room: roomCode });
-      setView(next);
-      setNow(Date.now());
-      setOffset(next.serverNow - Date.now());
+      const held = viewRef.current;
+      // The cursor lets the server answer "unchanged" or send only what is new
+      // instead of the whole game history on every poll.
+      const reply = await api<Reply>({
+        op: "state",
+        room: roomCode,
+        ...(held ? { since: cursorOf(held) } : {}),
+      });
+      // A command reply replaced the view while this poll was in flight, so
+      // this answer was computed against a cursor that is no longer ours.
+      if (viewRef.current !== held) return viewRef.current?.state.phase;
+      let merged = mergeReply(held, reply);
+      if (merged.kind === "resync") {
+        const full = await api<RoomView>({ op: "state", room: roomCode });
+        if (viewRef.current !== held) return viewRef.current?.state.phase;
+        merged = { kind: "view", view: full };
+      }
       setConnected(true);
-      return next.state.phase;
+      if (merged.kind === "unchanged") {
+        // Nothing to redraw. Keep the clock offset current, but only re-render
+        // when it has really drifted rather than on network jitter.
+        const next = merged.serverNow - Date.now();
+        setOffset((old) => (Math.abs(old - next) > 250 ? next : old));
+        return held?.state.phase;
+      }
+      show(merged.view);
+      return merged.view.state.phase;
     } catch (e) {
       setConnected(false);
       setError(friendlyError(e, lang));
     }
-  }, [roomCode, lang]);
+  }, [roomCode, lang, show]);
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -173,8 +209,9 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     };
     setPending(request);
     sessionStorage.setItem("pending_" + roomCode, JSON.stringify(request));
+    let shown = false;
     try {
-      const reply = await api<{ events?: Event[] }>({
+      const reply = await api<Partial<RoomView> & { events?: Event[] }>({
         op: "command",
         room: roomCode,
         ...request,
@@ -182,14 +219,18 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       setPending(null);
       sessionStorage.removeItem("pending_" + roomCode);
       setResults({ events: reply.events ?? [], command: request.command });
+      // The reply already holds the current room, so skip the extra fetch.
+      // (A replayed request returns only its stored result; that one refreshes.)
+      if (reply.state) shown = show(reply as RoomView);
     } catch (e) {
       if (e instanceof ServerError) {
         setPending(null);
         sessionStorage.removeItem("pending_" + roomCode);
+        if (e.view) shown = show(e.view);
       }
       setError(friendlyError(e, lang));
     } finally {
-      await refresh();
+      if (!shown) await refresh();
       setBusy(false);
     }
   }
