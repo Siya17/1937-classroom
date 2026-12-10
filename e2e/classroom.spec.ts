@@ -151,7 +151,7 @@ test("complete two-round class, shared orders, replay, authorization and occupat
   expect(v.state.summaries).toHaveLength(2);
   expect(
     (await rpc(request, { op: "export", room })).export.state.rulesVersion,
-  ).toBe("classroom-v2");
+  ).toBe("classroom-v3");
   const other = await rpc(request, { op: "create", title: "Other room" });
   expect(
     (await rpc(a.request, { op: "state", room: other.room })).error,

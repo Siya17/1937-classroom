@@ -19,23 +19,99 @@ export const ORDERS_PER_ROUND = 2;
  */
 export const WAR_COST = { mil: 2, pol: 1 } as const;
 export const ALLY_SUPPORT = { each: 2, max: 4 } as const;
+/** Each country may attack this many times in a round. */
+export const ATTACKS_PER_ROUND = 1;
+/** What a decided battle does. The damage is kept below the old 3/3 so a small country survives a first defeat. */
+export const WAR_RESULT = {
+  victoryPoints: 3,
+  damage: { econ: 2, mil: 2 },
+  /** The most economy a winning attacker takes. */
+  loot: 2,
+  /** What an attacker that loses gives up, and what the defender earns. */
+  defeatMilitaryLoss: 2,
+  defenderPoints: 2,
+} as const;
 export function battleStrength(military: number, allies: number) {
   return military + Math.min(ALLY_SUPPORT.max, ALLY_SUPPORT.each * allies);
 }
 /**
  * The attacker's exact chance to win, counted over all 36 pairs of dice.
  * `attack` and `defense` are the totals before the dice are added.
+ * `ignoreSupport` is Japan's Imperial Sphere; `bonus` is a defender's fortifications.
  */
 export function warOdds(
-  attacker: { mil: number; allies: number },
-  defender: { mil: number; allies: number },
+  attacker: { mil: number; allies: number; ignoreSupport?: boolean },
+  defender: { mil: number; allies: number; bonus?: number },
 ) {
   const attack = battleStrength(attacker.mil - WAR_COST.mil, attacker.allies),
-    defense = battleStrength(defender.mil, defender.allies);
+    defense =
+      battleStrength(
+        defender.mil,
+        attacker.ignoreSupport ? 0 : defender.allies,
+      ) + (defender.bonus ?? 0);
   let wins = 0;
   for (let a = 1; a <= 6; a++)
     for (let d = 1; d <= 6; d++) if (attack + a > defense + d) wins++;
   return { attack, defense, wins, total: 36, chance: wins / 36 };
+}
+
+/**
+ * World tension: a number every team shares. War and spying push it up; trade
+ * and alliances between different groups push it down. At the top, general war
+ * breaks out; if it is low when the game ends, every independent country is
+ * rewarded.
+ */
+export const TENSION = {
+  start: 3,
+  max: 10,
+  warWon: 2,
+  warLost: 1,
+  conquest: 1,
+  spyCaught: 1,
+  allianceBroken: 1,
+  tradeAcrossGroups: -1,
+  allianceAcrossGroups: -1,
+  peaceEvent: -1,
+  /** Economy every independent country loses at the start of each round once general war has begun. */
+  generalWarEconomyLoss: 1,
+} as const;
+/** Highest tension that still counts as calm, and as merely rising. */
+export const CALM_MAX = 4;
+export const RISING_MAX = 7;
+/** Victory points for every independent country when the last round closes. */
+export function peaceBonus(tension: number, generalWar: boolean) {
+  if (generalWar) return 0;
+  return tension <= CALM_MAX ? 3 : tension <= RISING_MAX ? 1 : 0;
+}
+/** How worried the world is, for labels and colours. */
+export function tensionZone(tension: number, generalWar: boolean) {
+  if (generalWar) return "WAR" as const;
+  return tension <= CALM_MAX
+    ? ("CALM" as const)
+    : tension <= RISING_MAX
+      ? ("RISING" as const)
+      : ("DANGER" as const);
+}
+export type EffectKind = "DEFENCE" | "IGNORE_SUPPORT" | "STRAIT";
+
+export function ideologyOf(country: string) {
+  return INITIAL_COUNTRIES.find((c) => c.name_en === country)!.ideology;
+}
+/** True when the two countries belong to different political groups. */
+export function crossBloc(a: string, b: string) {
+  return ideologyOf(a) !== ideologyOf(b);
+}
+/**
+ * What an occupied country may do. China's Guerrilla Mobilization is the one
+ * national advantage that works under occupation.
+ */
+export function occupiedActions(country: string) {
+  const code = INITIAL_COUNTRIES.find(
+    (c) => c.name_en === country,
+  )?.special_code;
+  return code === "CHN_GUERRILLA"
+    ? ["REBUILD", "RESIST", "SPECIAL"]
+    : ["REBUILD", "RESIST"];
 }
 export function allianceCost(a: string, b: string) {
   const x = INITIAL_COUNTRIES.find((c) => c.name_en === a)!.ideology,

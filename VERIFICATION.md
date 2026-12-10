@@ -50,3 +50,19 @@ Lock-free reads alone (an old-style client sending no cursor) gave steady p95 96
 
 `e2e/polling.spec.ts` now covers unchanged and delta replies, cursor invalidation when a team joins, access checks before the shortcut, command replies carrying the room, and settling an expired round from a poll. Removing the version bump on join makes it fail. Unit tests in `tests/sync.test.ts` replay whole games for three viewers and check that a client applying only the replies always equals a full download, including across private events.
 
+## Rules v3 update (11 December 2026)
+
+Locally on Windows with Chrome, an embedded PostgreSQL test server, and the dev server for the browser tests.
+
+| Check | Result |
+| --- | --- |
+| Unit tests | 77 passed (59 before; 18 new in `tests/rules-v3.test.ts`) |
+| TypeScript, ESLint, Prettier | Passed |
+| Production build | Passed |
+| Browser suite | 8 of 8 passed, including the new `e2e/tension.spec.ts` |
+
+What the new tests cover: upgrading a saved v2 state without phantom changes; one attack per country per round and the reset at the next start; the reduced damage and loot; every tension rule, its limits and the general-war announcement happening once; the final peace bonus in all three bands (and for occupied or non-final cases); each of the eight new special powers, including China's under occupation and fortifications expiring; the attack-odds preview matching the engine over all 36 dice pairs with fortifications, Imperial Sphere and allies; secret sabotage as seen by a bystander, the target, the spy and the teacher; a caught spy being public; the sabotage and general-war notices. The browser test checks the gauge on two devices and on the projection board, the "different groups" note, the gauge falling after a trade between the UK and Germany, and the history line "World tension 3 → 2".
+
+Mutation checks: making the spy's private event public, and removing the one-attack rule, each make exactly one test fail.
+
+Not tested: a live class under the new numbers. The tension values, the peace bonus and the lower war damage are first estimates and should be tuned after a pilot. Games saved under v2 are upgraded in place when next opened, so they change rules mid-game; finish or archive running games before deploying. The 60-client polling test ran at p95 2.1 s in dev mode, as it did before this change (it is CPU-bound in dev and is not a production measurement).

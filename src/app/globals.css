@@ -1354,3 +1354,44 @@ table {
   width: 100%;
   margin-top: 0.5rem;
 }
+
+/* World tension gauge */
+.tension {
+  min-width: 14rem;
+}
+.tension-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.7rem;
+  font-size: 0.9rem;
+}
+.tension-head strong {
+  font-size: 1.1rem;
+}
+.tension-zone {
+  margin-left: auto;
+}
+.tension-track {
+  position: relative;
+  margin-top: 0.3rem;
+}
+.tension-track span {
+  border-radius: 0;
+}
+.tension-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #162533;
+}
+.tension-large .tension-head {
+  font-size: 1.3rem;
+}
+.tension-large .tension-head strong {
+  font-size: 2rem;
+}
+.tension-large .meter {
+  height: 14px;
+}

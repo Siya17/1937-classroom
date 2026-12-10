@@ -84,7 +84,7 @@ test("every country can finish the practice", () => {
     let s = practiceBuild(d.state, d.name);
     s = practiceOffer(s, d.name, d.other);
     s = practiceFinish(practiceAccept(s, d.name));
-    assert.equal(s.phase, "FINISHED");
+    assert.equal(s.phase, "BETWEEN_ROUNDS");
     assert.equal(s.countries.find((c) => c.name === d.name)!.used, 2);
     assert.equal(scoringBreakdown(country, 0).survival, 1);
     assert.ok(goals(country).primary.en);

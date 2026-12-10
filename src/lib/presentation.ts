@@ -1,9 +1,20 @@
 import { INITIAL_COUNTRIES, Ideology } from "./gameEngine";
-import { allies, type Country, type State, type Event } from "./classroom";
 import {
+  allies,
+  type Country,
+  type Effect,
+  type State,
+  type Event,
+} from "./classroom";
+import {
+  ATTACKS_PER_ROUND,
   BUILD_RULES,
   ORDERS_PER_ROUND,
+  TENSION,
+  WAR_COST,
+  WAR_RESULT,
   allianceCost,
+  occupiedActions,
   scoringBreakdown,
 } from "./rules";
 export type Lang = "dual" | "en" | "ja";
@@ -134,8 +145,8 @@ export const ACTIONS: ActionPresentation[] = [
       "他国に貿易協力を提案します。",
     ),
     result: copy(
-      "If accepted, both countries gain 1 economy.",
-      "承認されると双方の経済力が1増加。",
+      "If accepted, both countries gain 1 economy. Between different groups, it also lowers world tension by 1.",
+      "承認されると双方の経済力が1増加。異なるグループ間なら世界の緊張度も1下がります。",
     ),
     art: "trade",
     group: 1,
@@ -149,8 +160,8 @@ export const ACTIONS: ActionPresentation[] = [
       "他国に同盟国になるよう提案します。",
     ),
     result: copy(
-      "If accepted, both gain 1 political power and support each other in battle.",
-      "承認されると双方の政治力が1増加し、戦闘で援軍を得ます。",
+      "If accepted, both gain 1 political power and support each other in battle. Between different groups, it also lowers world tension by 1.",
+      "承認されると双方の政治力が1増加し、戦闘で援軍を得ます。異なるグループ間なら世界の緊張度も1下がります。",
     ),
     art: "diplomacy",
     group: 1,
@@ -163,7 +174,10 @@ export const ACTIONS: ActionPresentation[] = [
       "End an existing alliance before changing direction.",
       "方針を変えるために既存の同盟を解消します。",
     ),
-    result: copy("The alliance ends immediately.", "同盟はすぐに終了します。"),
+    result: copy(
+      `The alliance ends immediately. World tension rises by ${TENSION.allianceBroken}.`,
+      `同盟はすぐに終了します。世界の緊張度が${TENSION.allianceBroken}上がります。`,
+    ),
     art: "diplomacy",
     group: 2,
     target: true,
@@ -176,8 +190,8 @@ export const ACTIONS: ActionPresentation[] = [
       "他国の資源を減らすことを試みます。",
     ),
     result: copy(
-      "40% chance: the target loses 1 random resource. Otherwise you lose 1 political power.",
-      "40%で相手の資源1種類が1減少。失敗すると自国の政治力が1減少。",
+      `40% chance: the target loses 1 random resource, and the class sees what happened to it but not who did it. Otherwise you lose 1 political power, your agents are named in public, and world tension rises by ${TENSION.spyCaught}.`,
+      `40%で相手の資源1種類が1減少。誰の仕業かは公表されません。失敗すると自国の政治力が1減少し、工作員が公になり、世界の緊張度が${TENSION.spyCaught}上がります。`,
     ),
     art: "army",
     group: 2,
@@ -191,8 +205,8 @@ export const ACTIONS: ActionPresentation[] = [
       "他国と戦闘を行います。",
     ),
     result: copy(
-      "Victory earns 3 victory points and takes up to 3 economy. Defeat strengthens the defender’s score.",
-      "勝利で勝利点3と経済力を最大3獲得。敗北すると相手が得点します。",
+      `Victory earns ${WAR_RESULT.victoryPoints} victory points and takes up to ${WAR_RESULT.loot} economy. Defeat strengthens the defender’s score. Each country can attack once a round, and any attack raises world tension.`,
+      `勝利で勝利点${WAR_RESULT.victoryPoints}と経済力を最大${WAR_RESULT.loot}獲得。敗北すると相手が得点します。攻撃は1ラウンドに1回まで。攻撃すると世界の緊張度が上がります。`,
     ),
     art: "army",
     group: 2,
@@ -398,7 +412,7 @@ export function costs(
     return { dip: target ? allianceCost(c.name, target.name) : 1 };
   if (id === "BREAK" || id === "RESIST") return { pol: 2 };
   if (id === "SPY") return { dip: 2 };
-  if (id === "WAR") return { mil: 2, pol: 1 };
+  if (id === "WAR") return { mil: WAR_COST.mil, pol: WAR_COST.pol };
   return {};
 }
 export function costText(id: string, c: Country, lang: Lang, target?: Country) {
@@ -475,7 +489,7 @@ export function unavailable(
             "チームはこのラウンドの2行動を使用しました。",
           ),
     );
-  if (c.master && !["REBUILD", "RESIST"].includes(id))
+  if (c.master && !occupiedActions(c.name).includes(id))
     return text(
       lang,
       who
@@ -549,6 +563,14 @@ export function unavailable(
             ),
       );
     }
+  if (id === "WAR" && (c.attacks ?? 0) >= ATTACKS_PER_ROUND)
+    return text(
+      lang,
+      copy(
+        "Your country has already attacked this round.",
+        "自国はこのラウンドにすでに攻撃しました。",
+      ),
+    );
   if (target && id === "WAR" && allies(s, c.name).includes(target.name))
     return text(
       lang,
@@ -583,6 +605,25 @@ export function unavailable(
       copy("A country can have at most 3 allies.", "同盟国は最大3か国です。"),
     );
   return "";
+}
+/** What a lasting effect of a national advantage does, in plain words. */
+export function effectText(e: Effect, lang: Lang) {
+  const c =
+    e.kind === "DEFENCE"
+      ? copy(
+          `+${e.amount} defense in battle until the end of round ${e.untilRound}.`,
+          `ラウンド${e.untilRound}の終了まで、防衛戦で+${e.amount}。`,
+        )
+      : e.kind === "IGNORE_SUPPORT"
+        ? copy(
+            "Your next attack this round ignores the defender’s allied support.",
+            "このラウンドの次の攻撃では、防衛側の同盟国の援軍を無効にします。",
+          )
+        : copy(
+            "Gain +1 economy each time any trade is accepted this round.",
+            "このラウンドの間、どの国の貿易が承認されても経済力+1。",
+          );
+  return text(lang, c);
 }
 export function eventTitle(e: Event, lang: Lang) {
   if (e.message.en.startsWith("Liberated ")) return text(lang, e.message);

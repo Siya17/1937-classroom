@@ -1,12 +1,19 @@
 import {
+  ATTACKS_PER_ROUND,
   BUILD_RULES,
+  TENSION,
   TRADE_COST,
   ORDERS_PER_ROUND,
   WAR_COST,
+  WAR_RESULT,
   allianceCost,
   battleStrength,
+  crossBloc,
+  occupiedActions,
+  peaceBonus,
   scoringBreakdown,
   RuleError,
+  type EffectKind,
 } from "./rules";
 import {
   INITIAL_COUNTRIES,
@@ -27,6 +34,15 @@ export type Country = {
   used: number;
   special: boolean;
   master: string | null;
+  /** Attacks made this round. Absent in games saved before Rules v3. */
+  attacks?: number;
+};
+/** A lasting effect of a national advantage. It is active up to the end of `untilRound`. */
+export type Effect = {
+  country: string;
+  kind: EffectKind;
+  amount: number;
+  untilRound: number;
 };
 export type Proposal = {
   id: string;
@@ -47,15 +63,22 @@ export type Event = {
   changes?: { country: string; before: Country; after: Country }[];
   /** When set, only these countries (and the teacher) may see the event. */
   visibleTo?: string[];
+  /** Marks developments clients react to, and the country they happened to. */
+  kind?: "SABOTAGE" | "GENERAL_WAR";
+  target?: string;
+  /** World tension before and after, when this event moved it. */
+  tension?: { before: number; after: number };
 };
 export type Summary = {
   round: number;
   at: number;
   scores: Record<string, number>;
   resources: Record<string, Country>;
+  /** World tension when the round closed. Absent in games saved before Rules v3. */
+  tension?: number;
 };
 export type State = {
-  rulesVersion: "classroom-v2";
+  rulesVersion: "classroom-v3";
   phase: Phase;
   round: number;
   totalRounds: number;
@@ -69,6 +92,11 @@ export type State = {
   events: Event[];
   summaries: Summary[];
   event: string | null;
+  /** 0 to 10, shared by every team. */
+  tension: number;
+  /** Set once tension has reached the top; it stays set. */
+  generalWar: boolean;
+  effects: Effect[];
 };
 export type Command = {
   type: string;
@@ -81,6 +109,12 @@ export type Command = {
   round?: number;
 };
 export const RESOURCES: ResourceType[] = ["econ", "mil", "pol", "dip"];
+const RESOURCE_NAMES: Record<ResourceType, Localized> = {
+  econ: { en: "Economy", ja: "経済力" },
+  mil: { en: "Military strength", ja: "軍事力" },
+  pol: { en: "Political power", ja: "政治力" },
+  dip: { en: "Diplomatic influence", ja: "外交力" },
+};
 export const ORDERS = [
   ["BUILD_ECON", "Industry", "産業育成", "2 Dip → +1/+2 Econ · 70% full"],
   ["BUILD_MIL", "Rearmament", "軍備拡張", "2 Econ → +1/+2 Mil · 70% full"],
@@ -122,7 +156,7 @@ export const ORDERS = [
 ] as const;
 export function initialState(totalRounds = 9, duration = 420): State {
   return {
-    rulesVersion: "classroom-v2",
+    rulesVersion: "classroom-v3",
     phase: "LOBBY",
     round: 0,
     totalRounds,
@@ -140,13 +174,47 @@ export function initialState(totalRounds = 9, duration = 420): State {
       used: 0,
       special: false,
       master: null,
+      attacks: 0,
     })),
     alliances: [],
     proposals: [],
     events: [],
     summaries: [],
     event: null,
+    tension: TENSION.start,
+    generalWar: false,
+    effects: [],
   };
+}
+/**
+ * Brings a saved game up to the current rules. Games saved under Rules v2 have
+ * no tension, effects or attack counts; they take the starting values and
+ * carry on under the new rules from their next command.
+ */
+export function upgradeState(s: State): State {
+  s.rulesVersion = "classroom-v3";
+  s.tension ??= TENSION.start;
+  s.generalWar ??= false;
+  s.effects ??= [];
+  for (const c of s.countries) c.attacks ??= 0;
+  return s;
+}
+/** Effects that are still in force this round. */
+export function activeEffects(
+  s: Pick<State, "effects" | "round">,
+  country: string,
+  kind: EffectKind,
+) {
+  return (s.effects ?? []).filter(
+    (e) => e.country === country && e.kind === kind && e.untilRound >= s.round,
+  );
+}
+/** Extra defence a country has from its fortifications this round. */
+export function defenceBonus(
+  s: Pick<State, "effects" | "round">,
+  country: string,
+) {
+  return activeEffects(s, country, "DEFENCE").reduce((n, e) => n + e.amount, 0);
 }
 function requireRule(
   ok: unknown,
@@ -223,19 +291,40 @@ export function closeRound(s: State, now: number) {
     }
   for (const c of s.countries) mod(c, "econ", transfers.get(c.name) ?? 0);
   const scores: Record<string, number> = {};
+  // When the last round closes, a calm world rewards every independent country.
+  const peace =
+    s.round >= s.totalRounds ? peaceBonus(s.tension, s.generalWar) : 0;
   for (const c of s.countries) {
-    scores[c.name] = score(c, s);
+    scores[c.name] = score(c, s) + (peace && !c.master ? peace : 0);
     c.vp += scores[c.name];
   }
   s.summaries.push({
     round: s.round,
     at: now,
     scores,
+    tension: s.tension,
     resources: Object.fromEntries(s.countries.map((c) => [c.name, { ...c }])),
   });
   s.phase = s.round >= s.totalRounds ? "FINISHED" : "BETWEEN_ROUNDS";
   s.deadline = null;
   s.remaining = 0;
+  if (s.round >= s.totalRounds)
+    s.events.push({
+      sequence: s.events.length + 1,
+      round: s.round,
+      at: now,
+      category: "EVENT",
+      message: peace
+        ? {
+            en: `Peace held at world tension ${s.tension}: every independent country earns ${peace} victory points.`,
+            ja: `世界の緊張度${s.tension}で平和を保ちました。独立国はすべて勝利点${peace}を獲得します。`,
+          }
+        : {
+            en: `The game ended at world tension ${s.tension}: no peace bonus.`,
+            ja: `世界の緊張度${s.tension}でゲームが終了しました。平和ボーナスはありません。`,
+          },
+      draws: [],
+    });
   s.events.push({
     sequence: s.events.length + 1,
     round: s.round,
@@ -282,7 +371,7 @@ export function redactFor(
   };
 }
 export function reconcile(state: State, now: number): State {
-  const s = structuredClone(state);
+  const s = upgradeState(structuredClone(state));
   if (s.phase === "RUNNING" && s.deadline !== null && now >= s.deadline)
     closeRound(s, s.deadline);
   return s;
@@ -306,23 +395,69 @@ export function execute(
     draws.push(n);
     return n;
   };
-  const log = (en: string, ja: string, category = "ACTION", only?: string[]) =>
+  // Games saved before Rules v3 lack the attack count; treat it as none.
+  const shape = (c: Country) =>
+    JSON.stringify({ ...c, attacks: c.attacks ?? 0 });
+  const tensionBefore = state.tension ?? TENSION.start;
+  /**
+   * Adds an event. `extra` narrows what it reveals: a public event can leave
+   * out the command and dice, and list changes for chosen countries only.
+   */
+  const log = (
+    en: string,
+    ja: string,
+    category = "ACTION",
+    only?: string[],
+    extra: {
+      command?: false;
+      draws?: false;
+      changesFor?: string[];
+      kind?: Event["kind"];
+      target?: string;
+    } = {},
+  ) =>
     s.events.push({
       sequence: s.events.length + 1,
       round: s.round,
       at: now,
       category,
       message: { en, ja },
-      command: cmd,
+      ...(extra.command === false ? {} : { command: cmd }),
       changes: s.countries.flatMap((c) => {
         const before = state.countries.find((b) => b.name === c.name);
-        return before && JSON.stringify(before) !== JSON.stringify(c)
+        if (extra.changesFor && !extra.changesFor.includes(c.name)) return [];
+        return before && shape(before) !== shape(c)
           ? [{ country: c.name, before: { ...before }, after: { ...c } }]
           : [];
       }),
-      draws: [...draws],
+      draws: extra.draws === false ? [] : [...draws],
       ...(only ? { visibleTo: only } : {}),
+      ...(extra.kind ? { kind: extra.kind } : {}),
+      ...(extra.target ? { target: extra.target } : {}),
+      ...(s.tension !== tensionBefore
+        ? { tension: { before: tensionBefore, after: s.tension } }
+        : {}),
     });
+  // Tension moves at once, so the event that follows records it. The general
+  // war announcement waits until the end of the command, after that event.
+  let announceWar = false;
+  const raise = (n: number) => {
+    s.tension = Math.max(0, Math.min(TENSION.max, s.tension + n));
+    if (!s.generalWar && s.tension >= TENSION.max) {
+      s.generalWar = true;
+      announceWar = true;
+    }
+  };
+  /** Uses up a one-off effect if the country has one in force. */
+  const takeEffect = (country: string, kind: EffectKind) => {
+    const i = s.effects.findIndex(
+      (e) =>
+        e.country === country && e.kind === kind && e.untilRound >= s.round,
+    );
+    if (i < 0) return false;
+    s.effects.splice(i, 1);
+    return true;
+  };
   if (cmd.type === "SYNC") return s;
   if (
     ["START", "PAUSE", "RESUME", "CLOSE", "LOCK", "ADJUST", "ARCHIVE"].includes(
@@ -394,7 +529,11 @@ export function execute(
       s.locked = true;
       s.remaining = s.duration;
       s.deadline = now + s.duration * 1000;
-      s.countries.forEach((c) => (c.used = 0));
+      s.effects = s.effects.filter((e) => e.untilRound >= s.round);
+      s.countries.forEach((c) => {
+        c.used = 0;
+        c.attacks = 0;
+      });
       const event = EVENT_DECK[roll(EVENT_DECK.length) - 1];
       s.event = event.code;
       for (const c of s.countries.filter((c) => !c.master)) {
@@ -416,6 +555,7 @@ export function execute(
         if (event.code === "SCANDAL") mod(c, "dip", -1);
         if (event.code === "ARMS" && c.mil > 5) mod(c, "mil", 1);
       }
+      if (event.code === "PEACE") raise(TENSION.peaceEvent);
       const active = s.countries.filter((c) => !c.master);
       if (event.code === "OIL" && active.length) {
         const lucky = active[roll(active.length) - 1];
@@ -431,6 +571,14 @@ export function execute(
         event.name_ja + ": " + event.desc_ja,
         "EVENT",
       );
+      if (s.generalWar) {
+        for (const c of active) mod(c, "econ", -TENSION.generalWarEconomyLoss);
+        log(
+          `General war: every independent country loses ${TENSION.generalWarEconomyLoss} economy.`,
+          `全面戦争：独立国はすべて経済力${TENSION.generalWarEconomyLoss}を失います。`,
+          "EVENT",
+        );
+      }
     }
     log(
       `Teacher: ${cmd.type}${cmd.reason ? " — " + cmd.reason : ""}`,
@@ -515,6 +663,18 @@ export function execute(
         cost(from, "dip", TRADE_COST, true);
         mod(from, "econ", 1);
         mod(c, "econ", 1);
+        if (crossBloc(from.name, c.name)) raise(TENSION.tradeAcrossGroups);
+        // Turkey's Strait Control pays out on every trade while it is in force.
+        for (const e of s.effects) {
+          const turkey = s.countries.find((t) => t.name === e.country);
+          if (
+            e.kind === "STRAIT" &&
+            e.untilRound >= s.round &&
+            turkey &&
+            !turkey.master
+          )
+            mod(turkey, "econ", 1);
+        }
       } else {
         requireRule(!allies(s, c.name).includes(from.name), "Already allied");
         requireRule(
@@ -527,6 +687,7 @@ export function execute(
         mod(from, "pol", 1);
         mod(c, "pol", 1);
         s.alliances.push([from.name, c.name].sort() as [string, string]);
+        if (crossBloc(from.name, c.name)) raise(TENSION.allianceAcrossGroups);
       }
       p.status = "ACCEPTED";
     } else {
@@ -536,7 +697,56 @@ export function execute(
   } else {
     requireRule(cmd.type === "ORDER", "Unknown command");
     order(c);
-    if (c.master) {
+    if (cmd.action === "SPECIAL") {
+      requireRule(
+        !c.master || occupiedActions(c.name).includes("SPECIAL"),
+        "Occupied teams may rebuild or resist",
+      );
+      requireRule(!c.special, "Special power already used", "SPECIAL_USED");
+      c.special = true;
+      const code = INITIAL_COUNTRIES.find(
+        (d) => d.name_en === c.name,
+      )!.special_code;
+      // Fortifications last through the end of next round.
+      const fortify = (amount: number) =>
+        s.effects.push({
+          country: c.name,
+          kind: "DEFENCE",
+          amount,
+          untilRound: s.round + 1,
+        });
+      if (["GER_REARM", "USSR_ARMY"].includes(code)) mod(c, "mil", 2);
+      else if (["USA_AID", "IRN_OIL"].includes(code)) mod(c, "econ", 3);
+      else if (["UK_BLOCKADE", "AUT_DIPLOMACY"].includes(code))
+        mod(c, "dip", 2);
+      else if (code === "FRA_MAGINOT") fortify(3);
+      else if (code === "CZE_FORTIFY") {
+        mod(c, "mil", 2);
+        fortify(2);
+      } else if (code === "CHN_GUERRILLA") {
+        if (c.master) free(c);
+        fortify(3);
+      } else if (code === "POL_MOBILIZE") {
+        mod(c, "mil", 3);
+        mod(c, "econ", -1);
+      } else if (code === "ESP_REBUILD")
+        for (const r of RESOURCES) mod(c, r, Math.max(0, 3 - c[r]));
+      else if (code === "ITA_RALLY") mod(c, "pol", 3);
+      else if (code === "JPN_EXPAND")
+        s.effects.push({
+          country: c.name,
+          kind: "IGNORE_SUPPORT",
+          amount: 0,
+          untilRound: s.round,
+        });
+      else if (code === "TUR_BOSPHORUS")
+        s.effects.push({
+          country: c.name,
+          kind: "STRAIT",
+          amount: 1,
+          untilRound: s.round,
+        });
+    } else if (c.master) {
       if (cmd.action === "REBUILD") {
         mod(c, "econ", 2);
         mod(c, "pol", 1);
@@ -553,20 +763,6 @@ export function execute(
       requireRule(rule, "Invalid development");
       cost(c, rule.cost, rule.amount);
       mod(c, rule.gain, roll(10) >= rule.threshold ? 2 : 1);
-    } else if (cmd.action === "SPECIAL") {
-      requireRule(!c.special, "Special power already used", "SPECIAL_USED");
-      c.special = true;
-      const code = INITIAL_COUNTRIES.find(
-        (d) => d.name_en === c.name,
-      )!.special_code;
-      if (["GER_REARM", "USSR_ARMY"].includes(code)) mod(c, "mil", 2);
-      else if (["USA_AID", "IRN_OIL"].includes(code)) mod(c, "econ", 3);
-      else if (["UK_BLOCKADE", "AUT_DIPLOMACY"].includes(code))
-        mod(c, "dip", 2);
-      else {
-        mod(c, "econ", 1);
-        mod(c, "pol", 1);
-      }
     } else {
       requireRule(
         target && target !== c,
@@ -579,32 +775,81 @@ export function execute(
         s.alliances = s.alliances.filter(
           (p) => !(p.includes(c.name) && p.includes(target.name)),
         );
+        raise(TENSION.allianceBroken);
       } else if (cmd.action === "SPY") {
         cost(c, "dip", 2);
-        if (roll(10) >= 7) mod(target, RESOURCES[roll(4) - 1], -1);
-        else mod(c, "pol", -1);
+        if (roll(10) >= 7) {
+          const resource = RESOURCES[roll(4) - 1],
+            name = RESOURCE_NAMES[resource];
+          mod(target, resource, -1);
+          // Only the spy (and the teacher) learn who did it. Everyone else, the
+          // target included, sees what happened to the target and nothing more.
+          log(
+            `${c.name}: Sabotage → ${target.name}`,
+            `${c.name}: 破壊工作 → ${target.name}`,
+            "ACTION",
+            [c.name],
+          );
+          log(
+            `${target.name} suffered sabotage (−1 ${name.en})`,
+            `${target.name}が破壊工作を受けました（${name.ja}−1）`,
+            "ACTION",
+            undefined,
+            {
+              command: false,
+              draws: false,
+              changesFor: [target.name],
+              kind: "SABOTAGE",
+              target: target.name,
+            },
+          );
+        } else {
+          mod(c, "pol", -1);
+          raise(TENSION.spyCaught);
+          log(
+            `${c.name}'s agents were caught in ${target.name}`,
+            `${c.name}の工作員が${target.name}で摘発されました`,
+            "ACTION",
+            undefined,
+            { command: false },
+          );
+        }
       } else {
         requireRule(cmd.action === "WAR", "Invalid action");
         requireRule(
           !allies(s, c.name).includes(target.name),
           "Break your alliance before attacking",
         );
+        requireRule(
+          (c.attacks ?? 0) < ATTACKS_PER_ROUND,
+          "Each country can attack only once per round / 各国は1ラウンドに1回しか攻撃できません",
+          "ALREADY_ATTACKED",
+        );
         cost(c, "mil", WAR_COST.mil);
         cost(c, "pol", WAR_COST.pol);
-        // The attacker rolls first; `warOdds` in rules.ts mirrors this sum.
+        c.attacks = (c.attacks ?? 0) + 1;
+        const ignoreSupport = takeEffect(c.name, "IGNORE_SUPPORT");
+        // The attacker rolls first; `warOdds` in rules.ts mirrors these sums.
         const attack =
             battleStrength(c.mil, allies(s, c.name).length) + roll(6),
           defense =
-            battleStrength(target.mil, allies(s, target.name).length) + roll(6);
+            battleStrength(
+              target.mil,
+              ignoreSupport ? 0 : allies(s, target.name).length,
+            ) +
+            defenceBonus(s, target.name) +
+            roll(6);
         if (attack > defense) {
-          const loot = Math.min(3, target.econ);
-          mod(target, "econ", -3);
-          mod(target, "mil", -3);
+          const loot = Math.min(WAR_RESULT.loot, target.econ);
+          mod(target, "econ", -WAR_RESULT.damage.econ);
+          mod(target, "mil", -WAR_RESULT.damage.mil);
           mod(c, "econ", loot);
-          c.vp += 3;
+          c.vp += WAR_RESULT.victoryPoints;
+          raise(TENSION.warWon);
           if (!target.econ || !target.mil) {
             target.master = c.name;
             cancelTreaties(s, target.name);
+            raise(TENSION.conquest);
             for (const puppet of s.countries.filter(
               (p) => p.master === target.name,
             )) {
@@ -614,8 +859,9 @@ export function execute(
             }
           }
         } else {
-          mod(c, "mil", -2);
-          target.vp += 2;
+          mod(c, "mil", -WAR_RESULT.defeatMilitaryLoss);
+          target.vp += WAR_RESULT.defenderPoints;
+          raise(TENSION.warLost);
         }
         log(
           `Battle: ${c.name} ${attack} vs ${target.name} ${defense}`,
@@ -626,7 +872,7 @@ export function execute(
     }
   }
   const label = ORDERS.find((a) => a[0] === cmd.action);
-  if (cmd.action !== "WAR")
+  if (cmd.action !== "WAR" && cmd.action !== "SPY")
     log(
       `${c.name}: ${label?.[1] ?? cmd.type}${target ? " → " + target.name : ""}`,
       `${c.name}: ${label?.[2] ?? cmd.type}${target ? " → " + target.name : ""}`,
@@ -634,6 +880,14 @@ export function execute(
         ? "TREATY"
         : "ACTION",
       privateTo,
+    );
+  if (announceWar)
+    log(
+      "General war breaks out! Every independent country will lose economy each round and no peace bonus can be earned.",
+      "全面戦争が勃発しました。独立国は毎ラウンド経済力を失い、平和ボーナスは得られません。",
+      "EVENT",
+      undefined,
+      { command: false, draws: false, changesFor: [], kind: "GENERAL_WAR" },
     );
   return s;
 }

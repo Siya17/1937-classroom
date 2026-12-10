@@ -11,6 +11,7 @@ import {
   execute,
   initialState,
   reconcile,
+  upgradeState,
   redactFor,
   type State,
   type Command,
@@ -378,7 +379,8 @@ export async function POST(req: NextRequest) {
           },
         });
         if (!game) throw new Error("Room not found / ルームが見つかりません");
-        const current = game.state as unknown as State;
+        // Saved games from before Rules v3 gain the new fields as they are read.
+        const current = upgradeState(game.state as unknown as State);
         return NextResponse.json(
           slimFor(
             roomView(game, room, current, game.version, actor, isTeacher),

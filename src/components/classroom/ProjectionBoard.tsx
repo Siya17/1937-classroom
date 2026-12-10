@@ -9,6 +9,7 @@ import {
 } from "@/lib/board";
 import { EVENT_DECK } from "@/lib/gameEngine";
 import { roundProgress } from "@/lib/progress";
+import TensionMeter from "./TensionMeter";
 import {
   countryName,
   copy,
@@ -361,6 +362,12 @@ export default function ProjectionBoard({
                   : L("This round", "このラウンド")}
               </h2>
               {event && <p>{text(lang, copy(event.desc_en, event.desc_ja))}</p>}
+              <TensionMeter
+                tension={s.tension}
+                generalWar={s.generalWar}
+                lang={lang}
+                large
+              />
               {progress.open && (
                 <p role="status">
                   <strong>

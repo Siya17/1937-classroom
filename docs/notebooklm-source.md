@@ -15,7 +15,7 @@ Use this document with `tutorial-narration.md`. Intended audience: university st
 
 ## Exact mechanics to preserve
 
-- Rules version: Classroom Rules v2.
+- Rules version: Classroom Rules v3.
 - Economy development spends two diplomatic influence and one action. Gain two economy with 70% probability; otherwise gain one.
 - Teams share two actions per round across devices.
 - Sending trade/alliance proposals spends no actions or resources, but a proposing team must still have an action available.

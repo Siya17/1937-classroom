@@ -48,6 +48,34 @@ export function getNotices(s: State, country: string, lang: Lang): Notice[] {
     .filter((e) => e.round === s.round)
     .flatMap((e) => {
       const change = e.changes?.find((c) => c.country === country);
+      if (e.kind === "SABOTAGE" && e.target === country)
+        return [
+          {
+            id: "event:" + e.sequence,
+            kind: "event" as const,
+            message: text(
+              lang,
+              copy(
+                "Your country was sabotaged. Check your resources.",
+                "自国が破壊工作を受けました。資源を確認しましょう。",
+              ),
+            ),
+          },
+        ];
+      if (e.kind === "GENERAL_WAR")
+        return [
+          {
+            id: "event:" + e.sequence,
+            kind: "event" as const,
+            message: text(
+              lang,
+              copy(
+                "General war has broken out. The peace bonus is lost, and independent countries lose economy each round.",
+                "全面戦争が勃発しました。平和ボーナスは失われ、独立国は毎ラウンド経済力を失います。",
+              ),
+            ),
+          },
+        ];
       if (e.category === "ROUND")
         return [
           {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { allies, type State } from "@/lib/classroom";
+import TensionMeter from "./TensionMeter";
 import {
   RESOURCE_INFO,
   text,
@@ -33,6 +34,11 @@ export default function WorldSituation({
       <section className="panel">
         <div className="panel-body tablewrap">
           <h2>{L("World situation", "世界の状況")}</h2>
+          <TensionMeter
+            tension={s.tension}
+            generalWar={s.generalWar}
+            lang={lang}
+          />
           <table>
             <thead>
               <tr>
@@ -116,6 +122,12 @@ export default function WorldSituation({
                       : ""}
                   </p>
                 ))}
+                {e.tension && (
+                  <p>
+                    {L("World tension", "世界の緊張度")}: {e.tension.before} →{" "}
+                    {e.tension.after}
+                  </p>
+                )}
                 {e.draws.length > 0 && (
                   <details>
                     <summary>

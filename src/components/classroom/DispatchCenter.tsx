@@ -7,6 +7,7 @@ import {
   type Lang,
 } from "@/lib/presentation";
 import type { State, Country, Command, Proposal } from "@/lib/classroom";
+import { crossBloc } from "@/lib/rules";
 export default function DispatchCenter({
   state: s,
   country: c,
@@ -91,6 +92,14 @@ export default function DispatchCenter({
                 "双方が政治力1を獲得し、同盟国になります。同盟1国につき2、最大4の援軍を得られます。",
               )}
         </p>
+        {crossBloc(p.from, p.to) && (
+          <p>
+            {L(
+              "Different groups: accepting lowers world tension by 1.",
+              "異なるグループ間：承認すると世界の緊張度が1下がります。",
+            )}
+          </p>
+        )}
         {isIncoming && (
           <button onClick={() => onRead("offer:" + p.id)}>
             {read.includes("offer:" + p.id)

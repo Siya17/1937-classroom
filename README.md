@@ -34,11 +34,20 @@ To test without Docker, `npm run test:db` starts a native PostgreSQL test server
 
 Use the teacher tab to rotate team codes (revokes all that team's devices), remove a team before starting, adjust resources/VP with a reason, and control progression. Projection mode hides teacher controls and team secrets. It is a display mode on the authenticated teacher's browser, not an administrative access mechanism.
 
-## Rules v2
+## Rules v3
 
-The authoritative engine and bilingual action reference live in `src/lib/classroom.ts`. Country definitions and world events are in `src/lib/gameEngine.ts`. Costs, development probabilities, two shared orders, accepted treaties, occupation, liberation, tribute and scoring are covered by engine tests. Trade and alliance acceptance has no dice roll. Invalid orders cost nothing; valid failed rolls spend an order. Accepted treaties spend one order for each side. Pending treaties reserve nothing and expire at round close.
+The authoritative engine and bilingual action reference live in `src/lib/classroom.ts`. Country definitions and world events are in `src/lib/gameEngine.ts`. Costs, development probabilities, two shared orders, accepted treaties, occupation, liberation, tribute, world tension and scoring are covered by engine tests (`tests/rules.test.ts`, `tests/rules-v3.test.ts`). Trade and alliance acceptance has no dice roll. Invalid orders cost nothing; valid failed rolls spend an order. Accepted treaties spend one order for each side. Pending treaties reserve nothing and expire at round close.
 
 Occupied teams can rebuild or resist. Every team earns survival VP; independent teams also earn ideology bonuses. Resource gains cap at 15; VP is uncapped. Results are immutable after finishing. Historical labels are simplified teaching abstractions.
+
+### What changed in v3
+
+- **World tension** is a shared track from 0 to 10, starting at 3. A war won adds 2, a war lost 1, a conquest 1 more, a caught spy 1 and a broken alliance 1. An accepted trade or alliance between different groups, and a PEACE event, each lower it by 1 (`TENSION` in `src/lib/rules.ts`). At 10, general war breaks out once: every independent country loses 1 Economy at the start of each later round and the peace bonus is lost. When the final round closes, tension 4 or less gives every independent country +3 VP, 5 to 7 gives +1, 8 or more gives 0. Occupied countries get no peace bonus. The meter shows in the header, on the World situation tab and on the projection board; a history entry shows "World tension X → Y" whenever an action moved it.
+- **One attack per country per round.** A lost battle costs the loser 2 Economy and 2 Military (was 3 and 3), loot is at most 2, and the winner still earns 3 VP. A country with Military 3 now survives a first defeat.
+- **Distinct special powers.** France (Maginot) and Czech (Fortify) raise defence until the end of next round; China gets +3 defence and regains independence at once if occupied (the only special usable while occupied); Poland +3 Military for 1 Economy; Spain lifts every resource below 3 to 3; Italy +3 Political power; Japan's next attack this round ignores the defender's allied support; Turkey gains 1 Economy on every accepted trade for the rest of the round. Active effects are stored in `state.effects` and shown in the country dossier and in the attack odds.
+- **Secret sabotage.** A successful spy is not named: other teams see "UK suffered sabotage (−1 Economy)" and the spy's own resource changes are hidden from the event log; the target gets a notice. A failed spy is public ("Germany's agents were caught in UK") and raises tension by 1. Resource tables are public, so a careful student can still infer who paid for the action.
+- **Upgrade in place.** The saved state's `rulesVersion` is now `classroom-v3`. Games saved under v2 are upgraded with defaults (tension 3, no effects) the next time they are read or changed, so they continue under the new rules from that moment. Finish or archive running games before deploying this version. No database migration is needed.
+- **Practice** is now a two-round game so its single closed round is not the final round and the peace bonus does not change the tutorial's three victory points.
 
 ## Persistence and trust boundary
 
@@ -97,7 +106,7 @@ Archive retains results. Permanent deletion requires typing the room code and re
 
 ## Learning interface and tutorial sources
 
-The player interface uses country briefings, illustrated decision cards, full resource names, and a two-minute isolated practice. Decision stories rotate by country and round without changing Rules v2. The page's `lang` attribute follows the language buttons (Japanese only for 日本語; English otherwise), and the font stacks name Japanese fonts that ship with iOS, Android, Windows and macOS. Browser preferences remember the language, briefing acknowledgment, and notification read state for each game and country. Incoming offers appear in a sticky banner and an awaiting-reply badge; practice keeps real action controls inactive while the classroom timer continues.
+The player interface uses country briefings, illustrated decision cards, full resource names, and a two-minute isolated practice. Decision stories rotate by country and round without changing Rules v3. The page's `lang` attribute follows the language buttons (Japanese only for 日本語; English otherwise), and the font stacks name Japanese fonts that ship with iOS, Android, Windows and macOS. Browser preferences remember the language, briefing acknowledgment, and notification read state for each game and country. Incoming offers appear in a sticky banner and an awaiting-reply badge; practice keeps real action controls inactive while the classroom timer continues.
 
 - [Bilingual video narration](docs/tutorial-narration.md)
 - [NotebookLM source and storyboard](docs/notebooklm-source.md)

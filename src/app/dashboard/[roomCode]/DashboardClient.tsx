@@ -24,6 +24,7 @@ import ActionCards from "@/components/classroom/ActionCards";
 import ActionReview from "@/components/classroom/ActionReview";
 import DispatchCenter from "@/components/classroom/DispatchCenter";
 import ProjectionBoard from "@/components/classroom/ProjectionBoard";
+import TensionMeter from "@/components/classroom/TensionMeter";
 import { roundProgress } from "@/lib/progress";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
 import TeacherControls from "@/components/classroom/TeacherControls";
@@ -340,6 +341,13 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           >
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
           </div>
+          {!projection && s.phase !== "LOBBY" && (
+            <TensionMeter
+              tension={s.tension}
+              generalWar={s.generalWar}
+              lang={lang}
+            />
+          )}
           <strong className="actions-remaining">
             {c
               ? L(

@@ -11,7 +11,7 @@ import {
   type Lang,
   type ActionId,
 } from "@/lib/presentation";
-import { BUILD_RULES } from "@/lib/rules";
+import { BUILD_RULES, occupiedActions } from "@/lib/rules";
 import type { Country, State } from "@/lib/classroom";
 const GROUPS = [
   copy("Develop your country", "国を発展させる"),
@@ -40,7 +40,7 @@ export default function ActionCards({
       (a) =>
         a.group === index &&
         (c.master
-          ? ["REBUILD", "RESIST"].includes(a.id)
+          ? occupiedActions(c.name).includes(a.id)
           : !["REBUILD", "RESIST"].includes(a.id)),
     ),
   })).filter((g) => g.list.length);
@@ -68,7 +68,7 @@ export default function ActionCards({
           (a) =>
             a.group === index &&
             (c.master
-              ? ["REBUILD", "RESIST"].includes(a.id)
+              ? occupiedActions(c.name).includes(a.id)
               : !["REBUILD", "RESIST"].includes(a.id)),
         );
         if (!list.length || index !== activeGroup) return null;
