@@ -1,8 +1,11 @@
+import type { RoomView } from "./view";
 export class ServerError extends Error {
   constructor(
     message: string,
     public code = "REQUEST_FAILED",
     public params: Record<string, string | number> = {},
+    /** A rejected command still answers with the current room, when it has one. */
+    public view?: RoomView,
   ) {
     super(message);
   }
@@ -20,6 +23,7 @@ export async function api<T>(payload: Record<string, unknown>): Promise<T> {
       data.error ?? "Request failed",
       data.errorCode,
       data.errorParams,
+      data.state ? (data as RoomView) : undefined,
     );
   return data as T;
 }

@@ -55,8 +55,10 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_code: "JPN_EXPAND",
     special_title_en: "Imperial Sphere",
     special_title_ja: "大東亜共栄圏動員",
-    special_desc_en: "Grants +1 Economy and +1 Politics.",
-    special_desc_ja: "経済+1、政治+1を即座に獲得。",
+    special_desc_en:
+      "Your next attack this round ignores the defender's allied support.",
+    special_desc_ja:
+      "このラウンドの次の攻撃では、防衛側の同盟国の援軍を無効にします。",
     history_en: "Dominant Asian empire with powerful naval and army forces.",
     history_ja: "アジアの覇権と資源確保を目指す軍事帝国。",
   },
@@ -72,8 +74,8 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_code: "ITA_RALLY",
     special_title_en: "Fascist Rally",
     special_title_ja: "ファシスト国民総決起",
-    special_desc_en: "Grants +1 Economy and +1 Politics.",
-    special_desc_ja: "経済+1、政治+1を即座に獲得。",
+    special_desc_en: "Grants +3 Politics instantly.",
+    special_desc_ja: "政治力を即座に+3増加。",
     history_en: "Mediterranean power aspiring to revive Roman glory.",
     history_ja: "地中海の覇権とローマ帝国の再興を掲げる。",
   },
@@ -89,8 +91,8 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_code: "ESP_REBUILD",
     special_title_en: "Wartime Reconstruction",
     special_title_ja: "戦時復興計画",
-    special_desc_en: "Grants +1 Economy and +1 Politics.",
-    special_desc_ja: "経済+1、政治+1を即座に獲得。",
+    special_desc_en: "Every resource below 3 rises to 3.",
+    special_desc_ja: "3未満の資源がすべて3まで回復。",
     history_en:
       "The civil war is ongoing. This role represents the Nationalist side.",
     history_ja:
@@ -123,10 +125,10 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     pol: 5,
     dip: 6,
     special_code: "FRA_MAGINOT",
-    special_title_en: "Mobilize Civil Industry",
-    special_title_ja: "民間産業の動員",
-    special_desc_en: "Grants +1 Economy and +1 Politics.",
-    special_desc_ja: "経済+1、政治+1を即座に獲得。",
+    special_title_en: "Maginot Fortification",
+    special_title_ja: "マジノ線要塞防衛",
+    special_desc_en: "Adds +3 defense in battle until the end of next round.",
+    special_desc_ja: "次のラウンド終了まで、防衛戦で+3の強化。",
     history_en: "Democracy guarding Western Europe behind fortified lines.",
     history_ja: "欧州の平和を守る民主主義国、強固な防衛線を構築。",
   },
@@ -160,8 +162,10 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_code: "CHN_GUERRILLA",
     special_title_en: "Guerrilla Mobilization",
     special_title_ja: "抗日全民族統一戦線",
-    special_desc_en: "Grants +1 Economy and +1 Politics.",
-    special_desc_ja: "経済+1、政治+1を即座に獲得。",
+    special_desc_en:
+      "Adds +3 defense until the end of next round. Works while occupied: an occupied China regains independence at once.",
+    special_desc_ja:
+      "次のラウンド終了まで防衛戦で+3の強化。占領中でも使え、占領されていれば直ちに独立を回復。",
     history_en: "Resilient nation enduring foreign aggression.",
     history_ja: "広大な領土と不屈の民衆で侵略に抗う大国。",
   },
@@ -177,8 +181,8 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_code: "POL_MOBILIZE",
     special_title_en: "General Mobilization",
     special_title_ja: "国民総動員令",
-    special_desc_en: "Grants +1 Economy and +1 Politics.",
-    special_desc_ja: "経済+1、政治+1を即座に獲得。",
+    special_desc_en: "Grants +3 Military but costs 1 Economy.",
+    special_desc_ja: "軍事力+3、経済力-1。",
     history_en: "Caught between giants, determined to defend independence.",
     history_ja: "東西の軍事大国に挟まれた誇り高き中欧国家。",
   },
@@ -194,8 +198,9 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_code: "CZE_FORTIFY",
     special_title_en: "Sudeten Fortresses",
     special_title_ja: "ズデーテン要塞線",
-    special_desc_en: "Grants +1 Economy and +1 Politics.",
-    special_desc_ja: "経済+1、政治+1を即座に獲得。",
+    special_desc_en:
+      "Grants +2 Military and +2 defense in battle until the end of next round.",
+    special_desc_ja: "軍事力+2に加え、次のラウンド終了まで防衛戦で+2の強化。",
     history_en: "Advanced industrial democracy with formidable border forts.",
     history_ja: "高度な工業力と堅固な要塞を持つ中欧の民主主義国。",
   },
@@ -228,8 +233,10 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_code: "TUR_BOSPHORUS",
     special_title_en: "Strait Control",
     special_title_ja: "海峡防備条約強化",
-    special_desc_en: "Grants +1 Economy and +1 Politics.",
-    special_desc_ja: "経済+1、政治+1を即座に獲得。",
+    special_desc_en:
+      "For the rest of this round, Turkey gains +1 Economy each time any trade is accepted.",
+    special_desc_ja:
+      "このラウンドの間、どの国の貿易が承認されてもトルコは経済力+1。",
     history_en: "Guardian of the strategic Bosphorus straits.",
     history_ja: "東西の十字路に位置し、中立を守る要衝国家。",
   },
@@ -270,159 +277,6 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
 ];
 
 export const RESOURCE_CAP = 15;
-
-export type ActionCode =
-  | "BUILD_ECON"
-  | "BUILD_MIL"
-  | "BUILD_POL"
-  | "BUILD_DIP"
-  | "ACT_TRADE"
-  | "ACT_ALLIANCE"
-  | "ACT_BREAK"
-  | "ACT_SPY"
-  | "ACT_WAR"
-  | "ACT_SPECIAL";
-
-export interface ActionDefinition {
-  code: ActionCode;
-  name_en: string;
-  name_ja: string;
-  cost_res: ResourceType | "none";
-  cost_amt: number | "VARIES";
-  target_required: boolean;
-  desc_en: string;
-  desc_ja: string;
-  odds_en: string;
-  odds_ja: string;
-}
-
-export const ACTION_DEFS: ActionDefinition[] = [
-  {
-    code: "BUILD_ECON",
-    name_en: "Industry",
-    name_ja: "産業育成 (経済開発)",
-    cost_res: "dip",
-    cost_amt: 2,
-    target_required: false,
-    desc_en: "Invest in industrial output and infrastructure.",
-    desc_ja: "外交力2を消費して国内産業を育成。",
-    odds_en: "70% (+2 Econ), 30% (+1 Econ)",
-    odds_ja: "70%で+2経済、30%で+1経済",
-  },
-  {
-    code: "BUILD_MIL",
-    name_en: "Rearmament",
-    name_ja: "軍備拡張 (軍事強化)",
-    cost_res: "econ",
-    cost_amt: 2,
-    target_required: false,
-    desc_en:
-      "Spend industrial power to manufacture weapons and enlist divisions.",
-    desc_ja: "経済力2を消費して兵器を生産し軍隊を増強。",
-    odds_en: "70% (+2 Mil), 30% (+1 Mil)",
-    odds_ja: "70%で+2軍事、30%で+1軍事",
-  },
-  {
-    code: "BUILD_POL",
-    name_en: "Rally / Propaganda",
-    name_ja: "政治宣伝 (国民結集)",
-    cost_res: "mil",
-    cost_amt: 2,
-    target_required: false,
-    desc_en:
-      "Use military prestige to consolidate internal political authority.",
-    desc_ja: "軍事力2を消費して求心力を高め政治力を強化。",
-    odds_en: "60% (+2 Pol), 40% (+1 Pol)",
-    odds_ja: "60%で+2政治、40%で+1政治",
-  },
-  {
-    code: "BUILD_DIP",
-    name_en: "Diplomatic Corps",
-    name_ja: "外交工作 (外交力向上)",
-    cost_res: "pol",
-    cost_amt: 2,
-    target_required: false,
-    desc_en: "Deploy diplomats and foreign missions across embassies.",
-    desc_ja: "政治力2を消費して国際社会への影響力を拡大。",
-    odds_en: "60% (+2 Dip), 40% (+1 Dip)",
-    odds_ja: "60%で+2外交、40%で+1外交",
-  },
-  {
-    code: "ACT_TRADE",
-    name_en: "Trade Agreement",
-    name_ja: "通商協定 (貿易締結)",
-    cost_res: "dip",
-    cost_amt: 1,
-    target_required: true,
-    desc_en: "Negotiate bilateral commerce treaties.",
-    desc_ja: "対象国と貿易協定を交渉。同盟や同陣営だと双方に利益。",
-    odds_en: "65% Success (Same Ideology: +1 both; Different: +1 you)",
-    odds_ja: "65%成功 (同陣営: 双方+1経済、異陣営: 自国のみ+1経済)",
-  },
-  {
-    code: "ACT_ALLIANCE",
-    name_en: "Propose Alliance",
-    name_ja: "同盟提案 (軍事同盟締結)",
-    cost_res: "dip",
-    cost_amt: "VARIES",
-    target_required: true,
-    desc_en: "Forge a mutual defense pact. Allies assist you in battles!",
-    desc_ja: "相互防衛同盟を締結。戦争時に同盟国が援軍ボーナス(+2)！",
-    odds_en: "Same Ideology (DC 5), Neutral (DC 6), Opposing (DC 8)",
-    odds_ja: "同陣営(成功率60%)、中立(50%)、異陣営(30%)。拒否時相手-1政治",
-  },
-  {
-    code: "ACT_BREAK",
-    name_en: "Break Treaty",
-    name_ja: "同盟破棄 (裏切り)",
-    cost_res: "pol",
-    cost_amt: 2,
-    target_required: true,
-    desc_en: "Unilaterally terminate existing alliance ties.",
-    desc_ja: "既存の同盟関係を一方的に破棄・清算。",
-    odds_en: "65% Clean break, 25% Scandal (-1 Pol), 10% Target strengthens",
-    odds_ja: "65%円満破棄、25%スキャンダル(-1政治)、10%相手強化",
-  },
-  {
-    code: "ACT_SPY",
-    name_en: "Sabotage / Espionage",
-    name_ja: "スパイ工作 (破壊工作)",
-    cost_res: "dip",
-    cost_amt: 2,
-    target_required: true,
-    desc_en:
-      "Infiltrate target's factories or headquarters to diminish their assets.",
-    desc_ja: "対象国にスパイを送り、資源を秘密裏に1点奪取/破壊。",
-    odds_en: "40% Target loses 1 random resource. Fail: you lose 1 Pol",
-    odds_ja: "40%で対象国の資源をランダム-1。失敗時自国-1政治",
-  },
-  {
-    code: "ACT_WAR",
-    name_en: "Declare War / Attack",
-    name_ja: "宣戦布告 / 軍事侵攻",
-    cost_res: "mil",
-    cost_amt: 2,
-    target_required: true,
-    desc_en:
-      "Launch full invasion! Attacker = Mil + d6 + 2*Allies vs Defender.",
-    desc_ja: "軍事侵攻！勝者は資源略奪(+3VP)。相手が壊滅すると属国(傀儡)化！",
-    odds_en:
-      "Victory: Loot up to 3 Econ, +3 VP. Conquer if Mil/Econ drops to 0!",
-    odds_ja: "勝利時: 3経済略奪・+3VP。相手が力尽きると完全征服(傀儡化)",
-  },
-  {
-    code: "ACT_SPECIAL",
-    name_en: "Activate Special Power",
-    name_ja: "国家固有特殊能力 発動",
-    cost_res: "none",
-    cost_amt: 0,
-    target_required: false,
-    desc_en: "Unleash your unique historical advantage (Usable once per game).",
-    desc_ja: "自国の歴史的アドバンテージを解放 (1ゲーム中1回のみ使用可能)。",
-    odds_en: "100% Guaranteed historical power activation!",
-    odds_ja: "100% 確実に固有能力を発動！",
-  },
-];
 
 export interface RandomEventDef {
   code: string;
@@ -507,7 +361,3 @@ export const EVENT_DECK: RandomEventDef[] = [
     desc_ja: "軍事力が5より高い軍事大国は軍事がさらに+1。",
   },
 ];
-
-export function rollDice(sides: number = 10): number {
-  return Math.floor(Math.random() * sides) + 1;
-}

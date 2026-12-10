@@ -11,6 +11,7 @@ import {
   type Lang,
   type ActionId,
 } from "@/lib/presentation";
+import { occupiedActions } from "@/lib/rules";
 import type { Country, State } from "@/lib/classroom";
 const GROUPS = [
   copy("Develop", "発展"),
@@ -39,7 +40,7 @@ export default function ActionCards({
       (a) =>
         a.group === index &&
         (c.master
-          ? ["REBUILD", "RESIST"].includes(a.id)
+          ? occupiedActions(c.name).includes(a.id)
           : !["REBUILD", "RESIST"].includes(a.id)),
     ),
   })).filter((g) => g.list.length);

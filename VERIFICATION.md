@@ -33,3 +33,36 @@ No production database was modified and no cloud resource was provisioned. Verce
 - A live student pilot has not been performed; browser walkthroughs verify the intended tasks, not measured learning outcomes.
 
 Latest redesign verification: all four browser scenarios passed, including a proposal arriving while the student is scrolled down; the sticky alert remained on screen. The production build passed after these changes. No database migration was introduced.
+
+## Polling performance update (10 December 2026)
+
+Measured on one Windows machine with a production build (`next build` + `next start`), a local PostgreSQL 18 fixture and the load generator on the same machine. 60 clients (two teams' cookies) poll every 2.5 s for 30 s against a realistic round-9 state of 14 teams (169 KB stored, 156 KB per team view; 9 rounds, 194 commands). "+ writes" adds a teacher adjustment twice a second. "Burst" is 60 requests at the same instant, three times. This is not a hosted benchmark: there is no network latency to the database, so database-transfer savings are not visible in the timings.
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Steady polling p50 / p95 | 147 ms / 528 ms | 21 ms / 59 ms |
+| Polling with 2 writes/s p50 / p95 | 159 ms / 422 ms | 33 ms / 78 ms |
+| Burst of 60 p50 / p95 | 1,049 ms / 1,852 ms | 826 ms / 1,001 ms |
+| Downloaded by 60 clients in 30 s | 110 MB (156 KB per poll) | 9.2 MB (13 KB per poll) |
+| Polls answered without reading the game state | 0 of 719 | 658 of 718 |
+
+Lock-free reads alone (an old-style client sending no cursor) gave steady p95 96 ms and burst p95 1,078 ms with unchanged payloads, so the latency gain comes from removing the lock and the bandwidth gain from the cursor. The bursts remain limited by Node and the five-connection database pool. The 60-client test in `e2e/load.spec.ts` runs against the dev server with a tiny game and measured 1.8 s before and 1.9 s after; in dev mode it is CPU-bound and does not reflect this change.
+
+`e2e/polling.spec.ts` now covers unchanged and delta replies, cursor invalidation when a team joins, access checks before the shortcut, command replies carrying the room, and settling an expired round from a poll. Removing the version bump on join makes it fail. Unit tests in `tests/sync.test.ts` replay whole games for three viewers and check that a client applying only the replies always equals a full download, including across private events.
+
+## Rules v3 update (11 December 2026)
+
+Locally on Windows with Chrome, an embedded PostgreSQL test server, and the dev server for the browser tests. These numbers are for Rules v3 merged with the game-review changes (`docs/game-review-plan.md`); where both branches fixed the same problem, the review pass's version is kept.
+
+| Check | Result |
+| --- | --- |
+| Unit tests | 79 passed after merging the game-review work (18 of them are in `tests/rules-v3.test.ts`) |
+| TypeScript, ESLint, Prettier | Passed |
+| Production build | Passed |
+| Browser suite | 9 of 9 passed, including `e2e/tension.spec.ts` and the ten-team room |
+
+What the new tests cover: upgrading a saved v2 state without phantom changes; one attack per country per round and the reset at the next start; the reduced damage and loot; every tension rule, its limits and the general-war announcement happening once; the final peace bonus in all three bands (and for occupied or non-final cases); each of the eight new special powers, including China's under occupation and fortifications expiring; the attack-odds preview matching the engine over all 36 dice pairs with fortifications, Imperial Sphere and allies; secret sabotage as seen by a bystander, the target, the spy and the teacher; a caught spy being public; the sabotage and general-war notices. The browser test checks the gauge on two devices and on the projection board, the "different groups" note, the gauge falling after a trade between the UK and Germany, and the history line "World tension 3 → 2".
+
+Mutation checks: making the spy's private event public, and removing the one-attack rule, each make exactly one test fail.
+
+Not tested: a live class under the new numbers. The tension values, the peace bonus and the lower war damage are first estimates and should be tuned after a pilot. Games saved under v2 are upgraded in place when next opened, so they change rules mid-game; finish or archive running games before deploying. The 60-client polling test ran at p95 2.1 s in dev mode, as it did before this change (it is CPU-bound in dev and is not a production measurement).

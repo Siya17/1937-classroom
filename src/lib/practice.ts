@@ -1,7 +1,10 @@
 import { initialState, execute, type State } from "./classroom";
 import { goals } from "./presentation";
 export function createPractice(name = "UK") {
-  const state = initialState(1);
+  // Two rounds, of which the practice plays only the first: the world-tension
+  // bonus is paid when the last round closes, and the practice is about one
+  // ordinary round's score.
+  const state = initialState(2);
   const other = name === "UK" ? "France" : "UK";
   state.countries = state.countries.filter(
     (c) => c.name === name || c.name === other,

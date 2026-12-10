@@ -1,11 +1,18 @@
 import { INITIAL_COUNTRIES } from "@/lib/gameEngine";
-import { projectedRoundScore, type Country, type State } from "@/lib/classroom";
+import {
+  activeEffects,
+  projectedRoundScore,
+  type Country,
+  type State,
+} from "@/lib/classroom";
+import { CALM_MAX, TENSION, peaceBonus } from "@/lib/rules";
 import {
   text,
   copy,
   goals,
   countryName,
   RESOURCE_INFO,
+  effectText,
   type Lang,
 } from "@/lib/presentation";
 import ResourceDisplay from "./ResourceDisplay";
@@ -98,6 +105,13 @@ export default function CountryDossier({
             "見込まれる貢納を含みます。終了までの変化によって得点は変わります。",
           )}
         </small>
+        <h3>{L("World tension", "世界の緊張度")}</h3>
+        <p>
+          {L(
+            `Tension is ${s.tension} of ${TENSION.max}. If it is ${CALM_MAX} or less when the game ends, every independent country earns ${peaceBonus(0, false)} extra victory points. War and spying raise it; trade and alliances between different groups lower it.`,
+            `緊張度は${TENSION.max}のうち${s.tension}です。ゲーム終了時に${CALM_MAX}以下なら、独立国すべてが勝利点${peaceBonus(0, false)}を追加で獲得します。戦争と諜報で上がり、異なるグループ間の貿易・同盟で下がります。`,
+          )}
+        </p>
         <h3>{L("Your national advantage", "国の特殊能力")}</h3>
         <details open={briefing}>
           <summary>
@@ -122,6 +136,14 @@ export default function CountryDossier({
               ? L("Already used", "使用済み")
               : L("Available", "未使用")}
           </span>
+          {(["DEFENCE", "IGNORE_SUPPORT", "STRAIT"] as const).flatMap((kind) =>
+            activeEffects(s, c.name, kind).map((e) => (
+              <p key={kind + e.untilRound}>
+                <strong>{L("In force:", "効果中：")}</strong>{" "}
+                {effectText(e, lang)}
+              </p>
+            )),
+          )}
           <p className="advice">
             <strong>{L("Opening suggestion", "最初の行動のヒント")}</strong>
             <br />

@@ -34,17 +34,26 @@ To test without Docker, `npm run test:db` starts a native PostgreSQL test server
 
 Use the teacher tab to rotate team codes (revokes all that team's devices), remove a team before starting, adjust resources/VP with a reason, and control progression. Projection mode hides teacher controls and team secrets. It is a display mode on the authenticated teacher's browser, not an administrative access mechanism.
 
-## Rules v2
+## Rules v3
 
-The authoritative engine and bilingual action reference live in `src/lib/classroom.ts`. Country definitions and world events are in `src/lib/gameEngine.ts`. Costs, development probabilities, two shared orders, accepted treaties, occupation, liberation, tribute and scoring are covered by engine tests. Trade and alliance acceptance has no dice roll. Invalid orders cost nothing; valid failed rolls spend an order. Accepted treaties spend one order for each side. Pending treaties reserve nothing and expire at round close.
+The authoritative engine and bilingual action reference live in `src/lib/classroom.ts`. Country definitions and world events are in `src/lib/gameEngine.ts`. Costs, development probabilities, two shared orders, accepted treaties, occupation, liberation, tribute, world tension and scoring are covered by engine tests (`tests/rules.test.ts`, `tests/rules-v3.test.ts`). Trade and alliance acceptance has no dice roll. Invalid orders cost nothing; valid failed rolls spend an order. Accepted treaties spend one order for each side. Pending treaties reserve nothing and expire at round close.
 
 Occupied teams can rebuild or resist. Every team earns survival VP; independent teams also earn ideology bonuses. Resource gains cap at 15; VP is uncapped. Results are immutable after finishing. Historical labels are simplified teaching abstractions.
 
+### What changed in v3
+
+- **World tension** is a shared track from 0 to 10, starting at 3. A war won adds 2, a war lost 1, a conquest 1 more, a caught spy 1 and a broken alliance 1. An accepted trade or alliance between different groups, and a PEACE event, each lower it by 1 (`TENSION` in `src/lib/rules.ts`). At 10, general war breaks out once: every independent country loses 1 Economy at the start of each later round and the peace bonus is lost. When the final round closes, tension 4 or less gives every independent country +3 VP, 5 to 7 gives +1, 8 or more gives 0. Occupied countries get no peace bonus. The meter shows in the header, on the World situation tab and on the projection board; a history entry shows "World tension X → Y" whenever an action moved it.
+- **One attack per country per round.** A lost battle costs the loser 2 Economy and 2 Military (was 3 and 3), loot is at most 2, and the winner still earns 3 VP. A country with Military 3 now survives a first defeat.
+- **Distinct special powers.** France (Maginot) and Czech (Fortify) raise defence until the end of next round; China gets +3 defence and regains independence at once if occupied (the only special usable while occupied); Poland +3 Military for 1 Economy; Spain lifts every resource below 3 to 3; Italy +3 Political power; Japan's next attack this round ignores the defender's allied support; Turkey gains 1 Economy on every accepted trade for the rest of the round. Active effects are stored in `state.effects` and shown in the country dossier and in the attack odds.
+- **Secret sabotage.** A successful spy is not named: other teams see "UK suffered sabotage (−1 Economy)" and the spy's own resource changes are hidden from the event log; the target gets a notice. A failed spy is public ("Germany's agents were caught in UK") and raises tension by 1. Resource tables are public, so a careful student can still infer who paid for the action.
+- **Upgrade in place.** The saved state's `rulesVersion` is now `classroom-v3`. Games saved under v2 are upgraded with defaults (tension 3, no effects) the next time they are read or changed, so they continue under the new rules from that moment. Finish or archive running games before deploying this version. No database migration is needed.
+- **Practice** is now a two-round game so its single closed round is not the final round and the peace bonus does not change the tutorial's three victory points.
+
 ## Persistence and trust boundary
 
-A game's canonical state is a versioned JSON snapshot. Related teams, sessions, commands, events, completed rounds, alliances and treaty proposals have relational records. Every room operation locks its PostgreSQL game row in a transaction. Normalized relationship records and snapshots update atomically. This deliberately serializes a small classroom's game commands and works across Vercel instances.
+A game's canonical state is a versioned JSON snapshot. Related teams, sessions, commands, events, completed rounds, alliances and treaty proposals have relational records. Every command, join, removal and round settlement locks its PostgreSQL game row in a transaction. Normalized relationship records and snapshots update atomically. This deliberately serializes a small classroom's game commands and works across Vercel instances. Plain state polls take no lock (see below).
 
-Device tokens and team codes are stored as hashes. Country ownership comes from an HTTP-only cookie, never a URL or actor ID. Teacher sessions use Better Auth. State responses contain no credentials. Pending offers are visible only to their parties and teacher; accepted agreements and game outcomes are public within the room.
+Device tokens and team codes are stored as hashes. Country ownership comes from an HTTP-only cookie, never a URL or actor ID. Teacher sessions use Better Auth. State responses contain no credentials. Pending offers, and their declines and cancellations, are visible only to their two parties and the teacher, in both the offer list and the event history (`redactFor` in `src/lib/classroom.ts` decides this for every response). Accepted agreements and game outcomes are public within the room.
 
 Commands carry a request UUID and intended round. Their result is persisted, so replay cannot spend resources twice. The browser retains an interrupted request in session storage and offers a safe retry. On an expired deadline, the next authorized room request settles the round once at the recorded deadline. With every browser offline, settlement is deferred until reconnection; expired orders still cannot execute. No cron or always-running timer is needed.
 
@@ -85,16 +94,29 @@ See [VERIFICATION.md](VERIFICATION.md) for the executed checks, workload, result
 
 ## Operational notes
 
-`GET /api/health` returns a boolean database health result. Failed API operations log a random correlation identifier and error class, without credentials. The app uses short HTTP polling (2.5 seconds while running, 10 seconds otherwise), so no persistent WebSocket server is needed.
+`GET /api/health` returns a boolean database health result. Failed API operations log a random correlation identifier and error class, without credentials. The app uses short HTTP polling (2.5 seconds while running, 10 seconds otherwise), so no persistent WebSocket server is needed. Polling is built to stay cheap as a game grows:
+
+- A poll carries a cursor (`since`: game, version, last event, summary count). If the version matches, the server answers `{ unchanged: true }` from a small version-only query and never reads the game state. If it differs, the reply holds only the events and round summaries the client lacks, plus their full totals. The client merges them and falls back to a full download if the totals do not add up (`src/lib/sync.ts`).
+- Polls take no row lock, so they never queue behind each other or behind commands. Only a poll that finds an expired round takes the lock to settle it.
+- Anything a viewer can see must bump `Game.version`: state saves, team joins and team removals do. A new kind of change that skips this would leave clients showing stale data.
+- A command reply already contains the full current room, so the browser uses it instead of fetching again.
+- The join form asks `{ op: "roster", room }` once the room code looks complete. It answers `{ open, claimed }`: whether new teams can still join, and which countries are taken, so students see taken countries before they submit. It needs no login, only the room code, and is rate limited (60 requests a minute per address) separately from joining.
 
 Archive retains results. Permanent deletion requires typing the room code and removes only the owning teacher's selected game and related records. There is no automatic deletion policy. Rotate team access when sharing a device or recovering a lost team code.
 
 ## Learning interface and tutorial sources
 
-The player interface uses country briefings, illustrated decision cards, full resource names, and a two-minute isolated practice. Decision stories rotate by country and round without changing Rules v2. Browser preferences remember the language, briefing acknowledgment, and notification read state for each game and country. Incoming offers appear in a sticky banner and an awaiting-reply badge; practice keeps real action controls inactive while the classroom timer continues.
+The player interface uses country briefings, illustrated decision cards, full resource names, and a two-minute isolated practice. Decision stories rotate by country and round without changing Rules v3. The page's `lang` attribute follows the language buttons (Japanese only for 日本語; English otherwise), and the font stacks name Japanese fonts that ship with iOS, Android, Windows and macOS. Browser preferences remember the language, briefing acknowledgment, and notification read state for each game and country. Incoming offers appear in a sticky banner and an awaiting-reply badge; practice keeps real action controls inactive while the classroom timer continues.
 
 - [Bilingual video narration](docs/tutorial-narration.md)
 - [NotebookLM source and storyboard](docs/notebooklm-source.md)
 - [Original illustration prompts and asset paths](docs/art-prompts.md)
 
 Shared rule definitions are in `src/lib/rules.ts`, presentation metadata in `src/lib/presentation.ts`, and the isolated training flow in `src/lib/practice.ts`. Player components live in `src/components/classroom`. No database migration is needed for the learning-interface update. The room response adds a public game identifier and optional structured error details; authentication and command replay remain unchanged.
+
+### Teaching aids
+
+- **Attack odds.** Choosing an attack target shows the attacker's exact chance to win, counted over all 36 pairs of dice, plus both sides' strength before the dice. `warOdds` in `src/lib/rules.ts` and the engine read the same constants (`WAR_COST`, `ALLY_SUPPORT`), and `tests/odds.test.ts` replays the engine over every dice pair so the preview cannot drift from the rules.
+- **Round progress.** While a round is open the teacher sees how many teams have used both actions (header, Teacher controls, and per team in the roster) and who has not acted yet. When every team has finished, Teacher controls offers to close the round early.
+- **Diplomacy.** Teams see "Waiting for your reply" and "Your offers" first, then "Settled this round", with earlier rounds folded away. The teacher sees all pending proposals.
+- **Projection view.** The teacher's projection view (`ProjectionBoard`) shows the round's event, the latest public developments, ranked standings, and the average victory points per country for each political group after every round, with a table version of the chart. It lists public events only: private offers, declines and cancellations are left out even though the teacher's own screen holds them. Group colours are the dark-surface step of the reference categorical palette; the chart uses four groups rather than fourteen countries so every line stays distinguishable.

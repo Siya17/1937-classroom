@@ -7,12 +7,17 @@ import { RuleError } from "@/lib/rules";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import {
+  effectivePhase,
   execute,
   initialState,
   reconcile,
+  upgradeState,
+  redactFor,
   type State,
   type Command,
 } from "@/lib/classroom";
+import { slimFor, unchangedReply } from "@/lib/sync";
+import type { RoomView } from "@/lib/view";
 import type { Prisma } from "@/generated/classroom/client";
 export const runtime = "nodejs";
 const json = (v: unknown) =>
@@ -26,6 +31,7 @@ const requestSchema = z.object({
     "create",
     "join",
     "recover",
+    "roster",
     "state",
     "command",
     "rotate",
@@ -47,6 +53,14 @@ const requestSchema = z.object({
   rounds: z.number().int().min(1).max(12).optional(),
   duration: z.number().int().min(60).max(900).optional(),
   requestId: z.string().uuid().optional(),
+  since: z
+    .object({
+      gameId: z.string().max(64),
+      version: z.number().int().min(0),
+      events: z.number().int().min(0),
+      summaries: z.number().int().min(0),
+    })
+    .optional(),
   command: z
     .object({
       type: z.enum([
@@ -74,7 +88,104 @@ const requestSchema = z.object({
     })
     .optional(),
 });
+/** True for a database unique-constraint violation (Prisma P2002 / Postgres 23505). */
+function isUniqueViolation(e: unknown) {
+  const err = e as {
+    code?: string;
+    cause?: { originalCode?: string };
+    meta?: { driverAdapterError?: { cause?: { originalCode?: string } } };
+  } | null;
+  return (
+    err?.code === "P2002" ||
+    err?.cause?.originalCode === "23505" ||
+    err?.meta?.driverAdapterError?.cause?.originalCode === "23505"
+  );
+}
 type Tx = Prisma.TransactionClient;
+/**
+ * The few fields a poll needs to decide whether anything changed, read without
+ * transferring the (large) game state itself.
+ */
+async function peek(room: string) {
+  const rows = await db.$queryRaw<
+    {
+      id: string;
+      version: number;
+      teacherId: string;
+      phase: State["phase"];
+      deadline: string | null;
+      round: string;
+      totalRounds: string;
+      locked: string | null;
+    }[]
+  >`SELECT id, version, "teacherId",
+           state->>'phase' AS phase,
+           state->>'locked' AS locked,
+           state->>'deadline' AS deadline,
+           state->>'round' AS round,
+           state->>'totalRounds' AS "totalRounds"
+    FROM "Game" WHERE "roomCode" = ${room}`;
+  const row = rows[0];
+  return row
+    ? {
+        id: row.id,
+        version: row.version,
+        teacherId: row.teacherId,
+        phase: row.phase,
+        deadline: row.deadline === null ? null : Number(row.deadline),
+        round: Number(row.round),
+        totalRounds: Number(row.totalRounds),
+        locked: row.locked === "true",
+      }
+    : null;
+}
+/** The device session behind a team cookie, if any (works on `db` or a transaction). */
+async function findDevice(client: Pick<Tx, "deviceSession">, token?: string) {
+  if (!token) return null;
+  return client.deviceSession.findUnique({
+    where: { tokenHash: hash(token) },
+    select: {
+      expiresAt: true,
+      team: { select: { country: true, gameId: true } },
+    },
+  });
+}
+/** The country a device may act as in this game, or null. */
+function activeTeam(
+  device: Awaited<ReturnType<typeof findDevice>>,
+  gameId: string,
+) {
+  return device &&
+    device.expiresAt.getTime() > Date.now() &&
+    device.team.gameId === gameId
+    ? device.team.country
+    : null;
+}
+/** The complete view of a room for one viewer, before any trimming. */
+function roomView(
+  game: {
+    id: string;
+    title: string;
+    teams: { country: string; name: string }[];
+  },
+  room: string,
+  state: State,
+  version: number,
+  actor: string | null,
+  isTeacher: boolean,
+): RoomView {
+  return {
+    room,
+    gameId: game.id,
+    title: game.title,
+    state: redactFor(state, actor, isTeacher),
+    version,
+    serverNow: Date.now(),
+    teacher: isTeacher,
+    country: actor,
+    teams: game.teams.map((t) => ({ country: t.country, name: t.name })),
+  };
+}
 async function save(tx: Tx, id: string, previous: State, s: State) {
   await tx.game.update({
     where: { id },
@@ -142,7 +253,8 @@ export async function POST(req: NextRequest) {
           : null,
       });
     if (data.op === "list") {
-      if (!teacherId) throw new Error("Teacher login required");
+      if (!teacherId)
+        throw new Error("Teacher login required / 教員ログインが必要です");
       const games = await db.game.findMany({
         where: { teacherId },
         orderBy: { createdAt: "desc" },
@@ -152,33 +264,48 @@ export async function POST(req: NextRequest) {
         games: games.map((g) => ({
           room: g.roomCode,
           title: g.title,
-          phase: (g.state as unknown as State).phase,
+          phase: effectivePhase(g.state as unknown as State, Date.now()),
         })),
       });
     }
     if (data.op === "create") {
-      if (!teacherId) throw new Error("Teacher login required");
-      const room = data.room ?? randomBytes(4).toString("hex").toUpperCase();
-      await db.game.create({
-        data: {
-          roomCode: room,
-          title: data.title ?? "Can 1937 Go Right?",
-          teacherId,
-          state: json(initialState(data.rounds, data.duration)),
-        },
-      });
-      return NextResponse.json({ room });
+      if (!teacherId)
+        throw new Error("Teacher login required / 教員ログインが必要です");
+      // A typed code that is taken is the teacher's to change; a generated one
+      // can simply be redrawn.
+      for (let attempt = 0; ; attempt++) {
+        const room = data.room ?? randomBytes(4).toString("hex").toUpperCase();
+        try {
+          await db.game.create({
+            data: {
+              roomCode: room,
+              title: data.title ?? "Can 1937 Go Right?",
+              teacherId,
+              state: json(initialState(data.rounds, data.duration)),
+            },
+          });
+          return NextResponse.json({ room });
+        } catch (e) {
+          if (!isUniqueViolation(e)) throw e;
+          if (data.room || attempt >= 4)
+            throw new Error(
+              "That room code is already in use. Choose another. / このルームコードは使用中です。別のコードを選んでください。",
+            );
+        }
+      }
     }
-    if (!data.room) throw new Error("Room code required");
+    if (!data.room)
+      throw new Error("Room code required / ルームコードを入力してください");
     const room = data.room;
-    if (["join", "recover"].includes(data.op)) {
+    if (["join", "recover", "roster"].includes(data.op)) {
+      const roster = data.op === "roster";
       const rateKey = hash(
-        "join:" +
+        (roster ? "roster:" : "join:") +
           req.headers.get("x-forwarded-for")?.split(",")[0] +
           ":" +
           room +
           ":" +
-          data.country,
+          (roster ? "" : data.country),
       );
       const bucket = Math.floor(Date.now() / 60000);
       const key = rateKey + ":" + bucket;
@@ -187,11 +314,81 @@ export async function POST(req: NextRequest) {
         create: { id: key, key, count: 1, lastRequest: BigInt(Date.now()) },
         update: { count: { increment: 1 } },
       });
-      if (attempts.count > 15)
+      if (attempts.count > (roster ? 60 : 15))
         return NextResponse.json(
-          { error: "Too many attempts. Wait one minute." },
+          {
+            error:
+              "Too many attempts. Wait one minute. / 試行回数が多すぎます。1分待ってください。",
+          },
           { status: 429 },
         );
+    }
+    if (data.op === "roster") {
+      // Which countries are taken and whether joining is open, so the join form
+      // can say so before anyone submits. Only country names are returned,
+      // never team names or codes.
+      const [head, teams] = await Promise.all([
+        peek(room),
+        db.team.findMany({
+          where: { game: { roomCode: room } },
+          select: { country: true },
+        }),
+      ]);
+      if (!head) throw new Error("Room not found / ルームが見つかりません");
+      return NextResponse.json(
+        {
+          open: head.phase === "LOBBY" && !head.locked,
+          claimed: teams.map((t) => t.country),
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    if (data.op === "state") {
+      // Reading never needs the row lock, so polls do not queue behind each
+      // other or behind commands. Only a round whose deadline has passed must
+      // be settled (a write), and that falls through to the locked path below.
+      const [head, device] = await Promise.all([
+        peek(room),
+        findDevice(db, jar.get("team_" + room)?.value),
+      ]);
+      if (!head) throw new Error("Room not found / ルームが見つかりません");
+      if (effectivePhase(head, Date.now()) === head.phase) {
+        const isTeacher = head.teacherId === teacherId;
+        const actor = activeTeam(device, head.id);
+        if (!isTeacher && !actor)
+          throw new Error(
+            "Join this room or sign in as its teacher / ルームに参加するか、教員としてログインしてください",
+          );
+        // Most polls find nothing new. Answer those from the peek alone, so the
+        // whole game state is never read from the database for them.
+        if (
+          data.since?.gameId === head.id &&
+          data.since.version === head.version
+        )
+          return NextResponse.json(unchangedReply(head.version, Date.now()), {
+            headers: { "Cache-Control": "no-store" },
+          });
+        const game = await db.game.findUnique({
+          where: { id: head.id },
+          select: {
+            id: true,
+            title: true,
+            version: true,
+            state: true,
+            teams: { select: { country: true, name: true } },
+          },
+        });
+        if (!game) throw new Error("Room not found / ルームが見つかりません");
+        // Saved games from before Rules v3 gain the new fields as they are read.
+        const current = upgradeState(game.state as unknown as State);
+        return NextResponse.json(
+          slimFor(
+            roomView(game, room, current, game.version, actor, isTeacher),
+            data.since,
+          ),
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      }
     }
     const result = await db.$transaction(
       async (tx) => {
@@ -211,12 +408,14 @@ export async function POST(req: NextRequest) {
           let recoveryCode: string | undefined;
           if (data.op === "join") {
             if (original.locked || original.phase !== "LOBBY")
-              throw new Error("Room is closed to new teams");
+              throw new Error(
+                "Room is closed to new teams / このルームは新規参加を締め切りました",
+              );
             if (!original.countries.some((c) => c.name === data.country))
-              throw new Error("Invalid country");
+              throw new Error("Invalid country / 国を選び直してください");
             if (team)
               throw new Error(
-                "Country already claimed. Use its team rejoin code.",
+                "Country already claimed. Use its team rejoin code. / この国はすでに参加済みです。チーム再参加コードを使ってください。",
               );
             recoveryCode = code();
             team = await tx.team.create({
@@ -227,14 +426,19 @@ export async function POST(req: NextRequest) {
                 codeHash: hash(recoveryCode),
               },
             });
+            await tx.game.update({
+              where: { id: game.id },
+              data: { version: { increment: 1 } },
+            });
           } else {
             if (
               !team ||
               !data.code ||
               team.codeHash !== hash(data.code.trim().toUpperCase())
             )
-              throw new Error("Incorrect team code");
-            if (original.phase === "ARCHIVED") throw new Error("Game archived");
+              throw new Error("Incorrect team code / チームコードが違います");
+            if (original.phase === "ARCHIVED")
+              throw new Error("Game archived / このゲームはアーカイブ済みです");
           }
           const token = randomBytes(32).toString("hex");
           const expiresAt = new Date(Date.now() + 14 * 86400000);
@@ -251,25 +455,19 @@ export async function POST(req: NextRequest) {
             code: recoveryCode,
           };
         }
-        const token = jar.get("team_" + room)?.value;
-        const device = token
-          ? await tx.deviceSession.findUnique({
-              where: { tokenHash: hash(token) },
-              include: { team: true },
-            })
-          : null;
-        const actor =
-          device &&
-          device.expiresAt.getTime() > Date.now() &&
-          device.team.gameId === game.id
-            ? device.team.country
-            : null;
+        const actor = activeTeam(
+          await findDevice(tx, jar.get("team_" + room)?.value),
+          game.id,
+        );
         if (!isTeacher && !actor)
-          throw new Error("Join this room or sign in as its teacher");
+          throw new Error(
+            "Join this room or sign in as its teacher / ルームに参加するか、教員としてログインしてください",
+          );
         if (
           ["rotate", "revoke", "remove", "delete", "export"].includes(data.op)
         ) {
-          if (!isTeacher) throw new Error("Teacher access required");
+          if (!isTeacher)
+            throw new Error("Teacher access required / 教員権限が必要です");
           if (data.op === "delete") {
             if (!["FINISHED", "ARCHIVED", "LOBBY"].includes(original.phase))
               throw new Error("Finish the game first");
@@ -294,6 +492,10 @@ export async function POST(req: NextRequest) {
             if (original.phase !== "LOBBY")
               throw new Error("Teams can only be removed before starting");
             await tx.team.delete({ where: { id: team.id } });
+            await tx.game.update({
+              where: { id: game.id },
+              data: { version: { increment: 1 } },
+            });
             return { success: true };
           }
           await tx.deviceSession.deleteMany({ where: { teamId: team.id } });
@@ -308,6 +510,9 @@ export async function POST(req: NextRequest) {
           return { success: true };
         }
         let state = reconcile(original, Date.now());
+        let changedMemo: boolean | undefined;
+        const changed = () =>
+          (changedMemo ??= JSON.stringify(state) !== JSON.stringify(original));
         let commandEvents: State["events"] = [];
         let error: string | undefined;
         let errorCode: string | undefined;
@@ -359,9 +564,7 @@ export async function POST(req: NextRequest) {
             events: commandEvents,
             success: !error,
             ...(error ? { error, errorCode, errorParams } : {}),
-            version:
-              game.version +
-              (JSON.stringify(state) !== JSON.stringify(original) ? 1 : 0),
+            version: game.version + (changed() ? 1 : 0),
           };
           await tx.processedCommand.create({
             data: {
@@ -373,49 +576,19 @@ export async function POST(req: NextRequest) {
             },
           });
         }
-        if (JSON.stringify(state) !== JSON.stringify(original))
-          await save(tx, game.id, original, state);
-        const privateProposalIds = new Set(
-          state.proposals
-            .filter((p) => p.from === actor || p.to === actor)
-            .map((p) => p.id),
-        );
-        const visibleState = isTeacher
-          ? state
-          : {
-              ...state,
-              proposals: state.proposals.filter(
-                (p) => p.status === "ACCEPTED" || privateProposalIds.has(p.id),
-              ),
-              events: state.events.filter((event) => {
-                if (
-                  event.category !== "TREATY" ||
-                  event.command?.type === "ACCEPT"
-                )
-                  return true;
-                const proposalId =
-                  event.command?.proposalId ??
-                  (event.command?.type === "PROPOSE"
-                    ? `proposal-${event.sequence}-${event.round}`
-                    : undefined);
-                return (
-                  proposalId !== undefined && privateProposalIds.has(proposalId)
-                );
-              }),
-            };
-        return {
+        if (changed()) await save(tx, game.id, original, state);
+        const view = roomView(
+          game,
           room,
-          gameId: game.id,
-          title: game.title,
+          state,
+          game.version + (changed() ? 1 : 0),
+          actor,
+          isTeacher,
+        );
+        return {
+          // a poll that settled an expired round is still answered with a delta
+          ...(data.op === "state" ? slimFor(view, data.since) : view),
           ...(data.op === "command" ? { events: commandEvents } : {}),
-          state: visibleState,
-          version:
-            game.version +
-            (JSON.stringify(state) !== JSON.stringify(original) ? 1 : 0),
-          serverNow: Date.now(),
-          teacher: isTeacher,
-          country: actor,
-          teams: game.teams.map((t) => ({ country: t.country, name: t.name })),
           ...(error ? { error, errorCode, errorParams } : {}),
         };
       },

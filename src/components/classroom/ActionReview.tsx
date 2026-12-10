@@ -12,13 +12,23 @@ import {
   type Resource,
 } from "@/lib/presentation";
 import {
+  activeEffects,
   allies,
+  defenceBonus,
   type State,
   type Country,
   type Command,
 } from "@/lib/classroom";
 import { INITIAL_COUNTRIES } from "@/lib/gameEngine";
-import { BUILD_RULES } from "@/lib/rules";
+import {
+  ATTACKS_PER_ROUND,
+  BUILD_RULES,
+  TENSION,
+  WAR_COST,
+  WAR_RESULT,
+  crossBloc,
+  warOdds,
+} from "@/lib/rules";
 export default function ActionReview({
   state: s,
   country: c,
@@ -45,7 +55,60 @@ export default function ActionReview({
     reason = unavailable(s, c, action, lang, t),
     L = (en: string, ja: string) => text(lang, copy(en, ja)),
     theme = themeFor(action, c.name, s.round),
-    build = BUILD_RULES[action];
+    build = BUILD_RULES[action],
+    // Odds only make sense against an independent country we are not allied
+    // with, and when we can pay for the attack.
+    odds =
+      action === "WAR" &&
+      t &&
+      !c.master &&
+      c.mil >= WAR_COST.mil &&
+      !allies(s, c.name).includes(t.name)
+        ? warOdds(
+            {
+              mil: c.mil,
+              allies: allies(s, c.name).length,
+              ignoreSupport:
+                activeEffects(s, c.name, "IGNORE_SUPPORT").length > 0,
+            },
+            {
+              mil: t.mil,
+              allies: allies(s, t.name).length,
+              bonus: defenceBonus(s, t.name),
+            },
+          )
+        : null,
+    fortified = action === "WAR" && t ? defenceBonus(s, t.name) : 0,
+    sphere =
+      action === "WAR" && activeEffects(s, c.name, "IGNORE_SUPPORT").length > 0,
+    // Plain words on what the action does to world tension, where it does.
+    tensionNote = (() => {
+      if (action === "WAR")
+        return copy(
+          `World tension rises by ${TENSION.warWon} if you win and ${TENSION.warLost} if you lose, and by ${TENSION.conquest} more if the target is occupied.`,
+          `勝てば世界の緊張度が${TENSION.warWon}、負ければ${TENSION.warLost}上がります。相手が占領されるとさらに${TENSION.conquest}上がります。`,
+        );
+      if (action === "BREAK")
+        return copy(
+          `World tension rises by ${TENSION.allianceBroken}.`,
+          `世界の緊張度が${TENSION.allianceBroken}上がります。`,
+        );
+      if (action === "SPY")
+        return copy(
+          `If your agents are caught, world tension rises by ${TENSION.spyCaught}.`,
+          `工作員が摘発されると、世界の緊張度が${TENSION.spyCaught}上がります。`,
+        );
+      if (
+        ["TRADE", "ALLIANCE"].includes(action) &&
+        t &&
+        crossBloc(c.name, t.name)
+      )
+        return copy(
+          "These countries are in different groups, so if they agree, world tension falls by 1.",
+          "この2か国は異なるグループなので、合意すると世界の緊張度が1下がります。",
+        );
+      return null;
+    })();
   return (
     <section
       id="action-review"
@@ -107,6 +170,53 @@ export default function ActionReview({
               )}
             </p>
           )}
+          {tensionNote && <p>{text(lang, tensionNote)}</p>}
+          {odds && (
+            <div className="odds">
+              <h3>{L("Your chance to win", "勝利の確率")}</h3>
+              <div className="odds-line">
+                <strong>{Math.round(odds.chance * 100)}%</strong>
+                <div
+                  className="meter"
+                  role="meter"
+                  aria-label={L("Your chance to win", "勝利の確率")}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(odds.chance * 100)}
+                >
+                  <span style={{ width: `${odds.chance * 100}%` }} />
+                </div>
+              </div>
+              <p>
+                {L(
+                  `You win ${odds.wins} of the ${odds.total} possible dice results. A tie goes to the defender.`,
+                  `サイコロの全${odds.total}通りのうち${odds.wins}通りで勝てます。同点は防衛側の勝ちです。`,
+                )}
+              </p>
+              <p>
+                {L(
+                  `Your strength is ${odds.attack} plus one die. ${countryName(t!.name, "en")}’s is ${odds.defense} plus one die. Allies’ support is already included.`,
+                  `あなたの戦力は${odds.attack}にサイコロ1個、${countryName(t!.name, "ja")}は${odds.defense}にサイコロ1個です。同盟国の援軍を含みます。`,
+                )}
+              </p>
+              {fortified > 0 && (
+                <p>
+                  {L(
+                    `${countryName(t!.name, "en")} has fortifications worth +${fortified}.`,
+                    `${countryName(t!.name, "ja")}には+${fortified}の防衛強化があります。`,
+                  )}
+                </p>
+              )}
+              {sphere && (
+                <p>
+                  {L(
+                    "Your Imperial Sphere ignores the defender’s allied support in this attack.",
+                    "この攻撃では、防衛側の同盟国の援軍を無効にします。",
+                  )}
+                </p>
+              )}
+            </div>
+          )}
           {["TRADE", "ALLIANCE"].includes(action) && (
             <p>
               {L(
@@ -121,14 +231,14 @@ export default function ActionReview({
             <summary>{L("How this works", "仕組みを見る")}</summary>
             <p>
               {L(
-                "You must leave an alliance before attacking that ally. Both countries roll a six-sided die and add military strength plus support from allies. Your military strength is counted after paying the attack cost. Each ally adds 2, up to a total of 4. A tie favors the defender.",
-                "同盟国を攻撃する前に同盟を解消する必要があります。双方が6面サイコロを振り、軍事力と援軍を加えます。攻撃側は消費後の軍事力を使用。同盟1国につき2、最大4の援軍。同点は防衛側の勝利です。",
+                `You must leave an alliance before attacking that ally. Each country can attack ${ATTACKS_PER_ROUND === 1 ? "once" : ATTACKS_PER_ROUND + " times"} per round. Both countries roll a six-sided die and add military strength plus support from allies. Your military strength is counted after paying the attack cost. Each ally adds 2, up to a total of 4, and fortifications add to the defender. A tie favors the defender.`,
+                `同盟国を攻撃する前に同盟を解消する必要があります。攻撃は1ラウンドに${ATTACKS_PER_ROUND}回まで。双方が6面サイコロを振り、軍事力と援軍を加えます。攻撃側は消費後の軍事力を使用。同盟1国につき2、最大4の援軍。防衛側は要塞などの強化も加算。同点は防衛側の勝利です。`,
               )}
             </p>
             <p>
               {L(
-                "Victory: gain 3 victory points; take up to 3 economy; the target loses 3 economy and 3 military strength. Defeat: lose another 2 military strength; the defender gains 2 victory points. If victory leaves the target with no economy or military strength, it becomes occupied.",
-                "勝利：勝利点3と経済力を最大3獲得。相手の経済力と軍事力が3減少。敗北：軍事力を追加で2失い、相手が勝利点2を獲得。勝利後に相手の経済力か軍事力が0になると占領します。",
+                `Victory: gain ${WAR_RESULT.victoryPoints} victory points; take up to ${WAR_RESULT.loot} economy; the target loses ${WAR_RESULT.damage.econ} economy and ${WAR_RESULT.damage.mil} military strength. Defeat: lose another ${WAR_RESULT.defeatMilitaryLoss} military strength; the defender gains ${WAR_RESULT.defenderPoints} victory points. If victory leaves the target with no economy or military strength, it becomes occupied.`,
+                `勝利：勝利点${WAR_RESULT.victoryPoints}と経済力を最大${WAR_RESULT.loot}獲得。相手の経済力が${WAR_RESULT.damage.econ}、軍事力が${WAR_RESULT.damage.mil}減少。敗北：軍事力を追加で${WAR_RESULT.defeatMilitaryLoss}失い、相手が勝利点${WAR_RESULT.defenderPoints}を獲得。勝利後に相手の経済力か軍事力が0になると占領します。`,
               )}
             </p>
           </details>
