@@ -91,12 +91,13 @@ See [VERIFICATION.md](VERIFICATION.md) for the executed checks, workload, result
 - Polls take no row lock, so they never queue behind each other or behind commands. Only a poll that finds an expired round takes the lock to settle it.
 - Anything a viewer can see must bump `Game.version`: state saves, team joins and team removals do. A new kind of change that skips this would leave clients showing stale data.
 - A command reply already contains the full current room, so the browser uses it instead of fetching again.
+- The join form asks `{ op: "roster", room }` once the room code looks complete. It answers `{ open, claimed }`: whether new teams can still join, and which countries are taken, so students see taken countries before they submit. It needs no login, only the room code, and is rate limited (60 requests a minute per address) separately from joining.
 
 Archive retains results. Permanent deletion requires typing the room code and removes only the owning teacher's selected game and related records. There is no automatic deletion policy. Rotate team access when sharing a device or recovering a lost team code.
 
 ## Learning interface and tutorial sources
 
-The player interface uses country briefings, illustrated decision cards, full resource names, and a two-minute isolated practice. Decision stories rotate by country and round without changing Rules v2. Browser preferences remember the language, briefing acknowledgment, and notification read state for each game and country. Incoming offers appear in a sticky banner and an awaiting-reply badge; practice keeps real action controls inactive while the classroom timer continues.
+The player interface uses country briefings, illustrated decision cards, full resource names, and a two-minute isolated practice. Decision stories rotate by country and round without changing Rules v2. The page's `lang` attribute follows the language buttons (Japanese only for 日本語; English otherwise), and the font stacks name Japanese fonts that ship with iOS, Android, Windows and macOS. Browser preferences remember the language, briefing acknowledgment, and notification read state for each game and country. Incoming offers appear in a sticky banner and an awaiting-reply badge; practice keeps real action controls inactive while the classroom timer continues.
 
 - [Bilingual video narration](docs/tutorial-narration.md)
 - [NotebookLM source and storyboard](docs/notebooklm-source.md)

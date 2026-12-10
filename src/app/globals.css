@@ -7,6 +7,16 @@
   --text: #e8eff4;
   --muted: #a5b8c8;
   --accent: #70dfc3;
+  /* Arial and Georgia have no kanji, so Japanese text falls through the rest of
+     the list in order. Listing a Japanese font for every platform (Apple,
+     Windows, Android) keeps Japanese glyph shapes even when the device or the
+     page language is not Japanese. */
+  --font-sans:
+    Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic",
+    "Noto Sans JP", "Noto Sans CJK JP", Meiryo, sans-serif;
+  --font-serif:
+    Georgia, "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP",
+    "Noto Serif CJK JP", serif;
 }
 * {
   box-sizing: border-box;
@@ -16,7 +26,7 @@ body {
   background:
     radial-gradient(ellipse at 85% 0, #153545 0, transparent 50%), var(--bg);
   color: var(--text);
-  font-family: Arial, "Yu Gothic", Meiryo, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.65;
 }
 a {
@@ -195,8 +205,14 @@ small {
   border-color: #6a6246;
   background: #2b2a2233;
 }
+.hint {
+  margin: 0.5rem 0;
+  color: #f7d68b;
+  font-size: 0.95rem;
+}
 .code {
   display: block;
+  user-select: all;
   font-family: monospace;
   font-size: 1.8rem;
   color: #f7d68b;
@@ -400,14 +416,14 @@ body {
       #d8bf8a04 162px
     ),
     #0b131c;
-  font-family: Arial, "Yu Gothic", Meiryo, sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
 }
 h1,
 h2,
 h3 {
   letter-spacing: 0;
-  font-family: Georgia, "Yu Mincho", serif;
+  font-family: var(--font-serif);
 }
 p {
   line-height: 1.75;
@@ -431,7 +447,7 @@ button[aria-pressed="true"] {
 }
 .eyebrow {
   color: #dfc18a;
-  font-family: Arial, sans-serif;
+  font-family: var(--font-sans);
 }
 .panel {
   border: 1px solid #59616b;

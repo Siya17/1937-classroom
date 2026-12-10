@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api, ServerError } from "@/lib/client";
-import { usePreference } from "@/lib/preferences";
+import { usePreference, useDocumentLanguage } from "@/lib/preferences";
 import { PHASE_NAMES, type Command, type Event } from "@/lib/classroom";
 import { EVENT_DECK } from "@/lib/gameEngine";
 import {
@@ -50,6 +50,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     [projection, setProjection] = useState(false);
   const [lang, setLang] = usePreference<Lang>("1937-language", "dual"),
     [sound, setSound] = usePreference("1937-sound", false);
+  useDocumentLanguage(lang);
   const preferenceKey =
     (view?.gameId ?? roomCode) + ":" + (view?.country ?? "teacher");
   const [acknowledged, setAcknowledged, briefReady] = usePreference(

@@ -47,3 +47,13 @@ export function usePreference<T>(
     stored.key === key,
   ];
 }
+/**
+ * Sets the page language from the language the user chose, so screen readers
+ * and browsers treat Japanese-only pages as Japanese. Pages that mix both
+ * languages stay "en", because the mixed text cannot be marked up per phrase.
+ */
+export function useDocumentLanguage(mode: "dual" | "en" | "ja") {
+  useEffect(() => {
+    document.documentElement.lang = mode === "ja" ? "ja" : "en";
+  }, [mode]);
+}

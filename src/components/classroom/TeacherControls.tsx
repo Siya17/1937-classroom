@@ -28,7 +28,9 @@ export default function TeacherControls({
   const router = useRouter();
   const [secret, setSecret] = useState(""),
     [error, setError] = useState(""),
-    [qr, setQr] = useState("");
+    [qr, setQr] = useState(""),
+    // A roster change or rematch is in flight; stops double clicks.
+    [working, setWorking] = useState(false);
   const L = (en: string, ja: string) => text(lang, copy(en, ja)),
     s = view.state;
   async function roster(op: string, country: string) {
@@ -41,6 +43,7 @@ export default function TeacherControls({
       )
     )
       return;
+    setWorking(true);
     try {
       const result = await api<{ code?: string }>({
         op,
@@ -57,6 +60,37 @@ export default function TeacherControls({
           "アクセス権を変更できませんでした。再試行してください。",
         ),
       );
+    } finally {
+      setWorking(false);
+    }
+  }
+  async function rematch() {
+    if (
+      !confirm(
+        L(
+          "Create a new room with the same title and settings? This room stays as it is.",
+          "同じタイトル・設定で新しいルームを作成しますか？このルームはそのまま残ります。",
+        ),
+      )
+    )
+      return;
+    setWorking(true);
+    try {
+      const r = await api<{ room: string }>({
+        op: "create",
+        title: view.title,
+        rounds: s.totalRounds,
+        duration: s.duration,
+      });
+      router.push("/dashboard/" + r.room);
+    } catch {
+      setError(
+        L(
+          "Could not create a rematch.",
+          "再戦用ルームを作成できませんでした。",
+        ),
+      );
+      setWorking(false);
     }
   }
   async function download(csv = false) {
@@ -130,17 +164,18 @@ export default function TeacherControls({
             </button>
           )}
           {s.phase === "RUNNING" && (
-            <button onClick={() => send({ type: "PAUSE" })}>
+            <button disabled={busy} onClick={() => send({ type: "PAUSE" })}>
               {L("Pause round", "一時停止")}
             </button>
           )}
           {s.phase === "PAUSED" && (
-            <button onClick={() => send({ type: "RESUME" })}>
+            <button disabled={busy} onClick={() => send({ type: "RESUME" })}>
               {L("Resume round", "再開")}
             </button>
           )}
           {["RUNNING", "PAUSED"].includes(s.phase) && (
             <button
+              disabled={busy}
               onClick={() => {
                 if (
                   confirm(
@@ -157,14 +192,27 @@ export default function TeacherControls({
             </button>
           )}
           {s.phase === "LOBBY" && (
-            <button onClick={() => send({ type: "LOCK" })}>
+            <button disabled={busy} onClick={() => send({ type: "LOCK" })}>
               {s.locked
                 ? L("Open joining", "参加受付を開く")
                 : L("Close joining", "参加受付を締切")}
             </button>
           )}
           {["FINISHED", "LOBBY"].includes(s.phase) && (
-            <button onClick={() => send({ type: "ARCHIVE" })}>
+            <button
+              disabled={busy}
+              onClick={() => {
+                if (
+                  confirm(
+                    L(
+                      "Archive this game? It becomes read-only and cannot be reopened.",
+                      "このゲームをアーカイブしますか？閲覧専用になり、再開できません。",
+                    ),
+                  )
+                )
+                  send({ type: "ARCHIVE" });
+              }}
+            >
               {L("Archive game", "アーカイブ")}
             </button>
           )}
@@ -174,26 +222,7 @@ export default function TeacherControls({
           <button onClick={() => download(true)}>
             {L("Download score table", "得点表をダウンロード")}
           </button>
-          <button
-            onClick={async () => {
-              try {
-                const r = await api<{ room: string }>({
-                  op: "create",
-                  title: view.title,
-                  rounds: s.totalRounds,
-                  duration: s.duration,
-                });
-                router.push("/dashboard/" + r.room);
-              } catch {
-                setError(
-                  L(
-                    "Could not create a rematch.",
-                    "再戦用ルームを作成できませんでした。",
-                  ),
-                );
-              }
-            }}
-          >
+          <button disabled={working} onClick={rematch}>
             {L("Create rematch", "再戦用ルームを作成")}
           </button>
           <button
@@ -240,14 +269,23 @@ export default function TeacherControls({
               {countryName(t.country, lang)} · {t.name}
             </strong>
             <div className="controls">
-              <button onClick={() => roster("rotate", t.country)}>
+              <button
+                disabled={working}
+                onClick={() => roster("rotate", t.country)}
+              >
                 {L("Reset team code", "チームコードを更新")}
               </button>
-              <button onClick={() => roster("revoke", t.country)}>
+              <button
+                disabled={working}
+                onClick={() => roster("revoke", t.country)}
+              >
                 {L("Sign out team devices", "チームの端末を解除")}
               </button>
               {s.phase === "LOBBY" && (
-                <button onClick={() => roster("remove", t.country)}>
+                <button
+                  disabled={working}
+                  onClick={() => roster("remove", t.country)}
+                >
                   {L("Remove team", "チームを削除")}
                 </button>
               )}

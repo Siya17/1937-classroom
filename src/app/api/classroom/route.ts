@@ -30,6 +30,7 @@ const requestSchema = z.object({
     "create",
     "join",
     "recover",
+    "roster",
     "state",
     "command",
     "rotate",
@@ -114,9 +115,11 @@ async function peek(room: string) {
       deadline: string | null;
       round: string;
       totalRounds: string;
+      locked: string | null;
     }[]
   >`SELECT id, version, "teacherId",
            state->>'phase' AS phase,
+           state->>'locked' AS locked,
            state->>'deadline' AS deadline,
            state->>'round' AS round,
            state->>'totalRounds' AS "totalRounds"
@@ -131,6 +134,7 @@ async function peek(room: string) {
         deadline: row.deadline === null ? null : Number(row.deadline),
         round: Number(row.round),
         totalRounds: Number(row.totalRounds),
+        locked: row.locked === "true",
       }
     : null;
 }
@@ -292,14 +296,15 @@ export async function POST(req: NextRequest) {
     if (!data.room)
       throw new Error("Room code required / ルームコードを入力してください");
     const room = data.room;
-    if (["join", "recover"].includes(data.op)) {
+    if (["join", "recover", "roster"].includes(data.op)) {
+      const roster = data.op === "roster";
       const rateKey = hash(
-        "join:" +
+        (roster ? "roster:" : "join:") +
           req.headers.get("x-forwarded-for")?.split(",")[0] +
           ":" +
           room +
           ":" +
-          data.country,
+          (roster ? "" : data.country),
       );
       const bucket = Math.floor(Date.now() / 60000);
       const key = rateKey + ":" + bucket;
@@ -308,7 +313,7 @@ export async function POST(req: NextRequest) {
         create: { id: key, key, count: 1, lastRequest: BigInt(Date.now()) },
         update: { count: { increment: 1 } },
       });
-      if (attempts.count > 15)
+      if (attempts.count > (roster ? 60 : 15))
         return NextResponse.json(
           {
             error:
@@ -316,6 +321,26 @@ export async function POST(req: NextRequest) {
           },
           { status: 429 },
         );
+    }
+    if (data.op === "roster") {
+      // Which countries are taken and whether joining is open, so the join form
+      // can say so before anyone submits. Only country names are returned,
+      // never team names or codes.
+      const [head, teams] = await Promise.all([
+        peek(room),
+        db.team.findMany({
+          where: { game: { roomCode: room } },
+          select: { country: true },
+        }),
+      ]);
+      if (!head) throw new Error("Room not found / ルームが見つかりません");
+      return NextResponse.json(
+        {
+          open: head.phase === "LOBBY" && !head.locked,
+          claimed: teams.map((t) => t.country),
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
     if (data.op === "state") {
       // Reading never needs the row lock, so polls do not queue behind each

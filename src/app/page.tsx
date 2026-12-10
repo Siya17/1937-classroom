@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { INITIAL_COUNTRIES } from "@/lib/gameEngine";
 import Link from "next/link";
-import { usePreference } from "@/lib/preferences";
+import { usePreference, useDocumentLanguage } from "@/lib/preferences";
 import { useRouter } from "next/navigation";
 import MissionIntro from "@/components/classroom/MissionIntro";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
@@ -10,6 +10,8 @@ import { countryName, localizeError, type Lang } from "@/lib/presentation";
 import { PHASE_NAMES } from "@/lib/classroom";
 import { api } from "@/lib/client";
 type Saved = { room: string; title: string; phase: string };
+type Roster = { room: string; open: boolean; claimed: string[] };
+const ROOM_CODE = /^[A-Z0-9-]{3,20}$/;
 export default function Home() {
   const router = useRouter();
   const [teacher, setTeacher] = useState(false),
@@ -21,7 +23,12 @@ export default function Home() {
     ),
     [lang, setLang] = usePreference<Lang>("1937-language", "dual"),
     [practice, setPractice] = useState(false),
-    [joinRoom, setJoinRoom] = useState("");
+    [joinRoom, setJoinRoom] = useState(""),
+    [country, setCountry] = useState(INITIAL_COUNTRIES[0].name_en),
+    [roster, setRoster] = useState<Roster | null>(null),
+    [rosterTick, setRosterTick] = useState(0),
+    [copied, setCopied] = useState<"" | "ok" | "failed">("");
+  useDocumentLanguage(lang);
   const L = (en: string, ja: string) =>
     lang === "en" ? en : lang === "ja" ? ja : `${en} / ${ja}`;
   async function load() {
@@ -40,6 +47,38 @@ export default function Home() {
       })
       .catch((e) => setError(e.message));
   }, []);
+  // Ask which countries are already taken once the room code looks complete,
+  // so students see it before they submit rather than after.
+  const roomKey = joinRoom.trim().toUpperCase();
+  const roomValid = ROOM_CODE.test(roomKey);
+  useEffect(() => {
+    if (!roomValid) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      api<Omit<Roster, "room">>({ op: "roster", room: roomKey })
+        .then((r) => live && setRoster({ room: roomKey, ...r }))
+        .catch(() => live && setRoster(null));
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [roomKey, roomValid, rosterTick]);
+  // Derived at render: a roster only counts for the room it was fetched for.
+  const current = roomValid && roster?.room === roomKey ? roster : null;
+  const claimed = current?.claimed ?? [];
+  const free = INITIAL_COUNTRIES.find((c) => !claimed.includes(c.name_en));
+  const chosen = claimed.includes(country) && free ? free.name_en : country;
+  const closed = current ? !current.open : false;
+  const full = current ? !free : false;
+  async function copyCode(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied("ok");
+    } catch {
+      setCopied("failed");
+    }
+  }
   async function submit(event: React.FormEvent<HTMLFormElement>, op: string) {
     event.preventDefault();
     setBusy(true);
@@ -74,6 +113,8 @@ export default function Home() {
         else router.push("/dashboard/" + result.room);
       }
     } catch (e) {
+      // The room may have changed while the form was open; show who is free now.
+      if (op === "join") setRosterTick((t) => t + 1);
       setError(
         localizeError(
           e instanceof Error
@@ -123,9 +164,19 @@ export default function Home() {
             )}
           </p>
           <strong className="code">{recovery.code}</strong>
-          <button onClick={() => navigator.clipboard.writeText(recovery.code)}>
+          <button onClick={() => copyCode(recovery.code)}>
             {L("Copy code", "コピー")}
           </button>
+          {copied && (
+            <p role="status" className="hint">
+              {copied === "ok"
+                ? L("Copied.", "コピーしました。")
+                : L(
+                    "Could not copy. Select the code above and copy it by hand.",
+                    "コピーできませんでした。上のコードを選択して手動でコピーしてください。",
+                  )}
+            </p>
+          )}
           <a className="button" href={"/dashboard/" + recovery.room}>
             {L("Enter classroom", "ゲームへ進む")}
           </a>
@@ -154,15 +205,39 @@ export default function Home() {
             </label>
             <label>
               {L("Country", "担当国")}
-              <select name="country">
-                {INITIAL_COUNTRIES.map((c) => (
-                  <option key={c.name_en} value={c.name_en}>
-                    {countryName(c.name_en, lang)}
-                  </option>
-                ))}
+              <select
+                name="country"
+                value={chosen}
+                onChange={(e) => setCountry(e.target.value)}
+              >
+                {INITIAL_COUNTRIES.map((c) => {
+                  const taken = claimed.includes(c.name_en);
+                  return (
+                    <option key={c.name_en} value={c.name_en} disabled={taken}>
+                      {countryName(c.name_en, lang)}
+                      {taken ? ` — ${L("Taken", "参加済み")}` : ""}
+                    </option>
+                  );
+                })}
               </select>
             </label>
-            <button className="primary" disabled={busy}>
+            {closed && (
+              <p role="status" className="hint">
+                {L(
+                  "This room is closed to new teams. If your team already joined, use the rejoin form below.",
+                  "このルームは新しいチームを受け付けていません。参加済みの場合は下の再参加フォームを使ってください。",
+                )}
+              </p>
+            )}
+            {!closed && full && (
+              <p role="status" className="hint">
+                {L(
+                  "Every country in this room is already taken.",
+                  "このルームの国はすべて選ばれています。",
+                )}
+              </p>
+            )}
+            <button className="primary" disabled={busy || closed || full}>
               {L("Claim country and join", "国を選んで参加")}
             </button>
           </form>
