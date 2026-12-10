@@ -1,4 +1,4 @@
-import { INITIAL_COUNTRIES } from "./gameEngine";
+import { INITIAL_COUNTRIES, Ideology } from "./gameEngine";
 import { allies, type Country, type State, type Event } from "./classroom";
 import { BUILD_RULES, allianceCost, scoringBreakdown } from "./rules";
 export type Lang = "dual" | "en" | "ja";
@@ -309,7 +309,7 @@ export function goals(c: Country): {
   const ideology = INITIAL_COUNTRIES.find(
     (d) => d.name_en === c.name,
   )!.ideology;
-  if (ideology.includes("Fascist"))
+  if (ideology === Ideology.FASCIST)
     return {
       primary: copy(
         "Reach 9 military strength for 1 extra victory point each round, or 10 for 2 extra.",
@@ -327,7 +327,7 @@ export function goals(c: Country): {
       target: 10,
       practice: "BUILD_MIL",
     };
-  if (ideology.includes("Liberal"))
+  if (ideology === Ideology.LIBERAL)
     return {
       primary: copy(
         "Reach 9 economy for 1 extra victory point each round, or 10 for 2 extra.",
@@ -345,7 +345,7 @@ export function goals(c: Country): {
       target: 10,
       practice: "BUILD_ECON",
     };
-  if (ideology.includes("Communist"))
+  if (ideology === Ideology.COMMUNIST)
     return {
       primary: copy(
         "Reach 8 political power for 1 extra victory point each round, or 9 for 2 extra.",
@@ -426,13 +426,21 @@ export function costText(id: string, c: Country, lang: Lang, target?: Country) {
         ),
   );
 }
+/**
+ * Why `c` cannot take action `id` right now ("" if it can). Pass `who` (an
+ * English country name) when `c` is not the viewer, so wording that says
+ * "your team" is rewritten about that country instead.
+ */
 export function unavailable(
   s: State,
   c: Country,
   id: string,
   lang: Lang,
   target?: Country,
+  who?: string,
 ) {
+  const en = who ? countryName(who, "en") : "",
+    ja = who ? countryName(who, "ja") : "";
   if (["FINISHED", "ARCHIVED"].includes(s.phase))
     return text(
       lang,
@@ -452,18 +460,28 @@ export function unavailable(
   if (c.used >= 2)
     return text(
       lang,
-      copy(
-        "Your team has used both actions this round.",
-        "チームはこのラウンドの2行動を使用しました。",
-      ),
+      who
+        ? copy(
+            `${en} has used both team actions this round.`,
+            `${ja}はこのラウンドの2行動を使用しました。`,
+          )
+        : copy(
+            "Your team has used both actions this round.",
+            "チームはこのラウンドの2行動を使用しました。",
+          ),
     );
   if (c.master && !["REBUILD", "RESIST"].includes(id))
     return text(
       lang,
-      copy(
-        "Your country is occupied. Choose Rebuild or Work towards independence.",
-        "占領中です。復興または独立に向けた行動を選んでください。",
-      ),
+      who
+        ? copy(
+            `${en} is occupied and cannot make agreements.`,
+            `${ja}は占領中のため合意できません。`,
+          )
+        : copy(
+            "Your country is occupied. Choose Rebuild or Work towards independence.",
+            "占領中です。復興または独立に向けた行動を選んでください。",
+          ),
     );
   if (!c.master && ["REBUILD", "RESIST"].includes(id))
     return text(
@@ -511,14 +529,21 @@ export function unavailable(
       ),
     );
   for (const [r, n] of Object.entries(costs(id, c, target)))
-    if (c[r as Resource] < n!)
+    if (c[r as Resource] < n!) {
+      const info = RESOURCE_INFO[r as Resource];
       return text(
         lang,
-        copy(
-          `You need ${n} ${RESOURCE_INFO[r as Resource].en}; you currently have ${c[r as Resource]}.`,
-          `${RESOURCE_INFO[r as Resource].ja}が${n}必要です。現在は${c[r as Resource]}です。`,
-        ),
+        who
+          ? copy(
+              `${en} needs ${n} ${info.en}; it currently has ${c[r as Resource]}.`,
+              `${ja}は${info.ja}が${n}必要ですが、現在は${c[r as Resource]}です。`,
+            )
+          : copy(
+              `You need ${n} ${info.en}; you currently have ${c[r as Resource]}.`,
+              `${info.ja}が${n}必要です。現在は${c[r as Resource]}です。`,
+            ),
       );
+    }
   if (target && id === "WAR" && allies(s, c.name).includes(target.name))
     return text(
       lang,
@@ -603,6 +628,28 @@ export function friendlyError(error: unknown, lang: Lang) {
       ),
     );
   }
+  if (e.code === "PARTNER_INSUFFICIENT_RESOURCE") {
+    const p = e.params ?? {},
+      r = RESOURCE_INFO[p.resource as Resource],
+      who = String(p.country ?? "");
+    return text(
+      lang,
+      copy(
+        `${countryName(who, "en")} needs ${p.required} ${r?.en ?? "resources"}; it currently has ${p.current}, so this agreement cannot be accepted yet.`,
+        `${countryName(who, "ja")}は${r?.ja ?? "資源"}が${p.required}必要ですが現在は${p.current}のため、まだ承認できません。`,
+      ),
+    );
+  }
+  if (e.code === "PARTNER_NO_ACTIONS") {
+    const who = String((e.params ?? {}).country ?? "");
+    return text(
+      lang,
+      copy(
+        `${countryName(who, "en")} has used both team actions this round, so this agreement cannot be accepted.`,
+        `${countryName(who, "ja")}はこのラウンドの2行動を使用したため、この合意は承認できません。`,
+      ),
+    );
+  }
   const messages: Record<string, Copy> = {
     NO_ACTIONS: copy(
       "Your team has used both actions this round.",
@@ -652,4 +699,14 @@ export function readable(copy: Copy): Copy {
       .replace(/政治(?!力)/g, "政治力")
       .replace(/外交(?!力)/g, "外交力"),
   };
+}
+
+/**
+ * Server messages are written "English / 日本語". Show only the half the user
+ * chose; dual mode keeps both.
+ */
+export function localizeError(message: string, lang: Lang) {
+  const at = message.indexOf(" / ");
+  if (at < 0 || lang === "dual") return message;
+  return lang === "en" ? message.slice(0, at) : message.slice(at + 3);
 }

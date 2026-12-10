@@ -6,7 +6,7 @@ import { usePreference } from "@/lib/preferences";
 import { useRouter } from "next/navigation";
 import MissionIntro from "@/components/classroom/MissionIntro";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
-import { countryName, type Lang } from "@/lib/presentation";
+import { countryName, localizeError, type Lang } from "@/lib/presentation";
 import { PHASE_NAMES } from "@/lib/classroom";
 import { api } from "@/lib/client";
 type Saved = { room: string; title: string; phase: string };
@@ -74,7 +74,14 @@ export default function Home() {
         else router.push("/dashboard/" + result.room);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Request failed");
+      setError(
+        localizeError(
+          e instanceof Error
+            ? e.message
+            : "Request failed / 操作に失敗しました",
+          lang,
+        ),
+      );
     } finally {
       setBusy(false);
     }

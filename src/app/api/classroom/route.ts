@@ -7,9 +7,11 @@ import { RuleError } from "@/lib/rules";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import {
+  effectivePhase,
   execute,
   initialState,
   reconcile,
+  redactFor,
   type State,
   type Command,
 } from "@/lib/classroom";
@@ -74,6 +76,19 @@ const requestSchema = z.object({
     })
     .optional(),
 });
+/** True for a database unique-constraint violation (Prisma P2002 / Postgres 23505). */
+function isUniqueViolation(e: unknown) {
+  const err = e as {
+    code?: string;
+    cause?: { originalCode?: string };
+    meta?: { driverAdapterError?: { cause?: { originalCode?: string } } };
+  } | null;
+  return (
+    err?.code === "P2002" ||
+    err?.cause?.originalCode === "23505" ||
+    err?.meta?.driverAdapterError?.cause?.originalCode === "23505"
+  );
+}
 type Tx = Prisma.TransactionClient;
 async function save(tx: Tx, id: string, previous: State, s: State) {
   await tx.game.update({
@@ -142,7 +157,8 @@ export async function POST(req: NextRequest) {
           : null,
       });
     if (data.op === "list") {
-      if (!teacherId) throw new Error("Teacher login required");
+      if (!teacherId)
+        throw new Error("Teacher login required / 教員ログインが必要です");
       const games = await db.game.findMany({
         where: { teacherId },
         orderBy: { createdAt: "desc" },
@@ -152,24 +168,38 @@ export async function POST(req: NextRequest) {
         games: games.map((g) => ({
           room: g.roomCode,
           title: g.title,
-          phase: (g.state as unknown as State).phase,
+          phase: effectivePhase(g.state as unknown as State, Date.now()),
         })),
       });
     }
     if (data.op === "create") {
-      if (!teacherId) throw new Error("Teacher login required");
-      const room = data.room ?? randomBytes(4).toString("hex").toUpperCase();
-      await db.game.create({
-        data: {
-          roomCode: room,
-          title: data.title ?? "Can 1937 Go Right?",
-          teacherId,
-          state: json(initialState(data.rounds, data.duration)),
-        },
-      });
-      return NextResponse.json({ room });
+      if (!teacherId)
+        throw new Error("Teacher login required / 教員ログインが必要です");
+      // A typed code that is taken is the teacher's to change; a generated one
+      // can simply be redrawn.
+      for (let attempt = 0; ; attempt++) {
+        const room = data.room ?? randomBytes(4).toString("hex").toUpperCase();
+        try {
+          await db.game.create({
+            data: {
+              roomCode: room,
+              title: data.title ?? "Can 1937 Go Right?",
+              teacherId,
+              state: json(initialState(data.rounds, data.duration)),
+            },
+          });
+          return NextResponse.json({ room });
+        } catch (e) {
+          if (!isUniqueViolation(e)) throw e;
+          if (data.room || attempt >= 4)
+            throw new Error(
+              "That room code is already in use. Choose another. / このルームコードは使用中です。別のコードを選んでください。",
+            );
+        }
+      }
     }
-    if (!data.room) throw new Error("Room code required");
+    if (!data.room)
+      throw new Error("Room code required / ルームコードを入力してください");
     const room = data.room;
     if (["join", "recover"].includes(data.op)) {
       const rateKey = hash(
@@ -189,7 +219,10 @@ export async function POST(req: NextRequest) {
       });
       if (attempts.count > 15)
         return NextResponse.json(
-          { error: "Too many attempts. Wait one minute." },
+          {
+            error:
+              "Too many attempts. Wait one minute. / 試行回数が多すぎます。1分待ってください。",
+          },
           { status: 429 },
         );
     }
@@ -211,12 +244,14 @@ export async function POST(req: NextRequest) {
           let recoveryCode: string | undefined;
           if (data.op === "join") {
             if (original.locked || original.phase !== "LOBBY")
-              throw new Error("Room is closed to new teams");
+              throw new Error(
+                "Room is closed to new teams / このルームは新規参加を締め切りました",
+              );
             if (!original.countries.some((c) => c.name === data.country))
-              throw new Error("Invalid country");
+              throw new Error("Invalid country / 国を選び直してください");
             if (team)
               throw new Error(
-                "Country already claimed. Use its team rejoin code.",
+                "Country already claimed. Use its team rejoin code. / この国はすでに参加済みです。チーム再参加コードを使ってください。",
               );
             recoveryCode = code();
             team = await tx.team.create({
@@ -233,8 +268,9 @@ export async function POST(req: NextRequest) {
               !data.code ||
               team.codeHash !== hash(data.code.trim().toUpperCase())
             )
-              throw new Error("Incorrect team code");
-            if (original.phase === "ARCHIVED") throw new Error("Game archived");
+              throw new Error("Incorrect team code / チームコードが違います");
+            if (original.phase === "ARCHIVED")
+              throw new Error("Game archived / このゲームはアーカイブ済みです");
           }
           const token = randomBytes(32).toString("hex");
           const expiresAt = new Date(Date.now() + 14 * 86400000);
@@ -265,11 +301,14 @@ export async function POST(req: NextRequest) {
             ? device.team.country
             : null;
         if (!isTeacher && !actor)
-          throw new Error("Join this room or sign in as its teacher");
+          throw new Error(
+            "Join this room or sign in as its teacher / ルームに参加するか、教員としてログインしてください",
+          );
         if (
           ["rotate", "revoke", "remove", "delete", "export"].includes(data.op)
         ) {
-          if (!isTeacher) throw new Error("Teacher access required");
+          if (!isTeacher)
+            throw new Error("Teacher access required / 教員権限が必要です");
           if (data.op === "delete") {
             if (!["FINISHED", "ARCHIVED", "LOBBY"].includes(original.phase))
               throw new Error("Finish the game first");
@@ -375,15 +414,7 @@ export async function POST(req: NextRequest) {
         }
         if (JSON.stringify(state) !== JSON.stringify(original))
           await save(tx, game.id, original, state);
-        const visibleState = isTeacher
-          ? state
-          : {
-              ...state,
-              proposals: state.proposals.filter(
-                (p) =>
-                  p.status === "ACCEPTED" || p.from === actor || p.to === actor,
-              ),
-            };
+        const visibleState = redactFor(state, actor, isTeacher);
         return {
           room,
           gameId: game.id,

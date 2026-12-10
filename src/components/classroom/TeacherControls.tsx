@@ -258,12 +258,23 @@ export default function TeacherControls({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            const f = new FormData(e.currentTarget);
+            const f = new FormData(e.currentTarget),
+              delta = Number(f.get("delta"));
+            if (!Number.isInteger(delta) || delta === 0) {
+              setError(
+                L(
+                  "Enter a whole number other than 0 to add or subtract.",
+                  "0以外の整数を入力してください。",
+                ),
+              );
+              return;
+            }
+            setError("");
             send({
               type: "ADJUST",
               target: String(f.get("country")),
               resource: String(f.get("resource")),
-              delta: Number(f.get("delta")),
+              delta,
               reason: String(f.get("reason")),
             });
           }}
@@ -295,6 +306,8 @@ export default function TeacherControls({
               type="number"
               min={-15}
               max={15}
+              step={1}
+              required
               defaultValue={1}
             />
           </label>

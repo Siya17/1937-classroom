@@ -42,7 +42,10 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     [forceBriefing, setForceBriefing] = useState(false),
     [selectedOffer, setSelectedOffer] = useState<string>(),
     [banner, setBanner] = useState<string[]>([]),
-    [results, setResults] = useState<Event[] | null>(null),
+    [results, setResults] = useState<{
+      events: Event[];
+      command: Command;
+    } | null>(null),
     [projection, setProjection] = useState(false);
   const [lang, setLang] = usePreference<Lang>("1937-language", "dual"),
     [sound, setSound] = usePreference("1937-sound", false);
@@ -163,6 +166,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     }
     setBusy(true);
     setError("");
+    setResults(null);
     const request = {
       command: { ...command, round: command.round ?? view?.state.round },
       requestId: retryId ?? crypto.randomUUID(),
@@ -177,7 +181,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       });
       setPending(null);
       sessionStorage.removeItem("pending_" + roomCode);
-      setResults(reply.events ?? []);
+      setResults({ events: reply.events ?? [], command: request.command });
     } catch (e) {
       if (e instanceof ServerError) {
         setPending(null);
@@ -258,7 +262,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       after: NonNullable<Event["changes"]>[number]["after"];
     }
   >();
-  for (const e of results ?? [])
+  for (const e of results?.events ?? [])
     for (const change of e.changes ?? []) {
       const old = outcomeChanges.get(change.country);
       outcomeChanges.set(change.country, {
@@ -554,23 +558,47 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                         <h2>
                           {outcomeChanges.size
                             ? L("Here is what changed", "変化したこと")
-                            : L(
-                                "Your proposal has been sent",
-                                "提案を送りました",
-                              )}
+                            : results.command.type === "PROPOSE"
+                              ? L(
+                                  "Your proposal has been sent",
+                                  "提案を送りました",
+                                )
+                              : results.command.type === "DECLINE"
+                                ? L(
+                                    "You declined the proposal",
+                                    "提案を拒否しました",
+                                  )
+                                : results.command.type === "CANCEL"
+                                  ? L(
+                                      "Your proposal was cancelled",
+                                      "提案を取り消しました",
+                                    )
+                                  : L("Update recorded", "操作を記録しました")}
                         </h2>
                         <button onClick={() => setResults(null)}>
                           {L("Dismiss result", "結果を閉じる")}
                         </button>
                       </div>
-                      {!outcomeChanges.size && (
-                        <p>
-                          {L(
-                            "Sending did not spend actions or resources. Wait for the other team to reply.",
-                            "送信時は行動や資源を消費しません。相手の返答を待ちましょう。",
-                          )}
-                        </p>
-                      )}
+                      {!outcomeChanges.size &&
+                        results.command.type === "PROPOSE" && (
+                          <p>
+                            {L(
+                              "Sending did not spend actions or resources. Wait for the other team to reply.",
+                              "送信時は行動や資源を消費しません。相手の返答を待ちましょう。",
+                            )}
+                          </p>
+                        )}
+                      {!outcomeChanges.size &&
+                        ["DECLINE", "CANCEL"].includes(
+                          results.command.type,
+                        ) && (
+                          <p>
+                            {L(
+                              "No actions or resources were spent.",
+                              "行動や資源は消費していません。",
+                            )}
+                          </p>
+                        )}
                       {Array.from(outcomeChanges.values()).map((change) => (
                         <div key={change.country}>
                           <h3>{countryName(change.country, lang)}</h3>

@@ -59,17 +59,20 @@ export default function DispatchCenter({
             const from = s.countries.find((c) => c.name === p.from)!,
               to = s.countries.find((c) => c.name === p.to)!,
               incoming = p.to === c?.name,
-              reason =
-                (unavailable(s, from, p.kind, lang, to)
-                  ? countryName(from.name, lang) +
-                    ": " +
-                    unavailable(s, from, p.kind, lang, to)
-                  : "") ||
-                (unavailable(s, to, p.kind, lang, from)
-                  ? countryName(to.name, lang) +
-                    ": " +
-                    unavailable(s, to, p.kind, lang, from)
-                  : "");
+              // The viewer's own limits come first, worded as "you"; the other
+              // team's are worded about that country by name.
+              side = (team: typeof from, other: typeof to) =>
+                unavailable(
+                  s,
+                  team,
+                  p.kind,
+                  lang,
+                  other,
+                  team.name === c?.name ? undefined : team.name,
+                ),
+              reason = incoming
+                ? side(to, from) || side(from, to)
+                : side(from, to) || side(to, from);
             return (
               <article
                 className={"dispatch " + (selected === p.id ? "highlight" : "")}

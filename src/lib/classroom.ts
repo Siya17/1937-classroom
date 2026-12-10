@@ -5,7 +5,12 @@ import {
   scoringBreakdown,
   RuleError,
 } from "./rules";
-import { INITIAL_COUNTRIES, EVENT_DECK, type ResourceType } from "./gameEngine";
+import {
+  INITIAL_COUNTRIES,
+  EVENT_DECK,
+  Ideology,
+  type ResourceType,
+} from "./gameEngine";
 export type Phase =
   "LOBBY" | "RUNNING" | "PAUSED" | "BETWEEN_ROUNDS" | "FINISHED" | "ARCHIVED";
 export type Localized = { en: string; ja: string };
@@ -37,6 +42,8 @@ export type Event = {
   draws: number[];
   command?: Command;
   changes?: { country: string; before: Country; after: Country }[];
+  /** When set, only these countries (and the teacher) may see the event. */
+  visibleTo?: string[];
 };
 export type Summary = {
   round: number;
@@ -138,35 +145,44 @@ export function initialState(totalRounds = 9, duration = 420): State {
     event: null,
   };
 }
-function requireRule(ok: unknown, message: string): asserts ok {
-  if (!ok)
-    throw new RuleError(
-      message,
-      message.includes("No orders")
-        ? "NO_ACTIONS"
-        : message.includes("Stale round")
-          ? "STALE_ROUND"
-          : message.includes("not accepting")
-            ? "ROUND_CLOSED"
-            : message.includes("Special power")
-              ? "SPECIAL_USED"
-              : "ACTION_UNAVAILABLE",
-    );
+function requireRule(
+  ok: unknown,
+  message: string,
+  code = "ACTION_UNAVAILABLE",
+  params: Record<string, string | number> = {},
+): asserts ok {
+  if (!ok) throw new RuleError(message, code, params);
 }
 function mod(c: Country, r: ResourceType, n: number) {
   c[r] = Math.max(0, Math.min(15, c[r] + n));
 }
-function cost(c: Country, r: ResourceType, n: number) {
+/**
+ * `partner` marks a charge against the other team in a two-sided agreement, so
+ * the error can say who is short instead of blaming the team that clicked.
+ */
+function cost(c: Country, r: ResourceType, n: number, partner = false) {
   if (c[r] < n)
     throw new RuleError(
       `Insufficient ${r}: need ${n} / 資源不足`,
-      "INSUFFICIENT_RESOURCE",
-      { resource: r, required: n, current: c[r] },
+      partner ? "PARTNER_INSUFFICIENT_RESOURCE" : "INSUFFICIENT_RESOURCE",
+      {
+        resource: r,
+        required: n,
+        current: c[r],
+        ...(partner ? { country: c.name } : {}),
+      },
     );
   mod(c, r, -n);
 }
-function order(c: Country) {
-  requireRule(c.used < 2, "No orders remaining / 行動回数の上限です");
+function order(c: Country, partner = false) {
+  requireRule(
+    c.used < 2,
+    partner
+      ? "The other team has no orders remaining / 相手チームの行動回数が上限です"
+      : "No orders remaining / 行動回数の上限です",
+    partner ? "PARTNER_NO_ACTIONS" : "NO_ACTIONS",
+    partner ? { country: c.name } : {},
+  );
   c.used++;
 }
 export function allies(s: State, name: string) {
@@ -229,6 +245,36 @@ export function closeRound(s: State, now: number) {
     draws: [],
   });
 }
+/** The phase a game is really in at `now`, without cloning or mutating it. */
+export function effectivePhase(state: State, now: number): Phase {
+  if (
+    state.phase === "RUNNING" &&
+    state.deadline !== null &&
+    now >= state.deadline
+  )
+    return state.round >= state.totalRounds ? "FINISHED" : "BETWEEN_ROUNDS";
+  return state.phase;
+}
+/**
+ * What a viewer may see. Teachers see everything. A team sees public
+ * outcomes plus offers, declines and cancellations it is a party to.
+ */
+export function redactFor(
+  state: State,
+  viewer: string | null,
+  teacher: boolean,
+): State {
+  if (teacher) return state;
+  return {
+    ...state,
+    proposals: state.proposals.filter(
+      (p) => p.status === "ACCEPTED" || p.from === viewer || p.to === viewer,
+    ),
+    events: state.events.filter(
+      (e) => !e.visibleTo || (viewer !== null && e.visibleTo.includes(viewer)),
+    ),
+  };
+}
 export function reconcile(state: State, now: number): State {
   const s = structuredClone(state);
   if (s.phase === "RUNNING" && s.deadline !== null && now >= s.deadline)
@@ -254,7 +300,7 @@ export function execute(
     draws.push(n);
     return n;
   };
-  const log = (en: string, ja: string, category = "ACTION") =>
+  const log = (en: string, ja: string, category = "ACTION", only?: string[]) =>
     s.events.push({
       sequence: s.events.length + 1,
       round: s.round,
@@ -269,6 +315,7 @@ export function execute(
           : [];
       }),
       draws: [...draws],
+      ...(only ? { visibleTo: only } : {}),
     });
   if (cmd.type === "SYNC") return s;
   if (
@@ -280,6 +327,7 @@ export function execute(
     requireRule(
       cmd.round === undefined || cmd.round === s.round,
       "Stale round: refresh / ラウンドを更新してください",
+      "STALE_ROUND",
     );
     requireRule(s.phase !== "ARCHIVED", "Game is archived");
     if (cmd.type === "LOCK") s.locked = !s.locked;
@@ -321,8 +369,10 @@ export function execute(
         "Invalid resource",
       );
       requireRule(
-        Number.isInteger(cmd.delta) && Math.abs(cmd.delta!) <= 15,
-        "Invalid adjustment",
+        Number.isInteger(cmd.delta) &&
+          cmd.delta !== 0 &&
+          Math.abs(cmd.delta!) <= 15,
+        "Adjustment must be a non-zero whole number up to 15",
       );
       if (cmd.resource === "vp") c.vp = Math.max(0, c.vp + cmd.delta!);
       else mod(c, cmd.resource as ResourceType, cmd.delta!);
@@ -351,11 +401,10 @@ export function execute(
         if (event.code === "PEACE") mod(c, "dip", 1);
         if (
           event.code === "WINTER" &&
-          !ideology.includes("Liberal") &&
-          !ideology.includes("Neutral")
+          (ideology === Ideology.FASCIST || ideology === Ideology.COMMUNIST)
         )
           mod(c, "mil", -1);
-        if (event.code === "STRIKES" && ideology.includes("Liberal"))
+        if (event.code === "STRIKES" && ideology === Ideology.LIBERAL)
           mod(c, "pol", -1);
         if (event.code === "COUP" && c.pol < 5) mod(c, "pol", -2);
         if (event.code === "SCANDAL") mod(c, "dip", -1);
@@ -387,14 +436,18 @@ export function execute(
   requireRule(
     s.phase === "RUNNING",
     "Round is not accepting orders / 現在は行動できません",
+    "ROUND_CLOSED",
   );
   requireRule(
     cmd.round === s.round,
     "Stale round: refresh / ラウンドを更新してください",
+    "STALE_ROUND",
   );
   const c = s.countries.find((c) => c.name === actor);
   requireRule(c, "Team access required / チーム権限が必要です");
   const target = s.countries.find((c) => c.name === cmd.target);
+  // Pending offers, declines and cancellations are between the two teams only.
+  let privateTo: string[] | undefined;
   if (cmd.type === "PROPOSE") {
     independent(c);
     requireRule(target && target !== c, "Select another participating country");
@@ -413,7 +466,12 @@ export function execute(
       ),
       "Proposal already pending",
     );
-    requireRule(c.used < 2, "No orders remaining");
+    requireRule(
+      c.used < 2,
+      "No orders remaining / 行動回数の上限です",
+      "NO_ACTIONS",
+    );
+    privateTo = [c.name, target.name];
     s.proposals.push({
       id: `proposal-${s.events.length + 1}-${s.round}`,
       from: c.name,
@@ -433,8 +491,8 @@ export function execute(
       const from = s.countries.find((c) => c.name === p.from)!;
       independent(from);
       independent(c);
-      order(from);
       order(c);
+      order(from, true);
       if (p.kind === "TRADE") {
         requireRule(
           !s.proposals.some(
@@ -447,8 +505,8 @@ export function execute(
           ),
           "Already traded this round",
         );
-        cost(from, "dip", TRADE_COST);
         cost(c, "dip", TRADE_COST);
+        cost(from, "dip", TRADE_COST, true);
         mod(from, "econ", 1);
         mod(c, "econ", 1);
       } else {
@@ -458,14 +516,17 @@ export function execute(
           "Maximum three allies",
         );
         const n = allianceCost(from.name, c.name);
-        cost(from, "dip", n);
         cost(c, "dip", n);
+        cost(from, "dip", n, true);
         mod(from, "pol", 1);
         mod(c, "pol", 1);
         s.alliances.push([from.name, c.name].sort() as [string, string]);
       }
       p.status = "ACCEPTED";
-    } else p.status = cmd.type === "DECLINE" ? "DECLINED" : "CANCELLED";
+    } else {
+      p.status = cmd.type === "DECLINE" ? "DECLINED" : "CANCELLED";
+      privateTo = [p.from, p.to];
+    }
   } else {
     requireRule(cmd.type === "ORDER", "Unknown command");
     order(c);
@@ -487,7 +548,7 @@ export function execute(
       cost(c, rule.cost, rule.amount);
       mod(c, rule.gain, roll(10) >= rule.threshold ? 2 : 1);
     } else if (cmd.action === "SPECIAL") {
-      requireRule(!c.special, "Special power already used");
+      requireRule(!c.special, "Special power already used", "SPECIAL_USED");
       c.special = true;
       const code = INITIAL_COUNTRIES.find(
         (d) => d.name_en === c.name,
@@ -567,26 +628,10 @@ export function execute(
       ["PROPOSE", "ACCEPT", "DECLINE", "CANCEL"].includes(cmd.type)
         ? "TREATY"
         : "ACTION",
+      privateTo,
     );
   return s;
 }
-
-export const ORDER_DETAILS_JA: Record<string, string> = {
-  BUILD_ECON: "外交2を消費。70%で経済+2、それ以外は+1。",
-  BUILD_MIL: "経済2を消費。70%で軍事+2、それ以外は+1。",
-  BUILD_POL: "軍事2を消費。60%で政治+2、それ以外は+1。",
-  BUILD_DIP: "政治2を消費。60%で外交+2、それ以外は+1。",
-  TRADE:
-    "双方の承認が必要。各国が1行動と外交1を消費し、経済+1。同じ相手とは1ラウンド1回。",
-  ALLIANCE:
-    "双方が1行動と外交1〜2を消費、政治+1。同陣営か中立を含む場合は外交1、それ以外は2。同盟は最大3国。",
-  BREAK: "1行動と政治2で確実に同盟を解消。",
-  SPY: "外交2を消費。40%で相手の資源をランダムに1減少。失敗は自国の政治-1。",
-  WAR: "軍事2と政治1を消費。消費後の軍事+d6+同盟援軍（最大4）で戦闘。",
-  SPECIAL: "ゲーム中1回のみ。1行動を消費。国家の特殊能力は国の概要で確認。",
-  REBUILD: "占領中のみ。経済+2と政治+1。資源消費なし。",
-  RESIST: "占領中のみ。政治2を消費。50%で独立。",
-};
 
 export const PHASE_NAMES: Record<string, Localized> = {
   LOBBY: { en: "Lobby", ja: "参加受付" },
