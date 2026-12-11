@@ -1,12 +1,8 @@
-@import "tailwindcss";
+/* Only Tailwind's reset is used: every style below is hand-written. */
+@import "tailwindcss/preflight.css" layer(base);
 :root {
   color-scheme: dark;
-  --bg: #0a111b;
-  --panel: #111e2c;
-  --line: #263b4c;
   --text: #e8eff4;
-  --muted: #a5b8c8;
-  --accent: #70dfc3;
   /* Arial and Georgia have no kanji, so Japanese text falls through the rest of
      the list in order. Listing a Japanese font for every platform (Apple,
      Windows, Android) keeps Japanese glyph shapes even when the device or the
@@ -23,10 +19,7 @@
 }
 body {
   margin: 0;
-  background:
-    radial-gradient(ellipse at 85% 0, #153545 0, transparent 50%), var(--bg);
   color: var(--text);
-  font-family: var(--font-sans);
   line-height: 1.65;
 }
 a {
@@ -57,10 +50,6 @@ button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
-button[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 :focus-visible {
   outline: 3px solid #f6ca73;
   outline-offset: 3px;
@@ -86,7 +75,6 @@ h1,
 h2,
 h3 {
   line-height: 1.25;
-  letter-spacing: -0.025em;
 }
 h1 {
   font-size: clamp(1.8rem, 4vw, 3.5rem);
@@ -112,8 +100,7 @@ small {
   padding: 1.5rem 3rem 3rem;
   margin: auto;
 }
-.mast,
-.roundbar {
+.mast {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -133,31 +120,16 @@ small {
   letter-spacing: 0.12em;
 }
 .mast nav,
-.tabs,
-.controls,
-.chips {
+.controls {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
 }
-.mast button,
-.tabs button {
+.mast button {
   padding: 0.4rem 0.8rem;
-}
-.hero {
-  max-width: 900px;
-  padding: 3rem 0 2rem;
-}
-.hero h1 {
-  font-size: clamp(2.3rem, 5vw, 4.5rem);
-  max-width: 800px;
-}
-.hero p {
-  max-width: 680px;
 }
 .eyebrow {
   font-size: 0.7rem;
-  color: var(--accent);
   letter-spacing: 0.18em;
   font-weight: bold;
 }
@@ -168,10 +140,6 @@ small {
 .two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.workspace {
-  grid-template-columns: minmax(0, 2fr) minmax(270px, 1fr);
-  align-items: start;
-}
 .card {
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -181,14 +149,7 @@ small {
   box-shadow: 0 12px 36px #0002;
 }
 .primary {
-  background: var(--accent);
-  color: #09241e;
   font-weight: bold;
-  border-color: var(--accent);
-}
-.primary:hover {
-  background: #9aefd9;
-  color: #09241e;
 }
 .error {
   padding: 0.8rem 1rem;
@@ -227,26 +188,12 @@ small {
   padding: 1rem 0;
   border-bottom: 1px solid var(--line);
 }
-.pill,
-.chips span {
+.pill {
   background: #0a1823;
   border: 1px solid var(--line);
   padding: 0.3rem 0.6rem;
   border-radius: 7px;
   font-size: 0.8rem;
-}
-.chips strong {
-  color: var(--accent);
-}
-.connection {
-  font-size: 0.8rem;
-}
-.connection button {
-  font-size: 0.75rem;
-  padding: 0.1rem 0.5rem;
-}
-.roundbar {
-  padding: 2rem 0 1rem;
 }
 .timer {
   font-size: clamp(2rem, 6vw, 4rem);
@@ -257,25 +204,12 @@ small {
 .urgent {
   color: #ff9c92;
 }
-.event {
-  border-left: 3px solid #f7d68b;
-  background: #2e2a2222;
-  padding: 1rem 1.5rem;
-  margin: 1rem 0 2rem;
-}
-.event p {
-  margin-bottom: 0;
-}
-.tabs {
-  margin: 1.5rem 0;
-}
 .tablewrap {
   overflow: auto;
 }
 table {
   border-collapse: collapse;
   width: 100%;
-  white-space: nowrap;
   text-align: left;
   font-size: 0.88rem;
 }
@@ -287,42 +221,9 @@ th {
 th {
   color: #d8e7ed;
 }
-.points {
-  font-weight: 900;
-  color: var(--accent);
-}
-.proposal {
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--line);
-}
-.proposal button {
-  font-size: 0.75rem;
-  margin: 0.2rem;
-}
-.stream {
-  max-height: 650px;
-  overflow: auto;
-}
-.stream article {
-  border-bottom: 1px solid var(--line);
-  padding: 1rem 0;
-}
-.stream p {
-  font-size: 0.85rem;
-}
-.news h2 {
-  color: #f7d68b;
-}
-.winner {
-  font-size: 1.8rem;
-  color: #f7d68b;
-}
 .danger {
   border-color: #d68282;
   color: #ffb9b9;
-}
-details {
-  margin-top: 1.8rem;
 }
 summary {
   cursor: pointer;
@@ -337,9 +238,6 @@ footer {
   max-width: none;
   font-size: 1.15rem;
 }
-.projected .workspace {
-  grid-template-columns: 2fr 1fr;
-}
 .projected .notice {
   font-size: 1.2rem;
 }
@@ -347,9 +245,7 @@ footer {
   .shell {
     padding: 1rem;
   }
-  .two,
-  .workspace,
-  .projected .workspace {
+  .two {
     grid-template-columns: 1fr;
   }
   .mast {
@@ -359,34 +255,17 @@ footer {
   .card {
     padding: 1.2rem;
   }
-  .hero {
-    padding: 2rem 0;
-  }
-  .roundbar h1 {
-    font-size: 1.7rem;
-  }
-  .tabs button {
-    flex: 1;
-  }
-  .news .stream {
-    max-height: 400px;
-  }
 }
 @media print {
   button,
   nav,
-  form,
-  .connection {
+  form {
     display: none !important;
   }
   .shell {
     padding: 0;
   }
-  .workspace {
-    display: block;
-  }
   body {
-    background: white;
     color: black;
   }
   .card {
@@ -399,11 +278,8 @@ footer {
 /* Historical command room */
 :root {
   --accent: #dfc18a;
-  --panel: #152330;
   --line: #3d4952;
   --muted: #bec9ce;
-  --paper: #efe3c8;
-  --teal: #72cdb6;
 }
 body {
   background:
@@ -900,15 +776,6 @@ progress {
 .outcome-box h3 {
   margin: 10px 0;
 }
-.result-panel {
-  border-color: #82b49e;
-  background: #183b2a44;
-}
-.result-changes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
 .gain {
   color: #9bdfb6;
 }
@@ -1045,15 +912,12 @@ table {
   }
   .command-header {
     flex-direction: column;
-    gap: 14px;
   }
   .header-status {
     text-align: left;
     display: grid;
-    grid-template-columns: 1fr 1fr;
     min-width: 0;
     align-items: center;
-    gap: 6px;
   }
   .header-status .timer {
     grid-row: span 2;
@@ -1073,7 +937,6 @@ table {
   }
   .room-navigation button {
     flex: 1;
-    padding: 10px;
   }
   .event-ribbon {
     display: block;
@@ -1236,10 +1099,6 @@ table {
 }
 .command-room .decision-content .card-category {
   margin: 2px 0;
-}
-.result-panel > summary {
-  cursor: pointer;
-  padding: 10px 14px;
 }
 @media (max-width: 760px) {
   .command-header {

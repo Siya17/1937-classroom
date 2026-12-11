@@ -4,15 +4,15 @@ Use this document with `tutorial-narration.md`. Intended audience: university st
 
 ## Scene plan
 
-| Time | Screen / illustration | Main teaching point |
-| --- | --- | --- |
-| 0:00–0:20 | Your mission; diplomacy illustration | One country per team. Negotiate in person. Aim for victory points. |
-| 0:20–0:45 | United Kingdom short briefing ("Your country in 30 seconds") | Find your scoring goal and four resources. Ten economy earns two extra victory points per round. |
-| 0:45–0:55 | Practice step 2: the round timeline | World event → talk → two team actions → round closes and scores → discuss. |
-| 0:55–1:25 | Grow your economy review; result card; industry illustration | Review cost and possible outcome. Spend one action and two diplomatic influence. Prepared example: economy 8 → 10, diplomatic influence 7 → 5, shown on a result card in the middle of the screen. |
-| 1:25–1:55 | Offer card in the corner and the diplomacy list; trade illustration | Review before accepting. Each side spends one action and one diplomatic influence, gaining one economy. Sending an offer holds one of the sender's actions until it is answered, but costs nothing unless accepted. |
-| 1:55–2:20 | Action dots in the header and the round recap | Two team actions used. Economy 11 and diplomatic influence 4. Earn one participation point plus two economy bonus points: three victory points. The recap separates points won during the round from the round-close award. |
-| 2:20–2:35 | Command room; teacher round status | Teacher begins the next round. World events can change resources. Watch for diplomatic offers. |
+| Time      | Screen / illustration                                               | Main teaching point                                                                                                                                                                                                         |
+| --------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0:00–0:20 | Your mission; diplomacy illustration                                | One country per team. Negotiate in person. Aim for victory points.                                                                                                                                                          |
+| 0:20–0:45 | United Kingdom short briefing ("Your country in 30 seconds")        | Find your scoring goal and four resources. Ten economy earns two extra victory points per round.                                                                                                                            |
+| 0:45–0:55 | Practice step 2: the round timeline                                 | World event → talk → two team actions → round closes and scores → discuss.                                                                                                                                                  |
+| 0:55–1:25 | Grow your economy review; result card; industry illustration        | Review cost and possible outcome. Spend one action and two diplomatic influence. Prepared example: economy 8 → 10, diplomatic influence 7 → 5, shown on a result card in the middle of the screen.                          |
+| 1:25–1:55 | Offer card in the corner and the diplomacy list; trade illustration | Review before accepting. Each side spends one action and one diplomatic influence, gaining one economy. Sending an offer holds one of the sender's actions until it is answered, but costs nothing unless accepted.         |
+| 1:55–2:20 | Action dots in the header and the round recap                       | Two team actions used. Economy 11 and diplomatic influence 4. Earn one participation point plus two economy bonus points: three victory points. The recap separates points won during the round from the round-close award. |
+| 2:20–2:35 | Command room; teacher round status                                  | Teacher begins the next round. World events can change resources. Watch for diplomatic offers.                                                                                                                              |
 
 ## Exact mechanics to preserve
 

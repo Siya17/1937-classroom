@@ -2,20 +2,20 @@
 
 Verified locally on Windows with Node.js 24, PostgreSQL 18.6, Next.js 16.4.6 and Prisma 7.10.1. CI is configured separately for Node.js 22 and PostgreSQL 17; the hosted CI workflow has not been run from this workspace.
 
-| Check | Result |
-| --- | --- |
-| Lint | Passed |
-| TypeScript | Passed |
-| Rules, scoring and presentation | 33 tests passed |
-| Production build | Passed |
-| Browser classroom rehearsal | Passed in Chrome |
-| Concurrent distinct orders and duplicate request replay | Passed |
-| Concurrent round close | Passed |
-| Authorization, revocation and other-room access | Passed |
-| Responsive layout | Desktop and 390px phone captures inspected; no horizontal page overflow |
-| 60 polling clients across two rooms | Passed; latest p95 1,735ms across 180 state requests |
-| Backup and restoration | Passed: 19 records across 13 tables, including an exactly restored completed game snapshot, scoring summary, events and treaty relationships |
-| Production dependency audit | Zero vulnerabilities |
+| Check                                                   | Result                                                                                                                                       |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lint                                                    | Passed                                                                                                                                       |
+| TypeScript                                              | Passed                                                                                                                                       |
+| Rules, scoring and presentation                         | 33 tests passed                                                                                                                              |
+| Production build                                        | Passed                                                                                                                                       |
+| Browser classroom rehearsal                             | Passed in Chrome                                                                                                                             |
+| Concurrent distinct orders and duplicate request replay | Passed                                                                                                                                       |
+| Concurrent round close                                  | Passed                                                                                                                                       |
+| Authorization, revocation and other-room access         | Passed                                                                                                                                       |
+| Responsive layout                                       | Desktop and 390px phone captures inspected; no horizontal page overflow                                                                      |
+| 60 polling clients across two rooms                     | Passed; latest p95 1,735ms across 180 state requests                                                                                         |
+| Backup and restoration                                  | Passed: 19 records across 13 tables, including an exactly restored completed game snapshot, scoring summary, events and treaty relationships |
+| Production dependency audit                             | Zero vulnerabilities                                                                                                                         |
 
 The load fixture uses two participating countries per room and HTTP polling clients, not 60 rendered browser pages. It validates the stated synchronization threshold under that local workload; it is not a hosted production benchmark.
 
@@ -38,13 +38,13 @@ Latest redesign verification: all four browser scenarios passed, including a pro
 
 Measured on one Windows machine with a production build (`next build` + `next start`), a local PostgreSQL 18 fixture and the load generator on the same machine. 60 clients (two teams' cookies) poll every 2.5 s for 30 s against a realistic round-9 state of 14 teams (169 KB stored, 156 KB per team view; 9 rounds, 194 commands). "+ writes" adds a teacher adjustment twice a second. "Burst" is 60 requests at the same instant, three times. This is not a hosted benchmark: there is no network latency to the database, so database-transfer savings are not visible in the timings.
 
-| Measure | Before | After |
-| --- | --- | --- |
-| Steady polling p50 / p95 | 147 ms / 528 ms | 21 ms / 59 ms |
-| Polling with 2 writes/s p50 / p95 | 159 ms / 422 ms | 33 ms / 78 ms |
-| Burst of 60 p50 / p95 | 1,049 ms / 1,852 ms | 826 ms / 1,001 ms |
-| Downloaded by 60 clients in 30 s | 110 MB (156 KB per poll) | 9.2 MB (13 KB per poll) |
-| Polls answered without reading the game state | 0 of 719 | 658 of 718 |
+| Measure                                       | Before                   | After                   |
+| --------------------------------------------- | ------------------------ | ----------------------- |
+| Steady polling p50 / p95                      | 147 ms / 528 ms          | 21 ms / 59 ms           |
+| Polling with 2 writes/s p50 / p95             | 159 ms / 422 ms          | 33 ms / 78 ms           |
+| Burst of 60 p50 / p95                         | 1,049 ms / 1,852 ms      | 826 ms / 1,001 ms       |
+| Downloaded by 60 clients in 30 s              | 110 MB (156 KB per poll) | 9.2 MB (13 KB per poll) |
+| Polls answered without reading the game state | 0 of 719                 | 658 of 718              |
 
 Lock-free reads alone (an old-style client sending no cursor) gave steady p95 96 ms and burst p95 1,078 ms with unchanged payloads, so the latency gain comes from removing the lock and the bandwidth gain from the cursor. The bursts remain limited by Node and the five-connection database pool. The 60-client test in `e2e/load.spec.ts` runs against the dev server with a tiny game and measured 1.8 s before and 1.9 s after; in dev mode it is CPU-bound and does not reflect this change.
 
@@ -54,12 +54,12 @@ Lock-free reads alone (an old-style client sending no cursor) gave steady p95 96
 
 Locally on Windows with Chrome, an embedded PostgreSQL test server, and the dev server for the browser tests. These numbers are for Rules v3 merged with the game-review changes (`docs/game-review-plan.md`); where both branches fixed the same problem, the review pass's version is kept.
 
-| Check | Result |
-| --- | --- |
-| Unit tests | 79 passed after merging the game-review work (18 of them are in `tests/rules-v3.test.ts`) |
-| TypeScript, ESLint, Prettier | Passed |
-| Production build | Passed |
-| Browser suite | 9 of 9 passed, including `e2e/tension.spec.ts` and the ten-team room |
+| Check                        | Result                                                                                    |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| Unit tests                   | 79 passed after merging the game-review work (18 of them are in `tests/rules-v3.test.ts`) |
+| TypeScript, ESLint, Prettier | Passed                                                                                    |
+| Production build             | Passed                                                                                    |
+| Browser suite                | 9 of 9 passed, including `e2e/tension.spec.ts` and the ten-team room                      |
 
 What the new tests cover: upgrading a saved v2 state without phantom changes; one attack per country per round and the reset at the next start; the reduced damage and loot; every tension rule, its limits and the general-war announcement happening once; the final peace bonus in all three bands (and for occupied or non-final cases); each of the eight new special powers, including China's under occupation and fortifications expiring; the attack-odds preview matching the engine over all 36 dice pairs with fortifications, Imperial Sphere and allies; secret sabotage as seen by a bystander, the target, the spy and the teacher; a caught spy being public; the sabotage and general-war notices. The browser test checks the gauge on two devices and on the projection board, the "different groups" note, the gauge falling after a trade between the UK and Germany, and the history line "World tension 3 → 2".
 
@@ -71,13 +71,13 @@ Not tested: a live class under the new numbers. The tension values, the peace bo
 
 Locally on Windows with Chromium, the embedded PostgreSQL test server and the dev server for the browser tests.
 
-| Check | Result |
-| --- | --- |
-| Unit tests | 112 passed (33 new: `tests/rules-v4.test.ts`, `tests/outcome.test.ts`, `tests/recap.test.ts`, `tests/notices.test.ts`) |
-| TypeScript, ESLint, Prettier (changed files) | Passed |
-| Production build | Passed |
-| Browser suite | 9 of 9 passed |
-| 60-client polling (dev mode) | p95 1.8 s, as before |
+| Check                                        | Result                                                                                                                 |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Unit tests                                   | 112 passed (33 new: `tests/rules-v4.test.ts`, `tests/outcome.test.ts`, `tests/recap.test.ts`, `tests/notices.test.ts`) |
+| TypeScript, ESLint, Prettier (changed files) | Passed                                                                                                                 |
+| Production build                             | Passed                                                                                                                 |
+| Browser suite                                | 9 of 9 passed                                                                                                          |
+| 60-client polling (dev mode)                 | p95 1.8 s, as before                                                                                                   |
 
 What the new tests cover: an offer holding an action and every way it is freed (decline, cancel, round close) or spent (accept); `ACTIONS_HELD` for orders and acceptances; round progress counting held actions; occupied countries trading both ways but not allying; an occupation cancelling alliance offers only; the battle record and its history title; the tribute history entry; who acted, without naming a secret spy; a v3 save continuing under v4; the result card for every kind of command; the round recap measured from the starting values or the previous close, with points during play apart from the close award and the final peace bonus; which notices become centre cards, the defender's card either way, an ally leaving, a teammate's decision, tension changing zone, the teacher's "every team has finished" card, time warnings, the projector showing only what happened after it opened, and the centre-card queue keeping a team's own result and the round's news.
 
@@ -91,12 +91,12 @@ Not tested: a live class. Sound and vibration were not checked on real phones, a
 
 A review found the treaty-reply cards guessing why an offer was cancelled from who was occupied at the time they were drawn. Since occupied teams can trade (v4) this went wrong: a team cancelling its own trade offer to an occupied country was told its "alliance offer" had ended through an occupation, an occupied team withdrawing a trade offer was reported the same way, and an occupied country was told the sender had "withdrawn" an alliance offer that the occupation had cancelled. An occupation now records itself on the offers it cancels (`endedByOccupation`). Liberations and oil finds now carry their own event kind instead of being recognised by their English wording.
 
-| Check | Result |
-| --- | --- |
-| Unit tests | 120 passed (8 new in `tests/event-kinds.test.ts`) |
-| TypeScript, ESLint, Prettier (changed files) | Passed |
-| Production build | Passed |
-| Browser suite | 8 of 9 passed in the full run. The 60-client polling test failed when the machine stalled (17 minutes for a test whose round lasts 60 seconds, so the round had ended); run again on its own it passed, p95 2.2 s in dev mode |
+| Check                                        | Result                                                                                                                                                                                                                        |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit tests                                   | 120 passed (8 new in `tests/event-kinds.test.ts`)                                                                                                                                                                             |
+| TypeScript, ESLint, Prettier (changed files) | Passed                                                                                                                                                                                                                        |
+| Production build                             | Passed                                                                                                                                                                                                                        |
+| Browser suite                                | 8 of 9 passed in the full run. The 60-client polling test failed when the machine stalled (17 minutes for a test whose round lasts 60 seconds, so the round had ended); run again on its own it passed, p95 2.2 s in dev mode |
 
 What the new tests cover: each of the three wrong cards above; both sides of an alliance offer ended by an occupation, whichever side was occupied; the reason surviving the country's later liberation; the liberation event's kind, target and history title in both languages, the attacker's result card, the projector card and the teammate card; the oil event's kind and that the projector still shows the world event, not the oil find, as the round's news; and events saved without a kind getting one on load, with every other event left unchanged. All eight fail against the previous code.
 
@@ -105,16 +105,39 @@ Not covered: offers cancelled by an occupation before this change carry no reaso
 ## Review leftovers (11 December 2026)
 
 The rest of the review's list, with no rule changes:
+
 - **Point values from the rules.** The liberation bonus is now `WAR_RESULT.liberationPoints`, used by the engine, the result card and Help. The projector's battle cards read `WAR_RESULT.victoryPoints` and `defenderPoints`.
 - **Ideology checks against the enum.** The dossier's "ally bonus out of reach" note compared ideology names with `.includes("Liberal")`. It now uses `allyBonusOutOfReach` (presentation.ts), which compares against `Ideology` and the new `ALLIES_FOR_BONUS` that scoring also uses.
 - **Alliance result card.** It decided between "Alliance formed" and "Trade agreed" by whether political power rose, so an alliance at 15 political power was called a trade. It now reads the offer's type.
 - **The acting team from the data.** History titles took the team from the message text. Events saved before Rules v4 now get their `actor` once, on load, and only when the message starts with a country in the game. Events that hide their team have no command and never get one.
 
-| Check | Result |
-| --- | --- |
-| Unit tests | 124 passed (4 new) |
-| TypeScript, ESLint, Prettier (changed files) | Passed |
-| Production build | Passed |
-| Browser suite | 9 of 9 passed; 60-client polling p95 1.5 s in dev mode |
+| Check                                        | Result                                                 |
+| -------------------------------------------- | ------------------------------------------------------ |
+| Unit tests                                   | 124 passed (4 new)                                     |
+| TypeScript, ESLint, Prettier (changed files) | Passed                                                 |
+| Production build                             | Passed                                                 |
+| Browser suite                                | 9 of 9 passed; 60-client polling p95 1.5 s in dev mode |
 
 The new tests for the liberation points, the restored acting teams, the dossier helper and the alliance card fail against the previous code. The projector test passes on both, because the old hard-coded numbers equal today's rules; it is there to catch them drifting apart.
+
+## CSS clean-up and formatting (11 December 2026)
+
+`src/app/globals.css` lost the styles nothing used (2,298 → 2,157 lines; compiled, before minifying, 47.5 KB → 41.5 KB):
+
+- **Old screens.** Rules for classes no page renders any more: `.roundbar`, `.tabs`, `.chips`, `.hero`, `.workspace`, `.connection`, `.event`, `.points`, `.proposal`, `.stream`, `.news`, `.winner`, `.result-panel` and `.result-changes`.
+- **Overridden values.** Declarations that a later rule always replaced: the first theme's page background and font, button and `.primary` colours, heading letter-spacing, `.eyebrow` colour, table `white-space`, the `details` margin and three phone-layout values. Also the unused variables `--bg`, `--panel`, `--paper` and `--teal`. The print rule's white page background was one of these: the later page background always won, so printing looks as before.
+- **Tailwind.** Only its reset (preflight) is imported now. The app styles everything by hand; the few utility classes Tailwind generated came from ordinary words in the source, such as `hidden` and `table`.
+
+Formatting: a new `.gitattributes` makes Git check text files out with LF line endings, which Prettier expects. On Windows `core.autocrlf` had left 55 files with CRLF; their stored contents do not change. Prettier then fixed the five files it flagged: table padding in three Markdown files, spacing in `vercel.json`, and `next.config.ts`, which lost its empty placeholder comment.
+
+| Check                                        | Result                                                 |
+| -------------------------------------------- | ------------------------------------------------------ |
+| Same computed styles, old and new CSS        | 183 screen states; no difference inside `<body>`       |
+| Unit tests                                   | 124 passed                                             |
+| TypeScript, ESLint, `npx prettier --check .` | Passed, for the whole repository                       |
+| Production build                             | Passed                                                 |
+| Browser suite                                | 9 of 9 passed; 60-client polling p95 2.8 s in dev mode |
+
+How the style check worked: a scratch browser script played a full game. At each screen it replaced the page's stylesheet with the old and then the new compiled CSS, in one step so the page could not change in between. It then compared the computed style of every element and of its `::before`, `::after`, `::marker` and `::backdrop`. Screens covered: home, teacher sign-in and workspace, all six practice steps, Japanese, a join error, briefing, lobby, every tab, all six How to play slides, the news card, the screen tour, decisions, action reviews with odds, result and offer cards, diplomacy, paused, round close, final results and the projector in each phase. Each was checked at widths 1600, 1280, 880, 800 and 390 where they apply, plus print, reduced motion, a timer in its last seconds, and every element hovered and focused at once. The only differences were in `<html>` and the `<head>` elements, which are never drawn: they inherit a different font list, while `<body>` sets its own. Two reads of the same stylesheet agreed, and a 0.0001 change to paragraph line height was caught (48 and 108 differences), so the check does see small changes. Next's own build of the new CSS matched the one compared.
+
+Not covered: Safari and Firefox (Chromium only), and hover on real touch devices.

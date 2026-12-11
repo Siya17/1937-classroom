@@ -22,12 +22,12 @@ Two shared orders make teammates talk before acting. Treaties require agreement.
 
 ### 2. Put the next action first
 
-| Moment | First thing to show |
-| --- | --- |
-| Student scans the teacher’s QR code | The prefilled join form. Put the mission guide and practice below it. |
-| Student opens a live round | Time, team orders left, current scoring goal and resources, then decisions. Put the full dossier and past results behind a disclosure or in their existing views. |
-| Teacher opens a room | Lobby controls and joined-team count. Name the primary button “Start first round” and make the minimum clear. |
-| Teacher projects the room | In the lobby, show the existing QR and room code. During play, show the clock and current event. At debrief, show the score change and a discussion question. Remove tabs and controls that serve no projected task. |
+| Moment                              | First thing to show                                                                                                                                                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Student scans the teacher’s QR code | The prefilled join form. Put the mission guide and practice below it.                                                                                                                                                |
+| Student opens a live round          | Time, team orders left, current scoring goal and resources, then decisions. Put the full dossier and past results behind a disclosure or in their existing views.                                                    |
+| Teacher opens a room                | Lobby controls and joined-team count. Name the primary button “Start first round” and make the minimum clear.                                                                                                        |
+| Teacher projects the room           | In the lobby, show the existing QR and room code. During play, show the clock and current event. At debrief, show the score change and a discussion question. Remove tabs and controls that serve no projected task. |
 
 The saved 390px walkthrough fits the width, but the first decision is several screens down behind the header, event, country dossier, and last result. Keep the period art as a smaller supporting element. Use one stable heading per action across the decision card, confirmation, history, and practice. For example, use “Grow your economy” as the heading and “Connect the railway network” as the short scene beneath it. Give each card one scannable cost and result line. Keep the full terms in the existing confirmation. [Join page](../src/app/page.tsx#L100) · [Decision cards](../src/components/classroom/ActionCards.tsx#L79) · [Teacher controls](../src/components/classroom/TeacherControls.tsx#L122) · [Projection](../src/app/dashboard/%5BroomCode%5D/DashboardClient.tsx#L699)
 
