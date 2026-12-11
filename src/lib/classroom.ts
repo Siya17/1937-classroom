@@ -221,7 +221,10 @@ export function initialState(totalRounds = 9, duration = 420): State {
 }
 /** How older saved games worded these events; see `upgradeState`. */
 const LIBERATED = "Liberated ",
-  OIL_FOUND = "Oil discovered: ";
+  OIL_FOUND = "Oil discovered: ",
+  BATTLE = "Battle: ";
+/** Commands a team gives; their events name the team in `actor`. */
+const TEAM_COMMANDS = ["ORDER", "PROPOSE", "ACCEPT", "DECLINE", "CANCEL"];
 /**
  * Brings a saved game up to the current rules. Games saved under Rules v2 have
  * no tension, effects or attack counts; they take the starting values and
@@ -229,7 +232,9 @@ const LIBERATED = "Liberated ",
  * new defaults: held actions are counted from pending offers.
  *
  * Liberations and oil finds were once told apart only by their English
- * wording. Older events get their `kind` here, so nothing else reads the text.
+ * wording, and events from before Rules v4 name the acting team only in it
+ * ("Germany: Industry", "Battle: Germany 9 vs Poland 7"). Older events get
+ * their `kind` and `actor` here, so nothing else reads the text.
  */
 export function upgradeState(s: State): State {
   s.rulesVersion = "classroom-v4";
@@ -237,15 +242,35 @@ export function upgradeState(s: State): State {
   s.generalWar ??= false;
   s.effects ??= [];
   for (const c of s.countries) c.attacks ??= 0;
+  const playing = new Set(s.countries.map((c) => c.name));
   for (const e of s.events) {
-    if (e.kind) continue;
-    const text = e.message.en;
-    if (e.category === "WAR" && !e.battle && text.startsWith(LIBERATED)) {
+    const text = e.message.en,
+      plain = !e.kind;
+    if (
+      plain &&
+      e.category === "WAR" &&
+      !e.battle &&
+      text.startsWith(LIBERATED)
+    ) {
       e.kind = "LIBERATION";
       e.target = text.slice(LIBERATED.length);
-    } else if (e.category === "EVENT" && text.startsWith(OIL_FOUND)) {
+    } else if (plain && e.category === "EVENT" && text.startsWith(OIL_FOUND)) {
       e.kind = "OIL";
       e.target = text.slice(OIL_FOUND.length);
+    }
+    // An event that must not name its team (a successful spy's public
+    // sabotage, a caught spy) carries no command, so it never gets one here.
+    // A liberation's message names the country freed, not the attacker.
+    if (
+      !e.actor &&
+      e.kind !== "LIBERATION" &&
+      e.command &&
+      TEAM_COMMANDS.includes(e.command.type)
+    ) {
+      const named = text.startsWith(BATTLE)
+        ? text.slice(BATTLE.length).split(" ")[0]
+        : text.split(":")[0];
+      if (playing.has(named)) e.actor = named;
     }
   }
   return s;
@@ -1065,7 +1090,7 @@ export function execute(
               (p) => p.master === target.name,
             )) {
               free(puppet);
-              c.vp += 2;
+              c.vp += WAR_RESULT.liberationPoints;
               log(
                 `${LIBERATED}${puppet.name}`,
                 `解放: ${puppet.name}`,

@@ -30,7 +30,11 @@ export const WAR_RESULT = {
   /** What an attacker that loses gives up, and what the defender earns. */
   defeatMilitaryLoss: 2,
   defenderPoints: 2,
+  /** For each country a conquest frees from the defeated occupier. */
+  liberationPoints: 2,
 } as const;
+/** Allies a Liberal or Fascist country needs for its second bonus. */
+export const ALLIES_FOR_BONUS = 3;
 export function battleStrength(military: number, allies: number) {
   return military + Math.min(ALLY_SUPPORT.max, ALLY_SUPPORT.each * allies);
 }
@@ -136,11 +140,11 @@ export function scoringBreakdown(c: Scorable, allies: number) {
   if (!c.master) {
     if (ideology === Ideology.FASCIST) {
       primary = c.mil >= 10 ? 2 : c.mil >= 9 ? 1 : 0;
-      secondary = allies >= 3 ? 1 : 0;
+      secondary = allies >= ALLIES_FOR_BONUS ? 1 : 0;
     }
     if (ideology === Ideology.LIBERAL) {
       primary = c.econ >= 10 ? 2 : c.econ >= 9 ? 1 : 0;
-      secondary = allies >= 3 ? 1 : 0;
+      secondary = allies >= ALLIES_FOR_BONUS ? 1 : 0;
     }
     if (ideology === Ideology.COMMUNIST) {
       primary = c.pol >= 9 ? 2 : c.pol >= 8 ? 1 : 0;

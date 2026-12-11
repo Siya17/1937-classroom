@@ -436,7 +436,13 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
   // Every card this viewer has not dismissed: this device's own result first.
   const outcome =
     results && c && results.command.round === s.round
-      ? describeOutcome(results.command, results.events, c.name, lang)
+      ? describeOutcome(
+          results.command,
+          results.events,
+          c.name,
+          lang,
+          s.proposals,
+        )
       : null;
   const resultNotice: Notice[] =
     outcome && results

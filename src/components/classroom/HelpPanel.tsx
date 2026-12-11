@@ -102,8 +102,8 @@ export default function HelpPanel({
           </p>
           <p>
             {L(
-              "Occupied countries can rebuild, resist, or trade. Resistance costs 2 political power and succeeds half the time. Independence restores economy and military strength to at least 3. Conquering an occupier frees its occupied countries and gives 2 victory points for each one freed. Occupied countries pay 1 economy in tribute to their occupier at round end if they have more than 1 economy; the history shows each payment.",
-              "占領中も復興、抵抗、貿易ができます。抵抗は政治力2を消費し、半分の確率で独立。独立すると経済力と軍事力が最低3になります。占領者を征服すると属国を解放し、1国につき勝利点2を獲得。占領国の経済力が2以上ならラウンド終了時に占領国へ経済力1を貢納し、履歴に表示されます。",
+              `Occupied countries can rebuild, resist, or trade. Resistance costs 2 political power and succeeds half the time. Independence restores economy and military strength to at least 3. Conquering an occupier frees its occupied countries and gives ${WAR_RESULT.liberationPoints} victory points for each one freed. Occupied countries pay 1 economy in tribute to their occupier at round end if they have more than 1 economy; the history shows each payment.`,
+              `占領中も復興、抵抗、貿易ができます。抵抗は政治力2を消費し、半分の確率で独立。独立すると経済力と軍事力が最低3になります。占領者を征服すると属国を解放し、1国につき勝利点${WAR_RESULT.liberationPoints}を獲得。占領国の経済力が2以上ならラウンド終了時に占領国へ経済力1を貢納し、履歴に表示されます。`,
             )}
           </p>
         </details>

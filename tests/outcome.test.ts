@@ -114,11 +114,40 @@ test("diplomacy outcomes: sending is a corner card, accepting a centre card", ()
     { type: "ACCEPT", proposalId: sent.state.proposals[0].id },
     "France",
   );
-  const b = describeOutcome(accepted.command, accepted.events, "France", "en");
+  const b = describeOutcome(
+    accepted.command,
+    accepted.events,
+    "France",
+    "en",
+    accepted.state.proposals,
+  );
   assert.equal(b.spotlight, true);
   assert.equal(b.headline, "Trade agreed: both countries gain 1 economy");
   const france = get(sent.state, "France");
   assert.ok(b.lines.includes(`Economy ${france.econ} → ${france.econ + 1}`));
+});
+
+test("an accepted alliance is named as one even when political power is full", () => {
+  const s = world("UK", "France");
+  get(s, "UK").pol = 15; // already at the cap, so it cannot rise
+  const sent = run(
+    s,
+    { type: "PROPOSE", action: "ALLIANCE", target: "UK" },
+    "France",
+  );
+  const accepted = run(
+    sent.state,
+    { type: "ACCEPT", proposalId: sent.state.proposals[0].id },
+    "UK",
+  );
+  const o = (proposals = accepted.state.proposals) =>
+    describeOutcome(accepted.command, accepted.events, "UK", "en", proposals);
+  assert.equal(
+    o().headline,
+    "Alliance formed: both countries gain 1 political power",
+  );
+  // Without the offer to look at, it does not guess.
+  assert.equal(o([]).headline, "Agreement signed");
 });
 
 test("a command that changed nothing visible is a quiet corner card", () => {

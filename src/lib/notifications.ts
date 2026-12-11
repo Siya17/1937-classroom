@@ -1,6 +1,12 @@
 import type { Event, State } from "./classroom";
 import { EVENT_DECK } from "./gameEngine";
-import { CALM_MAX, ORDERS_PER_ROUND, peaceBonus, tensionZone } from "./rules";
+import {
+  CALM_MAX,
+  ORDERS_PER_ROUND,
+  WAR_RESULT,
+  peaceBonus,
+  tensionZone,
+} from "./rules";
 import { isPublicNews, standings } from "./board";
 import { roundProgress } from "./progress";
 import { changeLines } from "./outcome";
@@ -514,9 +520,10 @@ export function getNotices(s: State, country: string, lang: Lang): Notice[] {
     if (
       e.command?.type === "ORDER" &&
       e.command.action === "BREAK" &&
-      e.command.target === country
+      e.command.target === country &&
+      e.actor
     ) {
-      const who = e.actor ?? e.message.en.split(":")[0];
+      const who = e.actor;
       return [
         {
           ...base,
@@ -795,12 +802,12 @@ export function projectorNotices(
         headline: battleTitle(e.battle, lang),
         message: e.battle.won
           ? L(
-              `${countryName(e.battle.attacker, "en")} wins 3 victory points.`,
-              `${countryName(e.battle.attacker, "ja")}が勝利点3を獲得。`,
+              `${countryName(e.battle.attacker, "en")} wins ${WAR_RESULT.victoryPoints} victory points.`,
+              `${countryName(e.battle.attacker, "ja")}が勝利点${WAR_RESULT.victoryPoints}を獲得。`,
             )
           : L(
-              `${countryName(e.battle.defender, "en")} wins 2 victory points for its defence.`,
-              `${countryName(e.battle.defender, "ja")}が防衛で勝利点2を獲得。`,
+              `${countryName(e.battle.defender, "en")} wins ${WAR_RESULT.defenderPoints} victory points for its defence.`,
+              `${countryName(e.battle.defender, "ja")}が防衛で勝利点${WAR_RESULT.defenderPoints}を獲得。`,
             ),
       });
     else if (e.kind === "LIBERATION")

@@ -10,6 +10,7 @@ import {
   type Event,
 } from "./classroom";
 import {
+  ALLIES_FOR_BONUS,
   ATTACKS_PER_ROUND,
   BUILD_RULES,
   ORDERS_PER_ROUND,
@@ -320,6 +321,24 @@ export function countryName(name: string, lang: Lang) {
     Czech: copy("Czechoslovakia", "チェコスロバキア"),
   };
   return d ? text(lang, aliases[name] ?? copy(d.name_en, d.name_ja)) : name;
+}
+/**
+ * True when a country's second bonus is out of reach because the room is too
+ * small: Liberal and Fascist countries need allies, and a room with too few
+ * other countries cannot supply them.
+ */
+export function allyBonusOutOfReach(
+  c: Pick<Country, "name">,
+  s: Pick<State, "locked" | "countries">,
+) {
+  const ideology = INITIAL_COUNTRIES.find(
+    (d) => d.name_en === c.name,
+  )?.ideology;
+  return (
+    (ideology === Ideology.LIBERAL || ideology === Ideology.FASCIST) &&
+    s.locked &&
+    s.countries.length - 1 < ALLIES_FOR_BONUS
+  );
 }
 export function goals(c: Pick<Country, "name">): {
   primary: Copy;
@@ -670,13 +689,11 @@ export function eventTitle(e: Event, lang: Lang) {
         `${countryName(e.target, "ja")}で油田発見`,
       ),
     );
-  const actor = e.message.en.startsWith("Battle: ")
-    ? e.message.en.slice(8).split(" ")[0]
-    : e.message.en.split(":")[0];
+  // `upgradeState` fills in the team for events saved before it was recorded.
+  const by = e.actor ? countryName(e.actor, lang) + " — " : "";
   if (e.command?.type === "ORDER" || e.command?.type === "PROPOSE") {
     const action = ACTIONS.find((a) => a.id === e.command?.action);
-    if (action)
-      return countryName(actor, lang) + " — " + text(lang, action.title);
+    if (action) return by + text(lang, action.title);
   }
   const responses: Record<string, Copy> = {
     ACCEPT: copy("Accepted an agreement", "合意を承認しました"),
@@ -684,9 +701,7 @@ export function eventTitle(e: Event, lang: Lang) {
     CANCEL: copy("Cancelled a proposal", "提案を取り消しました"),
   };
   if (e.command && responses[e.command.type])
-    return (
-      countryName(actor, lang) + " — " + text(lang, responses[e.command.type])
-    );
+    return by + text(lang, responses[e.command.type]);
   if (e.category === "GM")
     return (
       text(lang, copy("Teacher announcement", "教員からの連絡")) +

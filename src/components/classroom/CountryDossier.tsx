@@ -11,6 +11,7 @@ import {
   text,
   copy,
   goals,
+  allyBonusOutOfReach,
   countryName,
   RESOURCE_INFO,
   effectText,
@@ -84,10 +85,7 @@ export default function CountryDossier({
             <li>{text(lang, g.primary)}</li>
             <li>
               {text(lang, g.secondary)}
-              {(d.ideology.includes("Liberal") ||
-                d.ideology.includes("Fascist")) &&
-                s.locked &&
-                s.countries.length < 4 &&
+              {allyBonusOutOfReach(c, s) &&
                 " " +
                   L(
                     "This room has fewer than four countries, so this bonus is out of reach.",
@@ -287,10 +285,7 @@ function ShortBriefing({
           <h3>{L("A second way to score", "もう一つの得点方法")}</h3>
           <p>
             {text(lang, g.secondary)}
-            {(d.ideology.includes("Liberal") ||
-              d.ideology.includes("Fascist")) &&
-              s.locked &&
-              s.countries.length < 4 &&
+            {allyBonusOutOfReach(c, s) &&
               " " +
                 L(
                   "This room has fewer than four countries, so this bonus is out of reach.",

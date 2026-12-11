@@ -101,3 +101,20 @@ A review found the treaty-reply cards guessing why an offer was cancelled from w
 What the new tests cover: each of the three wrong cards above; both sides of an alliance offer ended by an occupation, whichever side was occupied; the reason surviving the country's later liberation; the liberation event's kind, target and history title in both languages, the attacker's result card, the projector card and the teammate card; the oil event's kind and that the projector still shows the world event, not the oil find, as the round's news; and events saved without a kind getting one on load, with every other event left unchanged. All eight fail against the previous code.
 
 Not covered: offers cancelled by an occupation before this change carry no reason, so a team that receives one is still told the sender withdrew it. Replies only show for the current round, so this affects at most a round in progress during the deploy.
+
+## Review leftovers (11 December 2026)
+
+The rest of the review's list, with no rule changes:
+- **Point values from the rules.** The liberation bonus is now `WAR_RESULT.liberationPoints`, used by the engine, the result card and Help. The projector's battle cards read `WAR_RESULT.victoryPoints` and `defenderPoints`.
+- **Ideology checks against the enum.** The dossier's "ally bonus out of reach" note compared ideology names with `.includes("Liberal")`. It now uses `allyBonusOutOfReach` (presentation.ts), which compares against `Ideology` and the new `ALLIES_FOR_BONUS` that scoring also uses.
+- **Alliance result card.** It decided between "Alliance formed" and "Trade agreed" by whether political power rose, so an alliance at 15 political power was called a trade. It now reads the offer's type.
+- **The acting team from the data.** History titles took the team from the message text. Events saved before Rules v4 now get their `actor` once, on load, and only when the message starts with a country in the game. Events that hide their team have no command and never get one.
+
+| Check | Result |
+| --- | --- |
+| Unit tests | 124 passed (4 new) |
+| TypeScript, ESLint, Prettier (changed files) | Passed |
+| Production build | Passed |
+| Browser suite | 9 of 9 passed; 60-client polling p95 1.5 s in dev mode |
+
+The new tests for the liberation points, the restored acting teams, the dossier helper and the alliance card fail against the previous code. The projector test passes on both, because the old hard-coded numbers equal today's rules; it is there to catch them drifting apart.

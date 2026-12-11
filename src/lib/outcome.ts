@@ -1,4 +1,4 @@
-import type { Command, Country, Event } from "./classroom";
+import type { Command, Country, Event, Proposal } from "./classroom";
 import { INITIAL_COUNTRIES } from "./gameEngine";
 import { BUILD_RULES, WAR_RESULT } from "./rules";
 import {
@@ -63,6 +63,8 @@ export function describeOutcome(
   events: Event[],
   me: string,
   lang: Lang,
+  /** The room's offers, so an acceptance can say what was agreed. */
+  proposals: Pick<Proposal, "id" | "kind">[] = [],
 ): Outcome {
   const L = (en: string, ja: string) => text(lang, copy(en, ja)),
     name = (n: string) => countryName(n, lang),
@@ -152,20 +154,22 @@ export function describeOutcome(
       title: L("Proposal cancelled", "提案を取り消し"),
     };
   if (command.type === "ACCEPT") {
-    const alliance = mine && mine.after.pol > mine.before.pol;
+    const kind = proposals.find((p) => p.id === command.proposalId)?.kind;
     return {
       ...result(
         "good",
         "✓",
-        alliance
+        kind === "ALLIANCE"
           ? L(
               "Alliance formed: both countries gain 1 political power",
               "同盟成立：双方の政治力が1増加",
             )
-          : L(
-              "Trade agreed: both countries gain 1 economy",
-              "貿易成立：双方の経済力が1増加",
-            ),
+          : kind === "TRADE"
+            ? L(
+                "Trade agreed: both countries gain 1 economy",
+                "貿易成立：双方の経済力が1増加",
+              )
+            : L("Agreement signed", "合意が成立しました"),
         myLines,
       ),
       title: L("Agreement signed", "合意成立"),
@@ -255,8 +259,8 @@ export function describeOutcome(
           : []),
         ...liberated.map((n) =>
           L(
-            `You liberated ${countryName(n, "en")}: +2 victory points.`,
-            `${countryName(n, "ja")}を解放：勝利点+2。`,
+            `You liberated ${countryName(n, "en")}: +${WAR_RESULT.liberationPoints} victory points.`,
+            `${countryName(n, "ja")}を解放：勝利点+${WAR_RESULT.liberationPoints}。`,
           ),
         ),
       ],

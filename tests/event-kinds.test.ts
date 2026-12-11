@@ -9,7 +9,12 @@ import {
 import { EVENT_DECK } from "../src/lib/gameEngine";
 import { getNotices, projectorNotices } from "../src/lib/notifications";
 import { describeOutcome } from "../src/lib/outcome";
-import { eventTitle } from "../src/lib/presentation";
+import {
+  ACTIONS,
+  allyBonusOutOfReach,
+  eventTitle,
+} from "../src/lib/presentation";
+import { WAR_RESULT } from "../src/lib/rules";
 import { world, get, act, run, teacher, queue, now } from "./helpers-v4";
 
 // --- why an offer ended -----------------------------------------------------
@@ -131,7 +136,13 @@ test("a liberation is its own kind of event, named in every language", () => {
 
   const outcome = describeOutcome(command, events, "France", "en");
   assert.ok(
-    outcome.lines.includes("You liberated Austria: +2 victory points."),
+    outcome.lines.includes(
+      `You liberated Austria: +${WAR_RESULT.liberationPoints} victory points.`,
+    ),
+  );
+  assert.equal(
+    get(state, "France").vp,
+    WAR_RESULT.victoryPoints + WAR_RESULT.liberationPoints,
   );
   const cards = projectorNotices(redactFor(state, null, false), 0, "en");
   assert.ok(
@@ -203,5 +214,104 @@ test("events saved before they had a kind get one when the game is loaded", () =
   assert.deepEqual(
     upgraded.events.filter((e) => e.kind !== "OIL"),
     oil.events.filter((e) => e.kind !== "OIL"),
+  );
+});
+
+// --- the acting team, from the data -----------------------------------------
+
+/** A round with a treaty, a broken alliance, a battle and two spies. */
+function busyRound() {
+  let s = world("Germany", "Italy", "UK");
+  get(s, "UK").dip = 6;
+  s = act(
+    s,
+    { type: "PROPOSE", action: "ALLIANCE", target: "Italy" },
+    "Germany",
+  );
+  s = act(s, { type: "ACCEPT", proposalId: s.proposals[0].id }, "Italy");
+  s = act(s, { type: "ORDER", action: "BREAK", target: "Germany" }, "Italy");
+  s = act(
+    s,
+    { type: "ORDER", action: "WAR", target: "UK" },
+    "Germany",
+    queue(6, 1),
+  );
+  s = act(
+    s,
+    { type: "ORDER", action: "SPY", target: "Germany" },
+    "UK",
+    queue(10, 1),
+  );
+  s = act(s, { type: "ORDER", action: "SPY", target: "Italy" }, "UK", queue(1));
+  return s;
+}
+
+test("events saved before Rules v4 get back exactly the acting team they had", () => {
+  const current = busyRound();
+  // As saved before Rules v4: no acting team, no battle data.
+  const old = JSON.parse(JSON.stringify(current)) as State;
+  for (const e of old.events) {
+    delete e.actor;
+    delete e.battle;
+  }
+  const upgraded = reconcile(old, now);
+  // The same teams come back, and events that hide their team (the public
+  // sabotage, the caught spy) still name nobody.
+  assert.deepEqual(
+    upgraded.events.map((e) => e.actor),
+    current.events.map((e) => e.actor),
+  );
+  assert.ok(current.events.some((e) => e.kind === "SABOTAGE" && !e.actor));
+
+  // History titles and cards read the team from the data.
+  const battle = upgraded.events.find((e) => e.command?.action === "WAR")!;
+  assert.equal(
+    eventTitle(battle, "en"),
+    "Germany — " + ACTIONS.find((a) => a.id === "WAR")!.title.en,
+  );
+  const left = getNotices(upgraded, "Germany", "en").find(
+    (n) => n.title === "Alliance ended",
+  )!;
+  assert.equal(left.message, "Italy left its alliance with your country.");
+
+  // A message that does not start with a country in the game names nobody.
+  const odd = JSON.parse(JSON.stringify(old)) as State;
+  odd.events.at(-1)!.command = { type: "ORDER", action: "BUILD_ECON" };
+  odd.events.at(-1)!.message.en = "Somebody: something";
+  assert.equal(reconcile(odd, now).events.at(-1)!.actor, undefined);
+});
+
+test("the projector's battle card reads its points from the rules", () => {
+  const s = busyRound(),
+    card = projectorNotices(redactFor(s, null, false), 0, "en").find(
+      (n) => n.title === "Battle",
+    )!;
+  assert.equal(
+    card.message,
+    `Germany wins ${WAR_RESULT.victoryPoints} victory points.`,
+  );
+});
+
+test("the ally bonus is flagged out of reach only for countries that need allies", () => {
+  const room = (...names: string[]) => {
+    const s = world(...names);
+    s.locked = true;
+    return s;
+  };
+  const small = room("UK", "Germany", "USSR");
+  assert.equal(allyBonusOutOfReach({ name: "UK" }, small), true); // Liberal
+  assert.equal(allyBonusOutOfReach({ name: "Germany" }, small), true); // Fascist
+  assert.equal(allyBonusOutOfReach({ name: "USSR" }, small), false); // Communist
+  assert.equal(
+    allyBonusOutOfReach({ name: "UK" }, { ...small, locked: false }),
+    false,
+    "more teams may still join",
+  );
+  assert.equal(
+    allyBonusOutOfReach(
+      { name: "UK" },
+      room("UK", "Germany", "USSR", "France"),
+    ),
+    false,
   );
 });
