@@ -4,6 +4,8 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
+import { signInTeacher } from "./auth";
+import { dismissAlerts } from "./alerts";
 
 const origin = "http://localhost:3000";
 test.use({ actionTimeout: 15000 });
@@ -13,13 +15,7 @@ test("world tension shows to everyone and falls when rival groups agree a trade"
   browser,
 }) => {
   test.setTimeout(120000);
-  await page.request.post("/api/auth/sign-in/email", {
-    headers: { Origin: origin },
-    data: {
-      email: process.env.TEACHER_EMAIL,
-      password: process.env.TEACHER_PASSWORD,
-    },
-  });
+  await signInTeacher(page.request);
   const rpc = async (client: APIRequestContext, body: object) =>
     (
       await client.post("/api/classroom", {
@@ -50,6 +46,8 @@ test("world tension shows to everyone and falls when rival groups agree a trade"
     // The first-visit briefing only appears in the lobby, and these rooms are
     // already running when a team opens them.
     await p.getByRole("navigation", { name: /Classroom navigation/ }).waitFor();
+    // Close the round's news card and the first-round tour.
+    await dismissAlerts(p);
     return p;
   };
   const tab = (p: Page, name: RegExp) =>
@@ -69,15 +67,20 @@ test("world tension shows to everyone and falls when rival groups agree a trade"
       requestId: crypto.randomUUID(),
       command: { type: "START", round: state.round },
     });
+    // Tension starts at 3, but the round's random world event can move it
+    // (the PEACE event lowers it by 1), so read where it actually stands.
+    const start: number = (await rpc(page.request, { op: "state", room })).state
+        .tension,
+      after = start - 1;
 
     // Every viewer sees the same gauge in the header.
     const ukPage = await open(uk);
     const gauge = ukPage.locator(".header-status .tension");
     await expect(gauge).toContainText("World tension");
-    await expect(gauge).toContainText("3 / 10");
+    await expect(gauge).toContainText(`${start} / 10`);
     await expect(gauge.getByRole("meter")).toHaveAttribute(
       "aria-valuenow",
-      "3",
+      String(start),
     );
     await expect(gauge).toContainText("Calm");
 
@@ -108,20 +111,24 @@ test("world tension shows to everyone and falls when rival groups agree a trade"
 
     // The gauge moves on both devices without a reload, and history says why.
     await expect(germanyPage.locator(".header-status .tension")).toContainText(
-      "2 / 10",
+      `${after} / 10`,
       { timeout: 15000 },
     );
-    await expect(gauge).toContainText("2 / 10", { timeout: 15000 });
+    await expect(gauge).toContainText(`${after} / 10`, { timeout: 15000 });
     await tab(ukPage, /^World/);
     await expect(
-      ukPage.getByText(/World tension.*: 3 → 2/).first(),
+      ukPage
+        .getByText(new RegExp(`World tension.*: ${start} → ${after}`))
+        .first(),
     ).toBeVisible();
 
     // The teacher's projection board carries the large gauge.
     await page.goto("/dashboard/" + room);
     await page.getByRole("button", { name: /^Projection view/ }).click();
     const board = page.locator(".board");
-    await expect(board.locator(".tension-large")).toContainText("2 / 10");
+    await expect(board.locator(".tension-large")).toContainText(
+      `${after} / 10`,
+    );
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.screenshot({
       path: "test-results/tension-board.png",

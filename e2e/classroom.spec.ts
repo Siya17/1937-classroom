@@ -1,4 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import { signInTeacher } from "./auth";
+import { dismissAlerts } from "./alerts";
 const origin = "http://localhost:3000";
 async function rpc(client: APIRequestContext, body: Record<string, unknown>) {
   const response = await client.post("/api/classroom", {
@@ -11,13 +13,7 @@ test("complete two-round class, shared orders, replay, authorization and occupat
   browser,
   request,
 }) => {
-  const login = await request.post("/api/auth/sign-in/email", {
-    headers: { Origin: origin },
-    data: {
-      email: process.env.TEACHER_EMAIL,
-      password: process.env.TEACHER_PASSWORD,
-    },
-  });
+  const login = await signInTeacher(request);
   expect(login.ok()).toBeTruthy();
   const { room } = await rpc(request, {
     op: "create",
@@ -151,7 +147,7 @@ test("complete two-round class, shared orders, replay, authorization and occupat
   expect(v.state.summaries).toHaveLength(2);
   expect(
     (await rpc(request, { op: "export", room })).export.state.rulesVersion,
-  ).toBe("classroom-v3");
+  ).toBe("classroom-v4");
   const other = await rpc(request, { op: "create", title: "Other room" });
   expect(
     (await rpc(a.request, { op: "state", room: other.room })).error,
@@ -172,13 +168,7 @@ test("ten country teams negotiate and debrief in one room", async ({
   browser,
 }) => {
   test.slow();
-  const login = await page.request.post("/api/auth/sign-in/email", {
-    headers: { Origin: origin },
-    data: {
-      email: process.env.TEACHER_EMAIL,
-      password: process.env.TEACHER_PASSWORD,
-    },
-  });
+  const login = await signInTeacher(page.request);
   expect(login.ok()).toBeTruthy();
   const { room } = await rpc(page.request, {
     op: "create",
@@ -264,6 +254,7 @@ test("ten country teams negotiate and debrief in one room", async ({
     expect(
       await firstDecision.evaluate((el) => el.getBoundingClientRect().top),
     ).toBeLessThan(844);
+    await dismissAlerts(student);
     await student.screenshot({ path: "test-results/ten-team-phone.png" });
     expect(
       (

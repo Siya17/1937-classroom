@@ -1,4 +1,5 @@
 import { text, copy, type Lang } from "@/lib/presentation";
+import RoundTimeline from "./RoundTimeline";
 import {
   ATTACKS_PER_ROUND,
   CALM_MAX,
@@ -11,10 +12,13 @@ export default function HelpPanel({
   lang,
   onPractice,
   onBriefing,
+  onTour,
 }: {
   lang: Lang;
   onPractice: () => void;
-  onBriefing: () => void;
+  /** Absent for the teacher, who has no country. */
+  onBriefing?: () => void;
+  onTour?: () => void;
 }) {
   const L = (en: string, ja: string) => text(lang, copy(en, ja)),
     calmPoints = peaceBonus(0, false),
@@ -27,10 +31,19 @@ export default function HelpPanel({
           <button className="primary" onClick={onPractice}>
             {L("Try the 2-minute practice", "2分間の練習を試す")}
           </button>
-          <button onClick={onBriefing}>
-            {L("Read your country briefing", "国の概要を読む")}
-          </button>
+          {onBriefing && (
+            <button onClick={onBriefing}>
+              {L("Read your country briefing", "国の概要を読む")}
+            </button>
+          )}
+          {onTour && (
+            <button onClick={onTour}>
+              {L("Show me around the screen", "画面の案内を見る")}
+            </button>
+          )}
         </div>
+        <h3>{L("How a round works", "ラウンドの流れ")}</h3>
+        <RoundTimeline lang={lang} />
         <h3>
           {L("What should I do each round?", "各ラウンドでは何をすればよい？")}
         </h3>
@@ -55,8 +68,8 @@ export default function HelpPanel({
           </li>
           <li>
             {L(
-              "Your team shares two actions. Accepting a treaty also uses one.",
-              "チームの行動は2回まで。条約の承認も1行動を使います。",
+              "Your team shares two actions. Sending an offer holds one until it is answered; accepting a treaty also uses one.",
+              "チームの行動は2回まで。提案を送ると返答まで1行動が確保され、条約の承認でも1行動を使います。",
             )}
           </li>
           <li>
@@ -72,8 +85,8 @@ export default function HelpPanel({
           </summary>
           <p>
             {L(
-              "Sending a proposal is free and reserves nothing. You still need an action left to send it. If accepted, each side spends one action and diplomatic influence. Trade gives each side 1 economy. Alliances give each side 1 political power and battle support. Same-ideology alliances or alliances involving a neutral country cost 1 diplomatic influence each; other alliances cost 2 each. At most 3 allies. One accepted trade per country pair each round. Pending proposals expire at round end.",
-              "送信に消費はなく、行動や資源は確保されません。送信には残り行動が必要です。承認時に双方が1行動と外交力を消費します。貿易は双方の経済力が1増加。同盟は政治力が1増加し援軍を得ます。同陣営か中立国を含む同盟は双方の外交力1、それ以外は2。最大3同盟国。同じ相手との貿易承認は1ラウンド1回まで。未承認の提案は終了時に期限切れになります。",
+              "Sending a proposal holds 1 of your team actions until the other team answers. If they decline, you cancel, or the round ends, you get the action back. If accepted, the held action is spent, the other team spends one too, and both pay diplomatic influence. Trade gives each side 1 economy. Alliances give each side 1 political power and battle support. Same-ideology alliances or alliances involving a neutral country cost 1 diplomatic influence each; other alliances cost 2 each. At most 3 allies. One accepted trade per country pair each round. Occupied countries can still trade, but not make alliances.",
+              "提案を送ると、相手が返答するまでチームの1行動が確保されます。拒否・取消・ラウンド終了で行動は戻ります。承認されると確保した行動を使い、相手も1行動を使い、双方が外交力を支払います。貿易は双方の経済力が1増加。同盟は政治力が1増加し援軍を得ます。同陣営か中立国を含む同盟は双方の外交力1、それ以外は2。最大3同盟国。同じ相手との貿易承認は1ラウンド1回まで。占領中の国も貿易はできますが、同盟は結べません。",
             )}
           </p>
         </details>
@@ -89,8 +102,8 @@ export default function HelpPanel({
           </p>
           <p>
             {L(
-              "Occupied countries can rebuild or resist. Resistance costs 2 political power and succeeds half the time. Independence restores economy and military strength to at least 3. Conquering an occupier frees its occupied countries and gives 2 victory points for each one freed. Occupied countries pay 1 economy at round end if they have more than 1 economy.",
-              "占領中も復興や抵抗ができます。抵抗は政治力2を消費し、半分の確率で独立。独立すると経済力と軍事力が最低3になります。占領者を征服すると属国を解放し、1国につき勝利点2を獲得。占領国の経済力が2以上ならラウンド終了時に経済力1を支払います。",
+              "Occupied countries can rebuild, resist, or trade. Resistance costs 2 political power and succeeds half the time. Independence restores economy and military strength to at least 3. Conquering an occupier frees its occupied countries and gives 2 victory points for each one freed. Occupied countries pay 1 economy in tribute to their occupier at round end if they have more than 1 economy; the history shows each payment.",
+              "占領中も復興、抵抗、貿易ができます。抵抗は政治力2を消費し、半分の確率で独立。独立すると経済力と軍事力が最低3になります。占領者を征服すると属国を解放し、1国につき勝利点2を獲得。占領国の経済力が2以上ならラウンド終了時に占領国へ経済力1を貢納し、履歴に表示されます。",
             )}
           </p>
         </details>

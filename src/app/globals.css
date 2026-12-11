@@ -1513,3 +1513,786 @@ table {
 .tension-large .meter {
   height: 14px;
 }
+
+/* ------------------------------------------------------------------------
+   Game updates: tone colours, centre cards and corner cards
+   ------------------------------------------------------------------------ */
+.tone-good {
+  --tone: #8fdcb2;
+}
+.tone-bad {
+  --tone: #ff8f84;
+}
+.tone-info {
+  --tone: #9ccee9;
+}
+.tone-alert {
+  --tone: #ffcf77;
+}
+.notification-banner .notification-card {
+  border-left: 6px solid var(--tone, #e7bb65);
+  padding: 12px 14px;
+  animation:
+    notice-in 180ms ease-out,
+    notice-pulse 2s ease-out;
+}
+.notification-result {
+  background: #1f3443;
+}
+.notice-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.notice-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--tone, #e7bb65);
+  background: color-mix(in srgb, var(--tone, #e7bb65) 22%, transparent);
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.notification-card .notice-head strong {
+  font-size: 1.02rem;
+}
+.notice-lines {
+  margin: 4px 0 8px;
+  padding-left: 1.1rem;
+  color: #fff4df;
+  font-size: 0.92rem;
+}
+.notification-error {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  box-shadow: 0 6px 18px #0008;
+}
+.notification-banner > small {
+  justify-self: end;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #0b131ccc;
+  color: var(--muted);
+}
+@keyframes notice-pulse {
+  0% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--tone, #e7bb65) 70%, transparent),
+      0 6px 18px #0008;
+  }
+  100% {
+    box-shadow:
+      0 0 0 14px transparent,
+      0 6px 18px #0008;
+  }
+}
+
+/* Centre card: dims the page and waits for "Got it". */
+.spotlight {
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  margin: auto;
+  padding: 0;
+  border: 3px solid var(--tone, #e7bb65);
+  border-radius: 14px;
+  background: #182a38;
+  color: var(--text);
+  box-shadow:
+    0 24px 80px #000c,
+    0 0 0 6px color-mix(in srgb, var(--tone, #e7bb65) 25%, transparent);
+}
+.spotlight:not([open]) {
+  display: none;
+}
+.spotlight::backdrop {
+  background: #02070bcc;
+  backdrop-filter: blur(2px);
+}
+.spotlight-body {
+  padding: 28px 28px 22px;
+  text-align: center;
+  animation: spotlight-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.spotlight-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--tone, #e7bb65);
+  background: color-mix(in srgb, var(--tone, #e7bb65) 22%, transparent);
+  font-size: 2rem;
+  line-height: 1;
+}
+.spotlight .eyebrow {
+  color: var(--tone, #e7bb65);
+}
+.spotlight h2 {
+  margin: 4px 0 10px;
+  font-family: var(--font-serif);
+  font-size: clamp(1.4rem, 4vw, 2rem);
+  line-height: 1.25;
+}
+.spotlight .notice-lines {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: 1.02rem;
+}
+.spotlight .notice-lines li {
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: #0e1a24aa;
+}
+.spotlight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 20px;
+}
+.spotlight-actions button {
+  min-width: 120px;
+  padding: 12px 22px;
+  font-size: 1rem;
+}
+.spotlight-actions small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+@keyframes spotlight-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   Header, clock and the world event
+   ------------------------------------------------------------------------ */
+.action-dots {
+  display: inline-flex;
+  gap: 5px;
+  vertical-align: middle;
+}
+.action-dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #f1d4a0;
+}
+.action-dots i.free {
+  background: #f1d4a0;
+}
+.action-dots i.held {
+  border-color: #ffcf77;
+  background: repeating-linear-gradient(
+    45deg,
+    #ffcf77 0 3px,
+    transparent 3px 6px
+  );
+}
+.action-dots i.spent {
+  border-color: #5c6a75;
+}
+.actions-remaining small {
+  display: block;
+  font-weight: normal;
+  color: #ffcf77;
+}
+.timer.urgent,
+.header-status .timer.urgent {
+  color: #ff9c92;
+}
+.timer.critical {
+  animation: timer-pulse 1s ease-in-out infinite;
+}
+.timer.paused,
+.header-status .timer.paused {
+  color: var(--muted);
+}
+@keyframes timer-pulse {
+  50% {
+    opacity: 0.55;
+    text-shadow: 0 0 22px #ff6b5e;
+  }
+}
+.final-badge {
+  color: #ff9c92;
+}
+.paused-banner {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  margin: 12px 0;
+  padding: 12px 18px;
+  border: 2px solid #9ccee9;
+  border-radius: 8px;
+  background: #1b3242f2;
+}
+.paused-label {
+  margin: 0;
+  color: #9ccee9;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.round-event {
+  margin: 16px 0;
+  align-items: center;
+  border-left: 5px solid #f7d68b;
+  border-radius: 6px;
+}
+.event-name {
+  margin: 2px 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+.event-ribbon .event-effect {
+  color: #f1d4a0;
+}
+.propose-shortcuts {
+  margin: 8px 0 16px;
+}
+
+/* ------------------------------------------------------------------------
+   Intro: join preview, short briefing, practice, timeline and tour
+   ------------------------------------------------------------------------ */
+.country-preview {
+  margin: -4px 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid #cab783;
+  background: #0e1a2499;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.briefing-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.briefing-card {
+  position: relative;
+  padding: 16px 16px 12px;
+  border: 1px solid var(--line);
+  border-top: 4px solid #cab783;
+  border-radius: 8px;
+  background: #0e1a2499;
+}
+.briefing-card h3 {
+  margin: 0 36px 8px 0;
+}
+.briefing-number {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #cab783;
+  color: #0b131c;
+  font-weight: 800;
+}
+.briefing-goal,
+.practice-goal {
+  color: #f1d4a0;
+  font-size: 1.1rem;
+  font-weight: bold;
+}
+.country-briefing .briefing-card .resource-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 10px 0 0;
+}
+.country-briefing .briefing-card .resource-vp {
+  grid-column: 1/-1;
+}
+.practice-steps {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.practice-steps li {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: #3d4952;
+}
+.practice-steps li.done {
+  background: #72cdb6;
+}
+.practice-steps li.current {
+  background: #f1d4a0;
+}
+.practice-panel .notification-card {
+  margin: 12px 0;
+  border-left: 6px solid var(--tone, #e7bb65);
+}
+.round-timeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+.round-timeline li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0e1a2499;
+}
+.round-timeline li:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  top: 50%;
+  right: -11px;
+  transform: translateY(-50%);
+  color: #cab783;
+  font-weight: bold;
+}
+.timeline-icon {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.round-timeline strong {
+  color: #f1d4a0;
+  line-height: 1.3;
+}
+.round-timeline li > span:last-child {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}
+.tour-highlight {
+  position: fixed;
+  border: 3px solid #ffcf77;
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px #02070bb3;
+  transition:
+    top 200ms ease,
+    left 200ms ease,
+    width 200ms ease,
+    height 200ms ease;
+}
+.tour-bubble {
+  position: fixed;
+  pointer-events: auto;
+  padding: 16px 18px;
+  border: 2px solid #ffcf77;
+  border-radius: 12px;
+  background: #1d3140;
+  box-shadow: 0 16px 40px #000a;
+}
+.tour-bubble.above {
+  transform: translateY(-100%);
+}
+.tour-bubble h2 {
+  margin: 2px 0 6px;
+  font-size: 1.2rem;
+}
+.tour-bubble .controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------------------
+   Round recap
+   ------------------------------------------------------------------------ */
+.recap {
+  margin-bottom: 24px;
+  outline: none;
+}
+.recap-score {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 18px;
+}
+.recap-score > div {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0e1a2499;
+}
+.recap-score > .recap-total {
+  border-color: #cab783;
+}
+.recap-score dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.recap-score dd {
+  margin: 0;
+  color: #f1d4a0;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.recap-score small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.recap-resources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.recap-resources li {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #0e1a2466;
+}
+.recap-resources .gain strong {
+  color: #8fdcb2;
+}
+.recap-resources .loss strong {
+  color: #ff8f84;
+}
+.recap-events {
+  padding-left: 1.2rem;
+}
+
+/* ------------------------------------------------------------------------
+   Projector: How to play, pop-ups and round controls
+   ------------------------------------------------------------------------ */
+.howto {
+  width: min(1100px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  margin: auto;
+  padding: 0;
+  border: 3px solid #cab783;
+  border-radius: 14px;
+  background: #132331;
+  color: var(--text);
+}
+.howto::backdrop {
+  background: #02070be6;
+}
+.howto-slide {
+  display: grid;
+  gap: 28px;
+  align-items: center;
+  padding: 36px 40px 20px;
+}
+.howto-slide.with-art {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.howto-slide img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.howto h2 {
+  margin: 4px 0 14px;
+  font-family: var(--font-serif);
+  font-size: clamp(1.8rem, 3.5vw, 3rem);
+  line-height: 1.15;
+}
+.howto-copy {
+  font-size: clamp(1rem, 1.6vw, 1.35rem);
+}
+.howto-lead {
+  color: #f1d4a0;
+  font-size: 1.2em;
+}
+.howto-points {
+  display: grid;
+  gap: 8px;
+  padding-left: 1.2em;
+}
+.howto-resources,
+.howto-goals {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.howto-resources li,
+.howto-goals li {
+  padding: 8px 12px;
+  border-left: 4px solid #cab783;
+  border-radius: 4px;
+  background: #0e1a2499;
+}
+.howto .round-timeline strong {
+  font-size: 1.05em;
+}
+.howto-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 40px 26px;
+}
+.howto-nav button {
+  padding: 10px 20px;
+  font-size: 1.05rem;
+}
+.howto-dots {
+  display: flex;
+  gap: 8px;
+}
+.howto-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #3d4952;
+}
+.howto-dots i.on {
+  background: #f1d4a0;
+}
+/* The dimmed backdrop lets clicks through, so the teacher can still reach
+   the header and the round controls while a card is showing. */
+.projector-spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 4vmin;
+  background: #02070bb3;
+  pointer-events: none;
+}
+.projector-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(1100px, 92vw);
+  padding: 5vmin 6vmin;
+  border: 4px solid var(--tone, #cab783);
+  border-radius: 18px;
+  background: #132331;
+  color: var(--text);
+  box-shadow: 0 30px 90px #000d;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: spotlight-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.projector-card:hover {
+  background: #16293a;
+}
+.projector-card .spotlight-icon {
+  width: 110px;
+  height: 110px;
+  margin: 0;
+  font-size: 3.6rem;
+}
+.projector-card .eyebrow {
+  color: var(--tone, #cab783);
+  font-size: clamp(1rem, 2vw, 1.6rem);
+}
+.projector-headline {
+  color: #fff4df;
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 5vw, 4.4rem);
+  line-height: 1.12;
+}
+.projector-card > span:not([class]),
+.projector-lines {
+  font-size: clamp(1.1rem, 2.2vw, 2rem);
+}
+.projector-lines {
+  display: grid;
+  gap: 6px;
+  color: #f1d4a0;
+}
+.projector-card small {
+  color: var(--muted);
+  font-size: clamp(0.9rem, 1.4vw, 1.2rem);
+}
+.countdown {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 6px;
+  background: var(--tone, #cab783);
+  transform-origin: left;
+  animation: countdown linear forwards;
+}
+@keyframes countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.projector-controls {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #3d4952;
+  border-radius: 999px;
+  background: #0b131ccc;
+  opacity: 0.45;
+  transform: translateX(-50%);
+  transition: opacity 160ms;
+}
+.projector-controls:hover,
+.projector-controls:focus-within {
+  opacity: 1;
+}
+.projector-controls button {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+.projector-controls .error {
+  margin: 0;
+  padding: 4px 10px;
+}
+
+@media (max-width: 900px) {
+  .briefing-cards {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .round-timeline {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .round-timeline li {
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+  }
+  .round-timeline li > span:last-child {
+    grid-column: 2;
+  }
+  .round-timeline li:not(:last-child)::after {
+    content: "↓";
+    top: auto;
+    right: auto;
+    bottom: -17px;
+    left: 22px;
+    transform: none;
+  }
+  .recap-score {
+    grid-template-columns: 1fr;
+  }
+  .spotlight-body {
+    padding: 22px 18px 18px;
+  }
+  .howto-slide,
+  .howto-slide.with-art {
+    grid-template-columns: 1fr;
+    padding: 22px 18px 10px;
+  }
+  .howto-nav {
+    padding: 12px 18px 18px;
+  }
+  .projector-controls {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: calc(100% - 24px);
+    border-radius: 12px;
+  }
+}
+/* Phones: keep the first decision card on the first screen. The world
+   event's full description is on the round's news card and on desktop. */
+@media (max-width: 760px) {
+  .header-status {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .header-status [data-tour="clock"] {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .header-status [data-tour="clock"] .timer {
+    font-size: 2.4rem;
+    line-height: 1.1;
+  }
+  .header-status .actions-remaining {
+    font-size: 0.95rem;
+    line-height: 1.35;
+  }
+  .round-event {
+    margin: 8px 0;
+    padding: 8px 12px;
+  }
+  .round-event .event-name {
+    font-size: 1rem;
+  }
+  .round-event .event-desc {
+    display: none;
+  }
+  .round-event .event-effect {
+    margin: 2px 0 0;
+    font-size: 0.85rem;
+  }
+  /* Still read out by screen readers. */
+  .team-at-a-glance h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notification-banner .notification-card,
+  .spotlight-body,
+  .projector-card,
+  .timer.critical,
+  .countdown {
+    animation: none;
+  }
+  .tour-highlight {
+    transition: none;
+  }
+}

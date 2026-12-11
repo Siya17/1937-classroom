@@ -70,7 +70,7 @@ test("a game saved under Rules v2 loads with the new fields and no phantom chang
   delete old.effects;
   for (const c of old.countries) delete c.attacks;
   const loaded = reconcile(old, now);
-  assert.equal(loaded.rulesVersion, "classroom-v3");
+  assert.equal(loaded.rulesVersion, "classroom-v4");
   assert.equal(loaded.tension, TENSION.start);
   assert.equal(loaded.generalWar, false);
   assert.deepEqual(loaded.effects, []);
@@ -342,7 +342,7 @@ test("China's advantage works under occupation; no other country's does", () => 
 
   const poland = world("Poland", "Germany");
   get(poland, "Poland").master = "Germany";
-  assert.throws(() => special(poland, "Poland"), /rebuild or resist/);
+  assert.throws(() => special(poland, "Poland"), /rebuild, resist or trade/);
 });
 
 test("Turkey's Strait Control pays on every trade this round and then lapses", () => {
@@ -467,7 +467,9 @@ test("only the sabotaged country is told, and everyone is told about a general w
     queue(9, 1),
   );
   const messages = (s: State, who: string) =>
-    getNotices(redactFor(s, who, false), who, "en").map((n) => n.message);
+    getNotices(redactFor(s, who, false), who, "en").map((n) =>
+      [n.headline, n.message].filter(Boolean).join(" — "),
+    );
   assert.ok(messages(spied, "UK").some((m) => /was sabotaged/.test(m)));
   for (const other of ["Germany", "USA"])
     assert.ok(!messages(spied, other).some((m) => /sabotaged/.test(m)));

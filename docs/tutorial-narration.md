@@ -1,6 +1,6 @@
 # 1937 — short introduction narration
 
-Target length: 2–3 minutes per language. Make separate English and Japanese videos. These scripts match the app’s optional practice using the United Kingdom. Practice outcomes are prepared examples, not promises about real rolls. No video is required to play.
+Target length: 2–3 minutes per language. Make separate English and Japanese videos. These scripts match the app’s optional six-step practice with the United Kingdom chosen on the join form (the practice uses whichever country is chosen). Practice outcomes are prepared examples, not promises about real rolls. No video is required to play.
 
 ## English narration
 
@@ -10,11 +10,13 @@ Start with your country card. It explains your situation, resources, national ad
 
 Every team shares two actions each round. Using another phone does not give your team more actions. The resource names are Economy, Military strength, Political power, and Diplomatic influence. Victory points are your score.
 
-Let’s try one development card. Choose Grow your economy. Read the cost: one team action and two diplomatic influence. You gain one or two economy. There is a seventy percent chance to gain two. Our prepared practice example gains two. Economy rises from eight to ten, and diplomatic influence falls from seven to five. One team action remains.
+A round always runs the same way. A world event opens it. Teams talk to each other. Each team uses its two actions. When the timer ends, the round closes and every team is scored. Then the class discusses what happened.
 
-Now a trade proposal arrives. Read the banner and choose Review offer. Sending this proposal was free. If you accept, both teams spend one action and one diplomatic influence. Both gain one economy. Our economy becomes eleven, and diplomatic influence becomes four. Our team has now used both actions.
+Let’s try one development card. Choose Grow your economy. Read the cost: one team action and two diplomatic influence. You gain one or two economy. There is a seventy percent chance to gain two. Our prepared practice example gains two. A result card pops up in the middle of the screen: economy rises from eight to ten, and diplomatic influence falls from seven to five. Tap Got it to close it. One team action remains.
 
-When the round closes, check the score. Our example earns one point for taking part and two extra points for reaching at least ten economy: three victory points in total. Other countries have different goals. Your country card always tells you what to aim for.
+Now a trade proposal arrives. A card appears in the corner of the screen; choose Review offer. Sending it held one of France’s actions until we answer, but nobody pays anything unless the offer is accepted. If you accept, both teams spend one action and one diplomatic influence. Both gain one economy. Our economy becomes eleven, and diplomatic influence becomes four. Our team has now used both actions.
+
+When the round closes, a card shows your score and the round recap opens. Our example earns one point for taking part and two extra points for reaching at least ten economy: three victory points in total. The recap also shows points won during the round, for example in battle, separately from the points awarded at the close. Other countries have different goals. Your country card always tells you what to aim for.
 
 Your teacher starts the next round after discussion. World events can also change resources at the start of a round. Keep talking with your teammates, review each decision, and watch for new diplomatic offers.
 
@@ -26,10 +28,12 @@ Your teacher starts the next round after discussion. World events can also chang
 
 各ラウンドで、チーム全体の行動は2回までです。別のスマートフォンを使っても、行動回数は増えません。資源は、経済力、軍事力、政治力、外交力の四つです。勝利点がゲームの得点になります。
 
-発展のカードを一つ試しましょう。「経済を発展させる」を選びます。消費するのは、チームの1行動と外交力2です。経済力を1か2獲得します。2を獲得する確率は70パーセントです。この練習では、用意された例として2を獲得します。経済力は8から10へ、外交力は7から5へ変化しました。残りの行動は1回です。
+ラウンドの流れはいつも同じです。世界の出来事から始まり、チーム同士で話し合い、各チームが2回の行動を使います。タイマーが終わるとラウンドが終了して全チームが採点され、その後クラスで振り返ります。
 
-次に、貿易の提案が届きます。通知を読み、「提案を確認」を選びます。提案の送信時には、行動も資源も消費していません。承認すると、双方のチームが1行動と外交力1を消費し、経済力1を獲得します。この例では、経済力が11、外交力が4になりました。これでチームの2行動を使い終えました。
+発展のカードを一つ試しましょう。「経済を発展させる」を選びます。消費するのは、チームの1行動と外交力2です。経済力を1か2獲得します。2を獲得する確率は70パーセントです。この練習では、用意された例として2を獲得します。画面の中央に結果カードが表示され、経済力は8から10へ、外交力は7から5へ変化したことが分かります。「了解」で閉じます。残りの行動は1回です。
 
-ラウンドが終わったら、得点を確認します。今回の例では、参加点1と、経済力10以上による追加点2で、勝利点3を獲得します。国が違えば、目標も変わります。何を目指すかは、いつでも国のカードで確認できます。
+次に、貿易の提案が届きます。画面の隅にカードが表示されるので、「提案を確認」を選びます。フランスは提案を送った時から、返答があるまで1行動を確保しています。ただし、承認されるまで誰も資源を消費しません。承認すると、双方のチームが1行動と外交力1を消費し、経済力1を獲得します。この例では、経済力が11、外交力が4になりました。これでチームの2行動を使い終えました。
+
+ラウンドが終わると、得点のカードが表示され、ラウンドの振り返りが開きます。今回の例では、参加点1と、経済力10以上による追加点2で、勝利点3を獲得します。振り返りでは、戦闘などラウンド中に得た点と、ラウンド終了時の点が分けて表示されます。国が違えば、目標も変わります。何を目指すかは、いつでも国のカードで確認できます。
 
 振り返りの後、教員が次のラウンドを始めます。開始時には、世界の出来事によって資源が変化することもあります。チームで相談し、行動を確かめ、新しい外交の提案にも注意しましょう。

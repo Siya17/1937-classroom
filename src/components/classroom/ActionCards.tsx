@@ -48,7 +48,7 @@ export default function ActionCards({
     ? group
     : available[0]?.index;
   return (
-    <div className="decision-groups">
+    <div className="decision-groups" data-tour="cards">
       <nav
         className="decision-categories"
         aria-label={text(lang, copy("Decision categories", "行動の種類"))}

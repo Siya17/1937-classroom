@@ -5,24 +5,33 @@ import { api, ServerError } from "@/lib/client";
 import { useLanguage, usePreference } from "@/lib/preferences";
 import {
   PHASE_NAMES,
+  heldActions,
   projectedRoundScore,
   type Command,
+  type Country,
   type Event,
 } from "@/lib/classroom";
 import { EVENT_DECK } from "@/lib/gameEngine";
+import { ORDERS_PER_ROUND } from "@/lib/rules";
 import {
   countryName,
-  RESOURCE_INFO,
   text,
   copy,
   friendlyError,
   goals,
   readable,
   type Lang,
-  type Resource,
   type ActionId,
 } from "@/lib/presentation";
-import { getNotices, type Notice } from "@/lib/notifications";
+import {
+  getNotices,
+  getTeacherNotices,
+  timeWarnings,
+  worldEventEffect,
+  type Notice,
+} from "@/lib/notifications";
+import { describeOutcome } from "@/lib/outcome";
+import { unlockAudio } from "@/lib/chime";
 import { cursorOf, mergeReply, type Reply } from "@/lib/sync";
 import type { RoomView } from "@/lib/view";
 import CountryDossier from "@/components/classroom/CountryDossier";
@@ -30,6 +39,8 @@ import ActionCards from "@/components/classroom/ActionCards";
 import ActionReview from "@/components/classroom/ActionReview";
 import DispatchCenter from "@/components/classroom/DispatchCenter";
 import ProjectionBoard from "@/components/classroom/ProjectionBoard";
+import ProjectionSpotlight from "@/components/classroom/ProjectionSpotlight";
+import HowToPlay from "@/components/classroom/HowToPlay";
 import TensionMeter from "@/components/classroom/TensionMeter";
 import { roundProgress } from "@/lib/progress";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
@@ -39,7 +50,56 @@ import TeacherControls, {
 import ResourceDisplay from "@/components/classroom/ResourceDisplay";
 import WorldSituation from "@/components/classroom/WorldSituation";
 import HelpPanel from "@/components/classroom/HelpPanel";
+import AlertCenter, { arrange } from "@/components/classroom/AlertCenter";
+import RoundRecap from "@/components/classroom/RoundRecap";
+import ScreenTour from "@/components/classroom/ScreenTour";
 type Pending = { command: Command; requestId: string };
+type Result = { events: Event[]; command: Command; requestId: string };
+/** How often to ask the server for news, by phase (milliseconds). */
+function pollDelay(phase?: string) {
+  if (phase === "RUNNING") return 2500;
+  if (phase === "FINISHED" || phase === "ARCHIVED") return 15000;
+  // Lobby, debrief and pause: fast enough that a start or resume reaches
+  // every student within a few seconds.
+  return 3000;
+}
+/** The team's actions this round: spent, held by an offer, or free. */
+function ActionDots({
+  country: c,
+  held,
+  lang,
+}: {
+  country: Country;
+  held: number;
+  lang: Lang;
+}) {
+  const left = Math.max(0, ORDERS_PER_ROUND - c.used - held),
+    L = (en: string, ja: string) => text(lang, copy(en, ja)),
+    dots = Array.from({ length: ORDERS_PER_ROUND }, (_, i) =>
+      i < c.used ? "spent" : i < c.used + held ? "held" : "free",
+    );
+  return (
+    <strong className="actions-remaining">
+      <span className="action-dots" aria-hidden="true">
+        {dots.map((d, i) => (
+          <i key={i} className={d} />
+        ))}
+      </span>{" "}
+      {L(
+        `${left} of ${ORDERS_PER_ROUND} team actions left`,
+        `チームの残り行動 ${left}/${ORDERS_PER_ROUND}`,
+      )}
+      {held > 0 && (
+        <small>
+          {L(
+            `${held} held by your ${held === 1 ? "offer" : "offers"}`,
+            `${held}回は提案で確保中`,
+          )}
+        </small>
+      )}
+    </strong>
+  );
+}
 export default function DashboardClient({ roomCode }: { roomCode: string }) {
   const [view, setView] = useState<RoomView | null>(null),
     [error, setError] = useState(""),
@@ -54,11 +114,10 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     [practice, setPractice] = useState(false),
     [forceBriefing, setForceBriefing] = useState(false),
     [selectedOffer, setSelectedOffer] = useState<string>(),
-    [results, setResults] = useState<{
-      events: Event[];
-      command: Command;
-    } | null>(null),
-    [projection, setProjection] = useState(false);
+    [results, setResults] = useState<Result | null>(null),
+    [projection, setProjectionState] = useState(false),
+    [howTo, setHowTo] = useState(false),
+    [tourAgain, setTourAgain] = useState(false);
   const [lang, setLang] = useLanguage(),
     [sound, setSound] = usePreference("1937-sound", false);
   const tab = selectedTab ?? (view?.teacher ? "teacher" : "decisions");
@@ -75,12 +134,35 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     [read, setRead, readReady] = usePreference<string[]>(
       "1937-read-v1:" + preferenceKey,
       [],
+    ),
+    [tourDone, setTourDone, tourReady] = usePreference(
+      "1937-tour-v1:" + preferenceKey,
+      false,
     );
-  const audio = useRef<AudioContext | null>(null);
-  const announced = useRef(new Set<string>());
+  // The latest dismissed notices, for code that runs after an await.
+  const seenRef = useRef(seen);
+  useEffect(() => {
+    seenRef.current = seen;
+  }, [seen]);
   // The view on screen, readable from async code without re-creating callbacks.
   const viewRef = useRef<RoomView | null>(null);
   const L = (en: string, ja: string) => text(lang, copy(en, ja));
+  // Projection view survives a reload of the teacher's browser tab.
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      try {
+        if (sessionStorage.getItem("1937-projection:" + roomCode) === "on")
+          setProjectionState(true);
+      } catch {}
+    });
+  }, [roomCode]);
+  function setProjection(on: boolean) {
+    setProjectionState(on);
+    try {
+      if (on) sessionStorage.setItem("1937-projection:" + roomCode, "on");
+      else sessionStorage.removeItem("1937-projection:" + roomCode);
+    } catch {}
+  }
   // Puts `next` on screen unless it is older than what is already shown (a slow
   // poll can finish after a newer command reply).
   const show = useCallback((next: RoomView) => {
@@ -132,13 +214,20 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       const phase = await refresh();
-      if (!stopped)
-        timer = setTimeout(poll, phase === "RUNNING" ? 2500 : 10000);
+      if (!stopped) timer = setTimeout(poll, pollDelay(phase));
     }
     poll();
+    // A phone that was locked, or a laptop back online, catches up at once.
+    const wake = () => {
+      if (!document.hidden) void refresh();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
     return () => {
       stopped = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
     };
   }, [refresh, view?.state.phase]);
   useEffect(() => {
@@ -157,39 +246,17 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       } catch {}
     });
   }, [roomCode]);
-  const notices = useMemo(
-    () => (view?.country ? getNotices(view.state, view.country, lang) : []),
+  const baseNotices = useMemo(
+    () =>
+      !view
+        ? []
+        : view.country
+          ? getNotices(view.state, view.country, lang)
+          : view.teacher
+            ? getTeacherNotices(view.state, lang)
+            : [],
     [view, lang],
   );
-  const visibleNotices =
-    seenReady && readReady
-      ? notices.filter((n) => !seen.includes(n.id) && !read.includes(n.id))
-      : [];
-  useEffect(() => {
-    if (!seenReady || !readReady) return;
-    const fresh = notices.filter(
-      (n) =>
-        !seen.includes(n.id) &&
-        !read.includes(n.id) &&
-        !announced.current.has(n.id),
-    );
-    fresh.forEach((n) => announced.current.add(n.id));
-    if (!fresh.length || !sound || !audio.current) return;
-    try {
-      const oscillator = audio.current.createOscillator(),
-        gain = audio.current.createGain();
-      gain.gain.setValueAtTime(0.04, audio.current.currentTime);
-      gain.gain.exponentialRampToValueAtTime(
-        0.001,
-        audio.current.currentTime + 0.18,
-      );
-      oscillator.frequency.value = 660;
-      oscillator.connect(gain);
-      gain.connect(audio.current.destination);
-      oscillator.start();
-      oscillator.stop(audio.current.currentTime + 0.2);
-    } catch {}
-  }, [notices, read, readReady, seen, seenReady, sound]);
   async function send(command: Command, retryId?: string) {
     if (practice) {
       setError(
@@ -227,7 +294,18 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       });
       setPending(null);
       sessionStorage.removeItem("pending_" + roomCode);
-      setResults({ events: reply.events ?? [], command: request.command });
+      const events = reply.events ?? [];
+      setResults({
+        events,
+        command: request.command,
+        requestId: request.requestId,
+      });
+      // This device made these events: its teammates get a card, it does not.
+      const own = events.map((e) => "team:" + e.sequence);
+      if (own.length)
+        setSeen(Array.from(new Set([...seenRef.current, ...own])));
+      if (command.type === "PROPOSE" || command.type === "ORDER")
+        setAction(null);
       // The reply already holds the current room, so skip the extra fetch.
       // (A replayed request returns only its stored result; that one refreshes.)
       if (reply.state) shown = show(reply as RoomView);
@@ -260,18 +338,51 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
         ?.scrollIntoView({ block: "start" }),
     );
   }
-  function review(notice: Notice) {
-    const { id, proposalId, kind } = notice;
-    setRead(Array.from(new Set([...read, id])));
-    setTab(proposalId ? "diplomacy" : kind === "round" ? "decisions" : "world");
-    setSelectedOffer(proposalId);
+  function closeRoundEarly() {
+    if (
+      confirm(
+        L(
+          "Close and score this round now?",
+          "ラウンドを終了して採点しますか？",
+        ),
+      )
+    )
+      send({ type: "CLOSE" });
+  }
+  function dismiss(notice: Notice) {
+    if (notice.kind === "result") setResults(null);
+    else setSeen(Array.from(new Set([...seen, notice.id])));
+  }
+  function follow(notice: Notice) {
+    if (notice.kind === "result") return setResults(null);
+    setRead(Array.from(new Set([...read, notice.id])));
+    if (notice.action === "close-round") return closeRoundEarly();
+    const next =
+      notice.action === "offer" || notice.action === "diplomacy"
+        ? "diplomacy"
+        : notice.action === "world"
+          ? "world"
+          : "decisions";
+    setTab(next);
+    setSelectedOffer(notice.proposalId);
     requestAnimationFrame(() => {
-      document
-        .getElementById(
-          proposalId ? "dispatch-" + proposalId : "main-workspace",
-        )
-        ?.focus();
+      const el = document.getElementById(
+        notice.proposalId && next === "diplomacy"
+          ? "dispatch-" + notice.proposalId
+          : notice.action === "recap"
+            ? "round-recap"
+            : "main-workspace",
+      );
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "start" });
     });
+  }
+  function propose(kind: "TRADE" | "ALLIANCE") {
+    setAction(kind);
+    setTab("decisions");
+    requestAnimationFrame(() =>
+      document.getElementById("action-review")?.focus(),
+    );
   }
   if (!view)
     return (
@@ -290,6 +401,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     );
   const s = view.state,
     c = s.countries.find((c) => c.name === view.country),
+    open = s.phase === "RUNNING" || s.phase === "PAUSED",
     seconds = Math.ceil(
       s.phase === "PAUSED"
         ? s.remaining
@@ -300,13 +412,6 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     offers = s.proposals.filter(
       (p) => p.to === c?.name && p.status === "PENDING",
     );
-  const noticeTitles = {
-    offer: L("Incoming proposal", "新しい提案"),
-    reply: L("Treaty reply", "提案への返答"),
-    news: L("World news", "世界ニュース"),
-    round: L("Round closed", "ラウンド終了"),
-    event: L("Country update", "自国への連絡"),
-  };
   const event = EVENT_DECK.find((e) => e.code === s.event);
   const needsBriefing =
     !!c && (forceBriefing || (!acknowledged && s.phase === "LOBBY"));
@@ -323,6 +428,54 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
   );
   const worldEvent =
     event && text(lang, readable(copy(event.desc_en, event.desc_ja)));
+  const timerClass =
+    "timer" +
+    (s.phase === "RUNNING" && seconds <= 60 ? " urgent" : "") +
+    (s.phase === "RUNNING" && seconds <= 15 ? " critical" : "") +
+    (s.phase === "PAUSED" ? " paused" : "");
+  // Every card this viewer has not dismissed: this device's own result first.
+  const outcome =
+    results && c && results.command.round === s.round
+      ? describeOutcome(results.command, results.events, c.name, lang)
+      : null;
+  const resultNotice: Notice[] =
+    outcome && results
+      ? [
+          {
+            id: "result:" + results.requestId,
+            kind: "result",
+            tone: outcome.tone,
+            icon: outcome.icon,
+            spotlight: outcome.spotlight,
+            title: outcome.title,
+            headline: outcome.headline,
+            message: "",
+            lines: outcome.lines,
+          },
+        ]
+      : [];
+  const notices = [
+    ...resultNotice,
+    ...(seenReady && readReady
+      ? [...baseNotices, ...timeWarnings(s, seconds, lang)].filter(
+          (n) => !seen.includes(n.id) && !read.includes(n.id),
+        )
+      : []),
+  ];
+  const waitingSpotlights = arrange(notices).spotlights.length > 0;
+  // The screen tour runs once, the first time a team sees a running round,
+  // after any centre cards; it can be replayed from Help.
+  const showTour =
+    !!c &&
+    tab === "decisions" &&
+    !needsBriefing &&
+    !practice &&
+    !waitingSpotlights &&
+    (tourAgain || (tourReady && !tourDone && s.phase === "RUNNING"));
+  const startLabel =
+    s.phase === "LOBBY"
+      ? L("Start first round", "最初のラウンドを開始")
+      : L(`Start round ${s.round + 1}`, `ラウンド${s.round + 1}を開始`);
   if (projection) {
     return (
       <main className="command-room projected">
@@ -351,6 +504,9 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             <p>
               {view.teams.length} {L("country teams joined", "か国が参加済み")}
             </p>
+            <button className="primary" onClick={() => setHowTo(true)}>
+              {L("How to play", "遊び方")}
+            </button>
           </section>
         ) : (
           <>
@@ -358,13 +514,22 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
               <section className="panel panel-body projection-phase">
                 <h2>
                   {L("Round", "ラウンド")} {s.round} / {s.totalRounds}
+                  {s.round >= s.totalRounds && (
+                    <span className="final-badge">
+                      {" "}
+                      · {L("Final round", "最終ラウンド")}
+                    </span>
+                  )}
                 </h2>
                 <p
-                  className="timer"
+                  className={timerClass}
                   aria-label={L("Time remaining", "残り時間")}
                 >
                   {clock}
                 </p>
+                {s.phase === "PAUSED" && (
+                  <p className="paused-label">{L("Paused", "一時停止中")}</p>
+                )}
               </section>
             )}
             {roundClosed && (
@@ -385,25 +550,52 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             />
           </>
         )}
+        {view.teacher && (
+          <nav
+            className="projector-controls"
+            aria-label={L("Round controls", "ラウンドの操作")}
+          >
+            {error && (
+              <span className="error" role="alert">
+                {error}
+              </span>
+            )}
+            {s.phase === "LOBBY" && (
+              <button onClick={() => setHowTo(true)}>
+                {L("How to play", "遊び方")}
+              </button>
+            )}
+            {["LOBBY", "BETWEEN_ROUNDS"].includes(s.phase) && (
+              <button
+                disabled={busy || view.teams.length < 2}
+                onClick={() => send({ type: "START" })}
+              >
+                ▶ {startLabel}
+              </button>
+            )}
+            {s.phase === "RUNNING" && (
+              <button disabled={busy} onClick={() => send({ type: "PAUSE" })}>
+                ❚❚ {L("Pause", "一時停止")}
+              </button>
+            )}
+            {s.phase === "PAUSED" && (
+              <button disabled={busy} onClick={() => send({ type: "RESUME" })}>
+                ▶ {L("Resume", "再開")}
+              </button>
+            )}
+            {open && (
+              <button disabled={busy} onClick={closeRoundEarly}>
+                ■ {L("End round now", "今すぐ終了")}
+              </button>
+            )}
+          </nav>
+        )}
+        <ProjectionSpotlight state={s} lang={lang} />
+        {howTo && <HowToPlay lang={lang} onClose={() => setHowTo(false)} />}
       </main>
     );
   }
-  const outcomeChanges = new Map<
-    string,
-    {
-      country: string;
-      before: NonNullable<Event["changes"]>[number]["before"];
-      after: NonNullable<Event["changes"]>[number]["after"];
-    }
-  >();
-  for (const e of results?.events ?? [])
-    for (const change of e.changes ?? []) {
-      const old = outcomeChanges.get(change.country);
-      outcomeChanges.set(change.country, {
-        ...change,
-        before: old?.before ?? change.before,
-      });
-    }
+  const effect = c ? worldEventEffect(s, c.name, lang) : [];
   return (
     <main className="command-room">
       <header className="command-header">
@@ -413,39 +605,65 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             {c
               ? countryName(c.name, lang)
               : L("Teacher workspace", "教員ワークスペース")}{" "}
-            · {L("Round", "ラウンド")} {s.round} / {s.totalRounds} ·{" "}
-            {text(lang, PHASE_NAMES[s.phase])}
+            · {L("Round", "ラウンド")} {s.round} / {s.totalRounds}
+            {/* While the clock runs it already says the round is on. */}
+            {s.phase !== "RUNNING" && " · " + text(lang, PHASE_NAMES[s.phase])}
+            {open && s.round >= s.totalRounds && (
+              <strong className="final-badge">
+                {" "}
+                · {L("Final round", "最終ラウンド")}
+              </strong>
+            )}
           </p>
         </div>
         <div className="header-status">
-          <div
-            className={
-              "timer " + (seconds < 30 && s.phase === "RUNNING" ? "urgent" : "")
-            }
-            aria-label={L("Time remaining", "残り時間")}
-          >
-            {clock}
+          <div data-tour="clock">
+            {open && (
+              <div
+                className={timerClass}
+                aria-label={L("Time remaining", "残り時間")}
+              >
+                {clock}
+              </div>
+            )}
+            {c && open ? (
+              <ActionDots
+                country={c}
+                held={heldActions(s, c.name)}
+                lang={lang}
+              />
+            ) : (
+              <strong className="actions-remaining">
+                {!c && progress.open
+                  ? L(
+                      `${progress.done} of ${progress.total} teams finished`,
+                      `${progress.total}チーム中${progress.done}チームが完了`,
+                    )
+                  : !c
+                    ? L("Classroom controls", "教室の進行")
+                    : s.phase === "LOBBY"
+                      ? L(
+                          "Waiting for your teacher to start round 1",
+                          "教員がラウンド1を始めるのを待っています",
+                        )
+                      : s.phase === "BETWEEN_ROUNDS"
+                        ? L(
+                            `Waiting for round ${s.round + 1}`,
+                            `ラウンド${s.round + 1}の開始待ち`,
+                          )
+                        : L("Game over", "ゲーム終了")}
+              </strong>
+            )}
           </div>
-          {!projection && s.phase !== "LOBBY" && (
-            <TensionMeter
-              tension={s.tension}
-              generalWar={s.generalWar}
-              lang={lang}
-            />
+          {s.phase !== "LOBBY" && (
+            <div data-tour="tension">
+              <TensionMeter
+                tension={s.tension}
+                generalWar={s.generalWar}
+                lang={lang}
+              />
+            </div>
           )}
-          <strong className="actions-remaining">
-            {c
-              ? L(
-                  `${2 - c.used} team ${2 - c.used === 1 ? "action" : "actions"} remaining`,
-                  `チームの残り行動 ${2 - c.used}回`,
-                )
-              : progress.open
-                ? L(
-                    `${progress.done} of ${progress.total} teams finished`,
-                    `${progress.total}チーム中${progress.done}チームが完了`,
-                  )
-                : L("Classroom controls", "教室の進行")}
-          </strong>
         </div>
       </header>
       {view.teacher && (
@@ -456,61 +674,16 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           {L("Projection view", "投影表示")}
         </button>
       )}
-      <aside
-        className="notification-banner"
-        aria-label={L("Game updates", "ゲームからの連絡")}
-        aria-live="polite"
-        aria-relevant="additions"
-      >
-        {visibleNotices.slice(0, 3).map((notice) => (
-          <article
-            className={"notification-card notification-" + notice.kind}
-            key={notice.id}
-          >
-            <strong>{noticeTitles[notice.kind]}</strong>
-            <p>
-              {notice.headline && (
-                <>
-                  <b>{notice.headline}</b>
-                  <br />
-                </>
-              )}
-              {notice.message}
-            </p>
-            <div className="notification-actions">
-              <button onClick={() => review(notice)}>
-                {notice.kind === "offer"
-                  ? L("Review offer", "提案を確認")
-                  : notice.kind === "round"
-                    ? L("View standings", "順位表を確認")
-                    : L("View update", "連絡を確認")}
-              </button>
-              <button
-                onClick={() => setSeen([...seen, notice.id])}
-                aria-label={
-                  L("Dismiss", "閉じる") + " · " + noticeTitles[notice.kind]
-                }
-              >
-                {L("Dismiss", "閉じる")}
-              </button>
-            </div>
-          </article>
-        ))}
-        {visibleNotices.length > 3 && (
-          <small>
-            {L(
-              `${visibleNotices.length - 3} more updates`,
-              `ほか ${visibleNotices.length - 3}件の連絡`,
-            )}
-          </small>
-        )}
-      </aside>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-          <button onClick={() => setError("")}>{L("Dismiss", "閉じる")}</button>
-        </p>
-      )}
+      <AlertCenter
+        notices={notices}
+        lang={lang}
+        hold={practice}
+        sound={sound}
+        onAction={follow}
+        onDismiss={dismiss}
+        error={error}
+        onClearError={() => setError("")}
+      />
       {pending && (
         <aside className="notice">
           <p>
@@ -525,6 +698,17 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           >
             {L("Retry pending request", "保留中の操作を再試行")}
           </button>
+        </aside>
+      )}
+      {s.phase === "PAUSED" && (
+        <aside className="paused-banner" role="status">
+          <strong>
+            {L("Paused by your teacher", "教員が一時停止しています")}
+          </strong>{" "}
+          {L(
+            "The clock has stopped. You can act again when the round resumes.",
+            "時計は止まっています。再開すると行動できます。",
+          )}
         </aside>
       )}
       {s.phase === "LOBBY" && (
@@ -551,12 +735,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
               ? L("Time to discuss the round", "ラウンドを振り返りましょう")
               : L("Final results", "最終結果")}
           </h2>
-          <p>
-            {L(
-              "Which choice helped your country but made cooperation harder for the room?",
-              "自国にとって有利でも、他国との協力を難しくした選択は何でしたか？",
-            )}
-          </p>
+          <p>{debriefPrompt}</p>
           {c && lastSummary && (
             <strong>
               {L(
@@ -567,14 +746,33 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           )}
         </aside>
       )}
-      {event && !roundClosed && (
-        <details className="round-event">
-          <summary>
-            {L("World event", "世界の出来事")}:{" "}
-            {text(lang, copy(event.name_en, event.name_ja))}
-          </summary>
-          <p>{worldEvent}</p>
-        </details>
+      {event && open && (
+        <section
+          className="event-ribbon round-event"
+          data-tour="event"
+          aria-label={L("World event", "世界の出来事")}
+        >
+          <div>
+            <span className="eyebrow">
+              {L("World event", "世界の出来事")} · {L("Round", "ラウンド")}{" "}
+              {s.round}
+            </span>
+            <h2 className="event-name">
+              {text(lang, copy(event.name_en, event.name_ja))}
+            </h2>
+          </div>
+          <div>
+            <p className="event-desc">{worldEvent}</p>
+            {c && (
+              <p className="event-effect">
+                <strong>{L("Your country", "自国")}:</strong>{" "}
+                {effect.length
+                  ? effect.join(" · ")
+                  : L("no change", "変化なし")}
+              </p>
+            )}
+          </div>
+        </section>
       )}
       <nav
         className="room-navigation"
@@ -596,6 +794,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           <button
             key={key as string}
             aria-pressed={tab === key}
+            data-tour={key === "diplomacy" ? "diplomacy" : undefined}
             onClick={() => navigate(key as string)}
           >
             {text(lang, label as { en: string; ja: string })}
@@ -642,189 +841,96 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
         <div className="command-layout no-dossier">
           <section id="main-workspace" tabIndex={-1} className="main-workspace">
             {roundClosed && tab === "decisions" && (
-              <WorldSituation state={s} lang={lang} standingsOnly />
+              <>
+                {c && <RoundRecap state={s} country={c.name} lang={lang} />}
+                <WorldSituation state={s} lang={lang} standingsOnly />
+              </>
             )}
             {tab === "decisions" && c && !roundClosed && (
               <>
-                {results && (
-                  <details className="result-panel panel">
-                    <summary>
-                      {L("Last decision result", "直前の行動結果")}
-                    </summary>
-                    <div className="panel-body">
-                      <div className="section-heading">
-                        <h2>
-                          {outcomeChanges.size
-                            ? L("Here is what changed", "変化したこと")
-                            : results.command.type === "PROPOSE"
-                              ? L(
-                                  "Your proposal has been sent",
-                                  "提案を送りました",
-                                )
-                              : results.command.type === "DECLINE"
-                                ? L(
-                                    "You declined the proposal",
-                                    "提案を拒否しました",
-                                  )
-                                : results.command.type === "CANCEL"
-                                  ? L(
-                                      "Your proposal was cancelled",
-                                      "提案を取り消しました",
-                                    )
-                                  : L("Update recorded", "操作を記録しました")}
-                        </h2>
-                        <button onClick={() => setResults(null)}>
-                          {L("Dismiss result", "結果を閉じる")}
-                        </button>
-                      </div>
-                      {!outcomeChanges.size &&
-                        results.command.type === "PROPOSE" && (
-                          <p>
-                            {L(
-                              "Sending did not spend actions or resources. Wait for the other team to reply.",
-                              "送信時は行動や資源を消費しません。相手の返答を待ちましょう。",
-                            )}
-                          </p>
-                        )}
-                      {!outcomeChanges.size &&
-                        ["DECLINE", "CANCEL"].includes(
-                          results.command.type,
-                        ) && (
-                          <p>
-                            {L(
-                              "No actions or resources were spent.",
-                              "行動や資源は消費していません。",
-                            )}
-                          </p>
-                        )}
-                      {Array.from(outcomeChanges.values()).map((change) => (
-                        <div key={change.country}>
-                          <h3>{countryName(change.country, lang)}</h3>
-                          <div className="result-changes">
-                            {(Object.keys(RESOURCE_INFO) as Resource[])
-                              .filter(
-                                (r) => change.before[r] !== change.after[r],
-                              )
-                              .map((r) => (
-                                <p
-                                  key={r}
-                                  className={
-                                    change.after[r] > change.before[r]
-                                      ? "gain"
-                                      : "loss"
-                                  }
-                                >
-                                  {text(lang, RESOURCE_INFO[r])}:{" "}
-                                  {change.before[r]} →{" "}
-                                  <strong>{change.after[r]}</strong>
-                                </p>
-                              ))}
-                          </div>
-                          {change.before.used !== change.after.used && (
-                            <p>
-                              {L("Team actions left", "チームの残り行動")}:{" "}
-                              {2 - change.before.used} → {2 - change.after.used}
-                            </p>
-                          )}
-                          {change.before.master !== change.after.master && (
-                            <p>
-                              {change.after.master
-                                ? L("Now occupied", "占領されました")
-                                : L("Independent again", "再び独立しました")}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-                )}
-                {c && (
-                  <>
-                    <div className="team-at-a-glance">
-                      <h2>{L("Your decisions", "今回の行動")}</h2>
-                      <p>
-                        {c.master
-                          ? L(
-                              "Rebuild or work toward independence.",
-                              "復興または独立を目指しましょう。",
-                            )
-                          : text(lang, goals(c).primary)}
-                      </p>
-                      {(s.phase === "RUNNING" || s.phase === "PAUSED") && (
-                        <p>
-                          {L(
-                            "Projected at round close",
-                            "ラウンド終了時の見込得点",
-                          )}
-                          : +{projectedRoundScore(c, s)} · {c.vp}{" "}
-                          {L("total points", "点（合計）")}
-                        </p>
+                <div className="team-at-a-glance">
+                  <h2>{L("Your decisions", "今回の行動")}</h2>
+                  <p>
+                    {c.master
+                      ? L(
+                          "Rebuild, work towards independence, or offer a trade.",
+                          "復興、独立に向けた行動、または貿易の提案ができます。",
+                        )
+                      : text(lang, goals(c).primary)}
+                  </p>
+                  {open && (
+                    <p>
+                      {L(
+                        "Projected at round close",
+                        "ラウンド終了時の見込得点",
                       )}
-                      <ResourceDisplay
-                        country={c}
-                        lang={lang}
-                        showVictoryPoints={false}
-                      />
-                    </div>
-                    {s.phase === "LOBBY" ? (
-                      <button onClick={openBriefing}>
-                        {L("Read the full country briefing", "国の概要を読む")}
-                      </button>
-                    ) : (
-                      <>
-                        {action && (
-                          <ActionReview
-                            state={s}
-                            country={c}
-                            lang={lang}
-                            action={action}
-                            target={target}
-                            onTarget={setTarget}
-                            onClose={() => setAction(null)}
-                            onSend={send}
-                            busy={
-                              busy ||
-                              !!pending ||
-                              !connected ||
-                              (s.phase === "RUNNING" && seconds === 0)
-                            }
-                          />
-                        )}
-                        <ActionCards
-                          state={s}
-                          country={c}
-                          lang={lang}
-                          disabled={
-                            busy ||
-                            !!pending ||
-                            !connected ||
-                            (s.phase === "RUNNING" && seconds === 0)
-                          }
-                          onChoose={(id) => {
-                            setAction(id);
-                            requestAnimationFrame(() =>
-                              document.getElementById("action-review")?.focus(),
-                            );
-                          }}
-                        />
-                      </>
-                    )}
-                    <details className="team-briefing">
-                      <summary>
-                        {L(
-                          "Country briefing and special power",
-                          "国の概要・特殊能力",
-                        )}
-                      </summary>
-                      <CountryDossier
-                        country={c}
+                      : +{projectedRoundScore(c, s)} · {c.vp}{" "}
+                      {L("total points", "点（合計）")}
+                    </p>
+                  )}
+                  <ResourceDisplay
+                    country={c}
+                    lang={lang}
+                    showVictoryPoints={false}
+                  />
+                </div>
+                {s.phase === "LOBBY" ? (
+                  <button onClick={openBriefing}>
+                    {L("Read the full country briefing", "国の概要を読む")}
+                  </button>
+                ) : (
+                  <>
+                    {action && (
+                      <ActionReview
                         state={s}
+                        country={c}
                         lang={lang}
-                        onPractice={() => setPractice(true)}
+                        action={action}
+                        target={target}
+                        onTarget={setTarget}
+                        onClose={() => setAction(null)}
+                        onSend={send}
+                        busy={
+                          busy ||
+                          !!pending ||
+                          !connected ||
+                          (s.phase === "RUNNING" && seconds === 0)
+                        }
                       />
-                    </details>
+                    )}
+                    <ActionCards
+                      state={s}
+                      country={c}
+                      lang={lang}
+                      disabled={
+                        busy ||
+                        !!pending ||
+                        !connected ||
+                        (s.phase === "RUNNING" && seconds === 0)
+                      }
+                      onChoose={(id) => {
+                        setAction(id);
+                        requestAnimationFrame(() =>
+                          document.getElementById("action-review")?.focus(),
+                        );
+                      }}
+                    />
                   </>
                 )}
+                <details className="team-briefing">
+                  <summary>
+                    {L(
+                      "Country briefing and special power",
+                      "国の概要・特殊能力",
+                    )}
+                  </summary>
+                  <CountryDossier
+                    country={c}
+                    state={s}
+                    lang={lang}
+                    onPractice={() => setPractice(true)}
+                  />
+                </details>
               </>
             )}
             {tab === "diplomacy" && (
@@ -833,6 +939,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 country={c}
                 lang={lang}
                 onSend={send}
+                onPropose={c && open ? propose : undefined}
                 busy={
                   busy ||
                   !!pending ||
@@ -844,15 +951,27 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 onRead={(id) => setRead(Array.from(new Set([...read, id])))}
               />
             )}
-            {tab === "world" && <WorldSituation state={s} lang={lang} />}{" "}
+            {tab === "world" && <WorldSituation state={s} lang={lang} />}
             {tab === "help" && (
               <HelpPanel
                 lang={lang}
                 onPractice={() => setPractice(true)}
-                onBriefing={() => {
-                  setForceBriefing(true);
-                  setTab("decisions");
-                }}
+                onBriefing={
+                  c
+                    ? () => {
+                        setForceBriefing(true);
+                        setTab("decisions");
+                      }
+                    : undefined
+                }
+                onTour={
+                  c
+                    ? () => {
+                        setTab("decisions");
+                        setTourAgain(true);
+                      }
+                    : undefined
+                }
               />
             )}
             {tab === "teacher" && view.teacher && (
@@ -866,6 +985,15 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             )}
           </section>
         </div>
+      )}
+      {showTour && (
+        <ScreenTour
+          lang={lang}
+          onDone={() => {
+            setTourDone(true);
+            setTourAgain(false);
+          }}
+        />
       )}
       <details className="room-settings">
         <summary>{L("Classroom settings", "教室の設定")}</summary>
@@ -900,10 +1028,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           <button
             aria-pressed={sound}
             onClick={() => {
-              if (!sound && typeof AudioContext !== "undefined") {
-                audio.current ??= new AudioContext();
-                void audio.current.resume();
-              }
+              if (!sound) unlockAudio();
               setSound(!sound);
             }}
           >

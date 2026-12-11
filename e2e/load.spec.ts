@@ -1,14 +1,9 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import { signInTeacher } from "./auth";
 const origin = "http://localhost:3000";
 test("60 polling clients across two rooms", async ({ request, playwright }) => {
   test.setTimeout(120000);
-  await request.post("/api/auth/sign-in/email", {
-    headers: { Origin: origin },
-    data: {
-      email: process.env.TEACHER_EMAIL,
-      password: process.env.TEACHER_PASSWORD,
-    },
-  });
+  await signInTeacher(request);
   const call = async (body: Record<string, unknown>) =>
     (
       await request.post("/api/classroom", {

@@ -4,6 +4,8 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
+import { signInTeacher } from "./auth";
+import { dismissAlerts } from "./alerts";
 import { warOdds } from "../src/lib/rules";
 
 const origin = "http://localhost:3000";
@@ -15,13 +17,7 @@ test("odds preview, round progress, split diplomacy and the projection board", a
   browser,
 }) => {
   test.setTimeout(150000);
-  await page.request.post("/api/auth/sign-in/email", {
-    headers: { Origin: origin },
-    data: {
-      email: process.env.TEACHER_EMAIL,
-      password: process.env.TEACHER_PASSWORD,
-    },
-  });
+  await signInTeacher(page.request);
   const rpc = async (client: APIRequestContext, body: object) =>
     (
       await client.post("/api/classroom", {
@@ -74,6 +70,8 @@ test("odds preview, round progress, split diplomacy and the projection board", a
     // The first-visit briefing only appears in the lobby, and these rooms are
     // already running when a team opens them.
     await p.getByRole("navigation", { name: /Classroom navigation/ }).waitFor();
+    // Close the round's news card and the first-round tour.
+    await dismissAlerts(p);
     return p;
   };
   const inbox = (p: Page) =>

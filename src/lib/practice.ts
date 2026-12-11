@@ -58,3 +58,8 @@ export function practiceFinish(state: State) {
     (n) => n,
   );
 }
+/** The events one practice step added, for its result card. */
+export function newEvents(before: State, after: State) {
+  const last = before.events.at(-1)?.sequence ?? 0;
+  return after.events.filter((e) => e.sequence > last);
+}

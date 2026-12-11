@@ -239,8 +239,8 @@ export default function TeacherControls({
             </div>
             <p>
               {L(
-                `A team is finished when it has used all ${ORDERS_PER_ROUND} of its actions.`,
-                `${ORDERS_PER_ROUND}回の行動をすべて使うと、そのチームは完了です。`,
+                `A team is finished when all ${ORDERS_PER_ROUND} of its actions are used or held by offers waiting for a reply.`,
+                `${ORDERS_PER_ROUND}回の行動をすべて使うか、返答待ちの提案で確保すると、そのチームは完了です。`,
               )}
             </p>
             {progress.idle.length > 0 && (
@@ -374,6 +374,11 @@ export default function TeacherControls({
                   `Actions used: ${progress.used(t.country)} of ${ORDERS_PER_ROUND}`,
                   `使用した行動: ${progress.used(t.country)} / ${ORDERS_PER_ROUND}`,
                 )}
+                {progress.held(t.country) > 0 &&
+                  L(
+                    ` · ${progress.held(t.country)} held by an offer`,
+                    `・提案で確保中 ${progress.held(t.country)}`,
+                  )}
               </small>
             )}
             <div className="controls">

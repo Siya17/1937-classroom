@@ -10,11 +10,13 @@ import {
   countryName,
   copy,
   friendlyError,
+  goals,
   localizeError,
   text,
   type Lang,
 } from "@/lib/presentation";
 import { PHASE_NAMES } from "@/lib/classroom";
+import { BLOCS } from "@/lib/board";
 import { api, ServerError } from "@/lib/client";
 const entryErrors = {
   "Room is closed to new teams": copy(
@@ -112,6 +114,9 @@ export default function Home() {
   const free = INITIAL_COUNTRIES.find((c) => !claimed.includes(c.name_en));
   const chosen = claimed.includes(country) && free ? free.name_en : country;
   const closed = current ? !current.open : false;
+  // One line on the chosen country, so teams know what they are signing up for.
+  const preview = INITIAL_COUNTRIES.find((c) => c.name_en === chosen)!,
+    previewBloc = BLOCS.find((b) => b.ideology === preview.ideology)!;
   const full = current ? !free : false;
   async function copyCode(text: string) {
     try {
@@ -220,6 +225,17 @@ export default function Home() {
             })}
           </select>
         </label>
+        <p className="country-preview" aria-live="polite">
+          <span aria-hidden="true">{preview.flag}</span>{" "}
+          <strong>
+            {L(`${previewBloc.en} group`, `${previewBloc.ja}グループ`)}
+          </strong>
+          {" · "}
+          {text(lang, goals({ name: preview.name_en }).primary)}
+          {" · "}
+          {L("Special power:", "特殊能力：")}{" "}
+          {text(lang, copy(preview.special_title_en, preview.special_title_ja))}
+        </p>
         {closed && (
           <p role="status" className="hint">
             {L(
@@ -294,7 +310,11 @@ export default function Home() {
         <MissionIntro lang={lang} onPractice={() => setPractice(true)} />
       )}
       {practice && (
-        <PracticeTutorial lang={lang} onClose={() => setPractice(false)} />
+        <PracticeTutorial
+          lang={lang}
+          country={chosen}
+          onClose={() => setPractice(false)}
+        />
       )}
       {error && (
         <p role="alert" className="error">

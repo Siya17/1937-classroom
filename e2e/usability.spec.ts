@@ -1,4 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import { signInTeacher } from "./auth";
+import { dismissAlerts } from "./alerts";
 const origin = "http://localhost:3000";
 async function rpc(client: APIRequestContext, body: Record<string, unknown>) {
   return (
@@ -31,16 +33,34 @@ test("mission and isolated practice work without real commands", async ({
       dialog.contains(document.activeElement),
     ),
   ).toBe(true);
+  // 1. Goal, 2. How a round works.
+  await expect(
+    practice.getByRole("list", { name: /Step 1 of 6/ }),
+  ).toBeVisible();
   await practice.getByRole("button", { name: /Continue practice/ }).click();
+  await expect(practice.locator(".round-timeline li")).toHaveCount(5);
+  await practice.getByRole("button", { name: /Continue practice/ }).click();
+  // 3. The real review panel, then its result card.
   await practice
     .getByRole("button", { name: /Try the practice action/ })
     .click();
+  await expect(practice.locator(".notification-result")).toContainText(
+    /Success: \+2/,
+  );
+  await practice.getByRole("button", { name: /Continue practice/ }).click();
+  // 4. The offer card, 5. the real diplomacy list.
+  await expect(practice.locator(".notification-offer")).toBeVisible();
   await practice.getByRole("button", { name: /Review practice offer/ }).click();
-  await practice.getByRole("button", { name: /Accept practice offer/ }).click();
+  await practice.getByRole("button", { name: /Accept this agreement/ }).click();
+  // 6. The round recap.
   await expect(
     practice.getByRole("heading", { name: /Review the round/ }),
   ).toBeVisible();
+  await expect(
+    practice.getByRole("list", { name: /Step 6 of 6/ }),
+  ).toBeVisible();
   await expect(practice.getByText(/3 victory points/)).toBeVisible();
+  await expect(practice.locator(".recap-score")).toBeVisible();
   expect(commands).toBe(0);
   await page.keyboard.press("Escape");
   await expect(practice).toHaveCount(0);
@@ -65,13 +85,7 @@ test("briefing, decision draft, offer notification, device-local read state and 
   request,
   browser,
 }) => {
-  await request.post("/api/auth/sign-in/email", {
-    headers: { Origin: origin },
-    data: {
-      email: process.env.TEACHER_EMAIL,
-      password: process.env.TEACHER_PASSWORD,
-    },
-  });
+  await signInTeacher(request);
   const { room } = await rpc(request, {
     op: "create",
     title: "Student clarity rehearsal",
@@ -100,6 +114,7 @@ test("briefing, decision draft, offer notification, device-local read state and 
     page.getByRole("button", { name: /Enter the command room/ }),
   ).toBeVisible();
   await expect(page.getByText(/Reach 9 economy/)).toBeVisible();
+  await expect(page.getByText(/Your country in 30 seconds/)).toBeVisible();
   await page.getByRole("button", { name: /Enter the command room/ }).click();
   await page.getByText(/Classroom settings/).click();
   await expect(page.getByRole("button", { name: /Sound off/ })).toHaveAttribute(
@@ -123,14 +138,16 @@ test("briefing, decision draft, offer notification, device-local read state and 
   await expect(
     page.getByRole("button", { name: /Grow your economy/ }).first(),
   ).toBeEnabled({ timeout: 15000 });
-  const news = page.locator(".notification-news");
+  // The round opens with a centre card naming the world event that is also
+  // shown in the ribbon above the decisions.
+  const news = page.locator("dialog.spotlight.notification-news");
+  await expect(news).toBeVisible();
   await expect(news).toContainText("World news");
   await expect(news).toContainText(
-    await page
-      .locator(".round-event summary")
-      .innerText()
-      .then((line) => line.split(": ").at(-1)!),
+    await page.locator(".round-event .event-name").innerText(),
   );
+  await dismissAlerts(page);
+  await expect(news).toHaveCount(0);
   const card = page
     .locator(".decision-card")
     .filter({ hasText: "Grow your economy" });
@@ -166,7 +183,6 @@ test("briefing, decision draft, offer notification, device-local read state and 
     .click();
   await expect(page.locator("#action-review")).toBeVisible();
   await expect(page.locator(".notification-offer")).toHaveCount(0);
-  await news.getByRole("button", { name: /Dismiss/ }).click();
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Student clarity rehearsal" }),
@@ -175,6 +191,9 @@ test("briefing, decision draft, offer notification, device-local read state and 
     page.getByRole("button", { name: /Enter the command room/ }),
   ).toHaveCount(0);
   await expect(page.locator(".notification-card")).toHaveCount(0);
+  // Dismissed centre cards and the finished tour stay closed after a reload.
+  await expect(page.locator("dialog.spotlight[open]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Skip tour/ })).toHaveCount(0);
   const second = await browser.newContext({ baseURL: origin });
   await rpc(second.request, {
     op: "recover",
@@ -185,6 +204,7 @@ test("briefing, decision draft, offer notification, device-local read state and 
   const teammate = await second.newPage();
   await teammate.goto("/dashboard/" + room);
   await expect(teammate.locator(".notification-offer")).toContainText("France");
+  // Another device has not seen the round's news yet.
   await expect(teammate.locator(".notification-news")).toContainText(
     "World news",
   );
@@ -194,6 +214,11 @@ test("briefing, decision draft, offer notification, device-local read state and 
     .click();
   await page.getByRole("button", { name: /Accept this agreement/ }).click();
   await expect(page.locator(".dispatch").first()).toContainText("Accepted");
+  // Accepting opens a result card that names the agreement.
+  await expect(page.locator("dialog.spotlight[open]")).toContainText(
+    /Alliance formed/,
+  );
+  await dismissAlerts(page);
   await expect(
     teammate
       .getByRole("navigation", { name: /Classroom navigation/ })

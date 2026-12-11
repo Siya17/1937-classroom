@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { allies, type State } from "@/lib/classroom";
+import { isNoise } from "@/lib/board";
 import TensionMeter from "./TensionMeter";
 import {
   RESOURCE_INFO,
@@ -115,6 +116,7 @@ export default function WorldSituation({
               </select>
             </label>
             {s.events
+              .filter((e) => !isNoise(e))
               .filter((e) => filter === "ALL" || e.category === filter)
               .slice()
               .reverse()

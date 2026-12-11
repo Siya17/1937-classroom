@@ -74,13 +74,19 @@ export function axisTicks(max: number, most = 5) {
   return { ticks, top };
 }
 
+/** A teacher's start/pause/close note with no message for the class. */
+export function isNoise(e: Event) {
+  return e.category === "GM" && !e.command?.reason;
+}
+/** An event anyone in the room may see and that is worth showing. */
+export function isPublicNews(e: Event) {
+  return !e.visibleTo && !isNoise(e);
+}
 /**
  * The latest developments anyone in the room may see, newest last. Private
  * offers are left out, and so are the teacher's start/pause/close notes unless
  * they carry a message for the class.
  */
 export function publicHeadlines(events: Event[], count: number) {
-  return events
-    .filter((e) => !e.visibleTo && (e.category !== "GM" || !!e.command?.reason))
-    .slice(-count);
+  return events.filter(isPublicNews).slice(-count);
 }

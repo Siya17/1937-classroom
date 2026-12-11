@@ -66,3 +66,23 @@ What the new tests cover: upgrading a saved v2 state without phantom changes; on
 Mutation checks: making the spy's private event public, and removing the one-attack rule, each make exactly one test fail.
 
 Not tested: a live class under the new numbers. The tension values, the peace bonus and the lower war damage are first estimates and should be tuned after a pilot. Games saved under v2 are upgraded in place when next opened, so they change rules mid-game; finish or archive running games before deploying. The 60-client polling test ran at p95 2.1 s in dev mode, as it did before this change (it is CPU-bound in dev and is not a production measurement).
+
+## Rules v4, game updates and intro (11 December 2026)
+
+Locally on Windows with Chromium, the embedded PostgreSQL test server and the dev server for the browser tests.
+
+| Check | Result |
+| --- | --- |
+| Unit tests | 112 passed (33 new: `tests/rules-v4.test.ts`, `tests/outcome.test.ts`, `tests/recap.test.ts`, `tests/notices.test.ts`) |
+| TypeScript, ESLint, Prettier (changed files) | Passed |
+| Production build | Passed |
+| Browser suite | 9 of 9 passed |
+| 60-client polling (dev mode) | p95 1.8 s, as before |
+
+What the new tests cover: an offer holding an action and every way it is freed (decline, cancel, round close) or spent (accept); `ACTIONS_HELD` for orders and acceptances; round progress counting held actions; occupied countries trading both ways but not allying; an occupation cancelling alliance offers only; the battle record and its history title; the tribute history entry; who acted, without naming a secret spy; a v3 save continuing under v4; the result card for every kind of command; the round recap measured from the starting values or the previous close, with points during play apart from the close award and the final peace bonus; which notices become centre cards, the defender's card either way, an ally leaving, a teammate's decision, tension changing zone, the teacher's "every team has finished" card, time warnings, the projector showing only what happened after it opened, and the centre-card queue keeping a team's own result and the round's news.
+
+Browser-suite changes: a `dismissAlerts` helper closes centre cards and the screen tour before a test clicks on a student page; the usability test walks the six practice steps, checks the round's news card against the world event ribbon and the "Alliance formed" result card, and checks that dismissed cards stay closed after a reload. Two test-harness problems surfaced and were fixed in the tests, not the app: the tension test assumed tension 3 after the round starts, but a random PEACE world event lowers it to 2 (it now reads the actual value); and faster lobby polling made specs finish sooner, so their teacher sign-ins from localhost hit Better Auth's limit of 3 per 10 seconds (`signInTeacher` in `e2e/auth.ts` now waits as the server asks and retries).
+
+A phone check (390 × 844) found the always-visible world event ribbon and the new header pushing the first decision card below the first screen (1,096 px). On phones the ribbon now shows the event's name and its effect on your country (the full description is on the round's news card), the timer and action dots share a row, the header no longer repeats "Round in progress" while the clock runs, and the "Your decisions" heading is visually hidden. The first card now starts at about 807 px in a one-round room.
+
+Not tested: a live class. Sound and vibration were not checked on real phones, and the screen tour and centre cards were checked in Chromium only. Games saved under v3 are upgraded in place when next opened; deploy between classes, as a team with an offer pending would suddenly have an action held.

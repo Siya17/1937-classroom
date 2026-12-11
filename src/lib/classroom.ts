@@ -64,10 +64,29 @@ export type Event = {
   /** When set, only these countries (and the teacher) may see the event. */
   visibleTo?: string[];
   /** Marks developments clients react to, and the country they happened to. */
-  kind?: "SABOTAGE" | "GENERAL_WAR";
+  kind?: "SABOTAGE" | "SPY_CAUGHT" | "GENERAL_WAR" | "TRIBUTE";
   target?: string;
   /** World tension before and after, when this event moved it. */
   tension?: { before: number; after: number };
+  /** The country whose team gave the command. Never set on an event that must not name it. */
+  actor?: string;
+  /** A decided battle, so screens can say who won without parsing the message. */
+  battle?: Battle;
+  /** Who paid tribute to whom when a round closed. */
+  tribute?: { from: string; to: string }[];
+};
+export type Battle = {
+  attacker: string;
+  defender: string;
+  /** Totals including the dice. */
+  attack: number;
+  defense: number;
+  /** True when the attacker won. */
+  won: boolean;
+  /** True when the defender was occupied by this battle. */
+  occupied: boolean;
+  /** Countries whose alliance with the defender ended because it was occupied. */
+  endedAlliances: string[];
 };
 export type Summary = {
   round: number;
@@ -78,7 +97,7 @@ export type Summary = {
   tension?: number;
 };
 export type State = {
-  rulesVersion: "classroom-v3";
+  rulesVersion: "classroom-v4";
   phase: Phase;
   round: number;
   totalRounds: number;
@@ -156,7 +175,7 @@ export const ORDERS = [
 ] as const;
 export function initialState(totalRounds = 9, duration = 420): State {
   return {
-    rulesVersion: "classroom-v3",
+    rulesVersion: "classroom-v4",
     phase: "LOBBY",
     round: 0,
     totalRounds,
@@ -189,10 +208,11 @@ export function initialState(totalRounds = 9, duration = 420): State {
 /**
  * Brings a saved game up to the current rules. Games saved under Rules v2 have
  * no tension, effects or attack counts; they take the starting values and
- * carry on under the new rules from their next command.
+ * carry on under the new rules from their next command. Rules v4 stores
+ * nothing new: held actions are counted from pending offers.
  */
 export function upgradeState(s: State): State {
-  s.rulesVersion = "classroom-v3";
+  s.rulesVersion = "classroom-v4";
   s.tension ??= TENSION.start;
   s.generalWar ??= false;
   s.effects ??= [];
@@ -239,12 +259,40 @@ function cost(c: Country, r: ResourceType, n: number) {
     );
   mod(c, r, -n);
 }
-function order(c: Country) {
-  requireRule(
-    c.used < ORDERS_PER_ROUND,
-    "No orders remaining / 行動回数の上限です",
-    "NO_ACTIONS",
-  );
+/**
+ * Actions held by a country's offers that are waiting for a reply. Pending
+ * offers always belong to the open round: they expire when it closes.
+ */
+export function heldActions(s: Pick<State, "proposals">, name: string) {
+  return s.proposals.filter((p) => p.status === "PENDING" && p.from === name)
+    .length;
+}
+/** Actions a country can still spend this round, after its held offers. */
+export function actionsLeft(s: Pick<State, "proposals">, c: Country) {
+  return Math.max(0, ORDERS_PER_ROUND - c.used - heldActions(s, c.name));
+}
+/**
+ * The error for a country with no free action, or undefined if it has one.
+ * `named` puts the country in the error, for checks that involve two teams.
+ */
+function noActionError(s: State, c: Country, named = false) {
+  if (actionsLeft(s, c) > 0) return undefined;
+  const params: Record<string, string> = named ? { country: c.name } : {};
+  return c.used < ORDERS_PER_ROUND
+    ? new RuleError(
+        "Your remaining actions are held by your offers / 残りの行動は提案で確保されています",
+        "ACTIONS_HELD",
+        params,
+      )
+    : new RuleError(
+        "No orders remaining / 行動回数の上限です",
+        "NO_ACTIONS",
+        params,
+      );
+}
+function order(s: State, c: Country) {
+  const problem = noActionError(s, c);
+  if (problem) throw problem;
   c.used++;
 }
 export function allies(s: State, name: string) {
@@ -255,11 +303,23 @@ export function allies(s: State, name: string) {
 function independent(c: Country) {
   requireRule(!c.master, "Country is occupied / 占領中です");
 }
+/**
+ * Ends an occupied country's alliances and its pending alliance offers, and
+ * returns its former allies. Trade offers stay open: occupied countries may
+ * still trade.
+ */
 function cancelTreaties(s: State, name: string) {
+  const ended = allies(s, name);
   s.alliances = s.alliances.filter((p) => !p.includes(name));
   s.proposals
-    .filter((p) => p.status === "PENDING" && (p.from === name || p.to === name))
+    .filter(
+      (p) =>
+        p.status === "PENDING" &&
+        p.kind === "ALLIANCE" &&
+        (p.from === name || p.to === name),
+    )
     .forEach((p) => (p.status = "CANCELLED"));
+  return ended;
 }
 function free(c: Country) {
   c.master = null;
@@ -288,7 +348,38 @@ export function closeRound(s: State, now: number) {
     .filter((p) => p.status === "PENDING")
     .forEach((p) => (p.status = "EXPIRED"));
   const transfers = tributeTransfers(s);
+  const payers = s.countries.filter((c) => c.master && c.econ > 1);
+  const beforeTribute = s.countries.map((c) => ({ ...c }));
   for (const c of s.countries) mod(c, "econ", transfers.get(c.name) ?? 0);
+  // Tribute is announced, so an occupied team can see where its economy went.
+  if (payers.length) {
+    const pairs = payers.map((c) => ({ from: c.name, to: c.master! }));
+    s.events.push({
+      sequence: s.events.length + 1,
+      round: s.round,
+      at: now,
+      category: "EVENT",
+      kind: "TRIBUTE",
+      message: {
+        en:
+          "Tribute: " +
+          pairs.map((p) => `${p.from} paid 1 economy to ${p.to}`).join("; "),
+        ja:
+          "貢納: " +
+          pairs
+            .map((p) => `${p.from}が${p.to}に経済力1を支払いました`)
+            .join("。"),
+      },
+      draws: [],
+      tribute: pairs,
+      changes: s.countries.flatMap((c) => {
+        const before = beforeTribute.find((b) => b.name === c.name)!;
+        return before.econ !== c.econ
+          ? [{ country: c.name, before, after: { ...c } }]
+          : [];
+      }),
+    });
+  }
   const scores: Record<string, number> = {};
   // When the last round closes, a calm world rewards every independent country.
   const peace =
@@ -436,12 +527,19 @@ export function treatyAcceptanceError(
     kind === "TRADE" ? TRADE_COST : allianceCost(from.name, to.name);
   for (const c of [from, to]) {
     const country = c.name;
-    if (c.master)
+    // Occupied countries may trade, but not make alliances.
+    if (c.master && kind === "ALLIANCE")
       return new RuleError("Country is occupied", "COUNTRY_OCCUPIED", {
         country,
       });
-    if (c.used >= ORDERS_PER_ROUND)
+    // The proposer's action is held by this offer; the one accepting needs a
+    // free action of its own.
+    if (c === from && c.used >= ORDERS_PER_ROUND)
       return new RuleError("No orders remaining", "NO_ACTIONS", { country });
+    if (c === to) {
+      const problem = noActionError(s, c, true);
+      if (problem) return problem;
+    }
     if (c.dip < required) {
       return new RuleError(
         "Insufficient diplomatic influence",
@@ -495,6 +593,7 @@ export function execute(
       changesFor?: string[];
       kind?: Event["kind"];
       target?: string;
+      battle?: Battle;
     } = {},
   ) =>
     s.events.push({
@@ -515,6 +614,9 @@ export function execute(
       ...(only ? { visibleTo: only } : {}),
       ...(extra.kind ? { kind: extra.kind } : {}),
       ...(extra.target ? { target: extra.target } : {}),
+      ...(extra.battle ? { battle: extra.battle } : {}),
+      // An event that hides its command also hides who gave it.
+      ...(actor && !teacher && extra.command !== false ? { actor } : {}),
       ...(s.tension !== tensionBefore
         ? { tension: { before: tensionBefore, after: s.tension } }
         : {}),
@@ -684,18 +786,19 @@ export function execute(
   // Pending offers, declines and cancellations are between the two teams only.
   let privateTo: string[] | undefined;
   if (cmd.type === "PROPOSE") {
-    independent(c);
     requireRule(target && target !== c, "Select another participating country");
-    independent(target);
     requireRule(
       cmd.action === "TRADE" || cmd.action === "ALLIANCE",
       "Invalid treaty",
     );
-    requireRule(
-      c.used < ORDERS_PER_ROUND,
-      "No orders remaining / 行動回数の上限です",
-      "NO_ACTIONS",
-    );
+    // Occupied countries may trade, but not make alliances.
+    if (cmd.action === "ALLIANCE") {
+      independent(c);
+      independent(target);
+    }
+    // Sending holds one of the sender's actions until the offer is answered.
+    const busy = noActionError(s, c);
+    if (busy) throw busy;
     const problem = treatyProposalError(s, c, target, cmd.action);
     if (problem) throw problem;
     privateTo = [c.name, target.name];
@@ -718,8 +821,9 @@ export function execute(
       const from = s.countries.find((c) => c.name === p.from)!;
       const problem = treatyAcceptanceError(s, from, c, p.kind);
       if (problem) throw problem;
-      order(from);
-      order(c);
+      // The proposer's held action is now spent; the one accepting spends one.
+      from.used++;
+      order(s, c);
       const payment =
         p.kind === "TRADE" ? TRADE_COST : allianceCost(from.name, c.name);
       cost(from, "dip", payment);
@@ -752,11 +856,11 @@ export function execute(
     }
   } else {
     requireRule(cmd.type === "ORDER", "Unknown command");
-    order(c);
+    order(s, c);
     if (cmd.action === "SPECIAL") {
       requireRule(
         !c.master || occupiedActions(c.name).includes("SPECIAL"),
-        "Occupied teams may rebuild or resist",
+        "Occupied teams may rebuild, resist or trade / 占領中は復興・抵抗・貿易のみ可能です",
       );
       requireRule(!c.special, "Special power already used", "SPECIAL_USED");
       c.special = true;
@@ -809,7 +913,7 @@ export function execute(
       } else {
         requireRule(
           cmd.action === "RESIST",
-          "Occupied teams may rebuild or resist",
+          "Occupied teams may rebuild, resist or trade / 占領中は復興・抵抗・貿易のみ可能です",
         );
         cost(c, "pol", 2);
         if (roll(10) >= 6) free(c);
@@ -867,7 +971,7 @@ export function execute(
             `${c.name}の工作員が${target.name}で摘発されました`,
             "ACTION",
             undefined,
-            { command: false },
+            { command: false, kind: "SPY_CAUGHT", target: target.name },
           );
         }
       } else {
@@ -895,6 +999,15 @@ export function execute(
             ) +
             defenceBonus(s, target.name) +
             roll(6);
+        const battle: Battle = {
+          attacker: c.name,
+          defender: target.name,
+          attack,
+          defense,
+          won: attack > defense,
+          occupied: false,
+          endedAlliances: [],
+        };
         if (attack > defense) {
           const loot = Math.min(WAR_RESULT.loot, target.econ);
           mod(target, "econ", -WAR_RESULT.damage.econ);
@@ -904,7 +1017,8 @@ export function execute(
           raise(TENSION.warWon);
           if (!target.econ || !target.mil) {
             target.master = c.name;
-            cancelTreaties(s, target.name);
+            battle.occupied = true;
+            battle.endedAlliances = cancelTreaties(s, target.name);
             raise(TENSION.conquest);
             for (const puppet of s.countries.filter(
               (p) => p.master === target.name,
@@ -919,10 +1033,13 @@ export function execute(
           target.vp += WAR_RESULT.defenderPoints;
           raise(TENSION.warLost);
         }
+        const winner = battle.won ? c.name : target.name;
         log(
-          `Battle: ${c.name} ${attack} vs ${target.name} ${defense}`,
-          `戦闘: ${c.name} ${attack} 対 ${target.name} ${defense}`,
+          `Battle: ${c.name} ${attack} vs ${target.name} ${defense} — ${winner} wins`,
+          `戦闘: ${c.name} ${attack} 対 ${target.name} ${defense} — ${winner}の勝利`,
           "WAR",
+          undefined,
+          { battle },
         );
       }
     }

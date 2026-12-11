@@ -1,7 +1,9 @@
 import { INITIAL_COUNTRIES, Ideology } from "./gameEngine";
 import {
+  actionsLeft,
   allies,
   treatyProposalError,
+  type Battle,
   type Country,
   type Effect,
   type State,
@@ -319,7 +321,7 @@ export function countryName(name: string, lang: Lang) {
   };
   return d ? text(lang, aliases[name] ?? copy(d.name_en, d.name_ja)) : name;
 }
-export function goals(c: Country): {
+export function goals(c: Pick<Country, "name">): {
   primary: Copy;
   secondary: Copy;
   suggestion: Copy;
@@ -433,8 +435,8 @@ export function costText(id: string, c: Country, lang: Lang, target?: Country) {
     return text(
       lang,
       copy(
-        `Free to propose. If accepted, each side spends 1 action and ${en}.`,
-        `送信は無料。承認時に双方が1行動と${ja}を消費。`,
+        `Sending holds 1 team action until they answer; you get it back if they decline, you cancel, or the round ends. If accepted, both sides spend 1 action and ${en}.`,
+        `送信すると返答まで1行動が確保されます（拒否・取消・ラウンド終了で戻ります）。承認されると双方が1行動と${ja}を消費。`,
       ),
     );
   return text(
@@ -447,11 +449,7 @@ export function costText(id: string, c: Country, lang: Lang, target?: Country) {
         ),
   );
 }
-/**
- * Why `c` cannot take action `id` right now ("" if it can). Pass `who` (an
- * English country name) when `c` is not the viewer, so wording that says
- * "your team" is rewritten about that country instead.
- */
+/** Why `c` cannot take action `id` right now ("" if it can). */
 export function unavailable(
   s: State,
   c: Country,
@@ -475,20 +473,23 @@ export function unavailable(
         "教員によるラウンドの開始・再開を待ってください。",
       ),
     );
-  if (c.used >= ORDERS_PER_ROUND)
-    return text(
-      lang,
-      copy(
-        "Your team has used both actions this round.",
-        "チームはこのラウンドの2行動を使用しました。",
-      ),
-    );
+  if (actionsLeft(s, c) <= 0) {
+    if (c.used >= ORDERS_PER_ROUND)
+      return text(
+        lang,
+        copy(
+          "Your team has used both actions this round.",
+          "チームはこのラウンドの2行動を使用しました。",
+        ),
+      );
+    return heldText(s, c, lang);
+  }
   if (c.master && !occupiedActions(c.name).includes(id))
     return text(
       lang,
       copy(
-        "Your country is occupied. Choose Rebuild or Work towards independence.",
-        "占領中です。復興または独立に向けた行動を選んでください。",
+        "Your country is occupied. Choose Rebuild, Work towards independence, or offer a trade.",
+        "占領中です。復興、独立に向けた行動、または貿易の提案を選んでください。",
       ),
     );
   if (!c.master && ["REBUILD", "RESIST"].includes(id))
@@ -499,7 +500,8 @@ export function unavailable(
         "この行動は占領中の国だけが使えます。",
       ),
     );
-  if (target?.master)
+  // Occupied countries may still trade.
+  if (target?.master && id !== "TRADE")
     return text(
       lang,
       copy(
@@ -564,6 +566,48 @@ export function unavailable(
     );
   return "";
 }
+/** Countries `c` has offers out to, waiting for a reply. */
+export function heldFor(s: Pick<State, "proposals">, c: Country) {
+  return s.proposals
+    .filter((p) => p.status === "PENDING" && p.from === c.name)
+    .map((p) => p.to);
+}
+/** Why a team cannot act although it has not spent both actions. */
+export function heldText(s: Pick<State, "proposals">, c: Country, lang: Lang) {
+  const to = heldFor(s, c),
+    en = to.map((n) => countryName(n, "en")).join(" and "),
+    ja = to.map((n) => countryName(n, "ja")).join("と");
+  return text(
+    lang,
+    to.length > 1
+      ? copy(
+          `Your actions are held by your offers to ${en}. Cancel one on the Diplomacy tab to use the action now.`,
+          `${ja}への提案で行動が確保されています。使うには外交タブで提案を取り消してください。`,
+        )
+      : copy(
+          `Your remaining action is held by your offer to ${en}. Cancel it on the Diplomacy tab to use the action now.`,
+          `残りの行動は${ja}への提案で確保されています。使うには外交タブで提案を取り消してください。`,
+        ),
+  );
+}
+/** One line saying who won a battle, for history, notices and the projector. */
+export function battleTitle(b: Battle, lang: Lang) {
+  const a = (l: "en" | "ja") => countryName(b.attacker, l),
+    d = (l: "en" | "ja") => countryName(b.defender, l);
+  const line = b.won
+    ? copy(
+        `${a("en")} defeated ${d("en")} (${b.attack} to ${b.defense})`,
+        `${a("ja")}が${d("ja")}に勝利（${b.attack}対${b.defense}）`,
+      )
+    : copy(
+        `${d("en")} held off ${a("en")}'s attack (${b.defense} to ${b.attack})`,
+        `${d("ja")}が${a("ja")}の攻撃を退けた（${b.defense}対${b.attack}）`,
+      );
+  const occupied = b.occupied
+    ? copy(` — ${d("en")} is now occupied`, `。${d("ja")}は占領されました`)
+    : copy("", "");
+  return text(lang, copy(line.en + occupied.en, line.ja + occupied.ja));
+}
 /** What a lasting effect of a national advantage does, in plain words. */
 export function effectText(e: Effect, lang: Lang) {
   const c =
@@ -584,6 +628,27 @@ export function effectText(e: Effect, lang: Lang) {
   return text(lang, c);
 }
 export function eventTitle(e: Event, lang: Lang) {
+  if (e.battle) return battleTitle(e.battle, lang);
+  if (e.tribute)
+    return text(
+      lang,
+      copy(
+        "Tribute: " +
+          e.tribute
+            .map(
+              (t) =>
+                `${countryName(t.from, "en")} paid 1 economy to ${countryName(t.to, "en")}`,
+            )
+            .join("; "),
+        "貢納：" +
+          e.tribute
+            .map(
+              (t) =>
+                `${countryName(t.from, "ja")}が${countryName(t.to, "ja")}に経済力1を支払いました`,
+            )
+            .join("。"),
+      ),
+    );
   if (e.message.en.startsWith("Liberated ")) return text(lang, e.message);
   const actor = e.message.en.startsWith("Battle: ")
     ? e.message.en.slice(8).split(" ")[0]
@@ -679,6 +744,10 @@ export function friendlyError(error: unknown, lang: Lang) {
     NO_ACTIONS: copy(
       "Your team has used both actions this round.",
       "チームはこのラウンドの2行動を使用しました。",
+    ),
+    ACTIONS_HELD: copy(
+      "Your remaining actions are held by offers waiting for a reply. Cancel an offer on the Diplomacy tab to free an action.",
+      "残りの行動は返答待ちの提案で確保されています。外交タブで提案を取り消すと行動が戻ります。",
     ),
     STALE_ROUND: copy(
       "The round has changed. Review your decision again.",

@@ -5,7 +5,8 @@ import {
   type Country,
   type State,
 } from "@/lib/classroom";
-import { CALM_MAX, TENSION, peaceBonus } from "@/lib/rules";
+import { CALM_MAX, ORDERS_PER_ROUND, TENSION, peaceBonus } from "@/lib/rules";
+import { BLOCS } from "@/lib/board";
 import {
   text,
   copy,
@@ -35,9 +36,19 @@ export default function CountryDossier({
     g = goals(c),
     points = projectedRoundScore(c, s),
     L = (en: string, ja: string) => text(lang, copy(en, ja));
+  if (briefing)
+    return (
+      <ShortBriefing
+        country={c}
+        state={s}
+        lang={lang}
+        onReady={onReady}
+        onPractice={onPractice}
+      />
+    );
   return (
     <section
-      className={"dossier panel " + (briefing ? "country-briefing" : "")}
+      className="dossier panel"
       aria-label={L("Your country briefing", "自国の概要")}
     >
       <div className="dossier-cover">
@@ -47,21 +58,21 @@ export default function CountryDossier({
       </div>
       <div className="panel-body">
         <h3>{L("Your country briefing", "自国の概要")}</h3>
-        <ResourceDisplay country={c} lang={lang} explain={briefing} />
+        <ResourceDisplay country={c} lang={lang} />
         {c.master && (
           <p className="notice">
             {L("Your country is occupied by", "現在の占領国：")}{" "}
             {countryName(c.master, lang)}.{" "}
             {L(
-              "You can rebuild and work towards independence.",
-              "復興と抵抗で独立を目指せます。",
+              "You can rebuild, trade and work towards independence.",
+              "復興・貿易・抵抗で独立を目指せます。",
             )}
           </p>
         )}
         <h3>
           {L("How your country earns victory points", "自国の得点の獲得方法")}
         </h3>
-        <details open={briefing}>
+        <details>
           <summary>{L("How this works", "得点の仕組み")}</summary>
           <p>
             {L(
@@ -113,7 +124,7 @@ export default function CountryDossier({
           )}
         </p>
         <h3>{L("Your national advantage", "国の特殊能力")}</h3>
-        <details open={briefing}>
+        <details>
           <summary>
             {c.special
               ? L("Already used", "使用済み")
@@ -144,6 +155,165 @@ export default function CountryDossier({
               </p>
             )),
           )}
+          <p className="advice">
+            <strong>{L("Opening suggestion", "最初の行動のヒント")}</strong>
+            <br />
+            {text(lang, g.suggestion)}
+          </p>
+        </details>
+        {onPractice && (
+          <button onClick={onPractice}>
+            {L("Try the 2-minute practice", "2分間の練習を試す")}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * "Your country in 30 seconds": who you are, how you score and your special
+ * power on three cards. The longer explanations fold underneath.
+ */
+function ShortBriefing({
+  country: c,
+  state: s,
+  lang,
+  onReady,
+  onPractice,
+}: {
+  country: Country;
+  state: State;
+  lang: Lang;
+  onReady?: () => void;
+  onPractice?: () => void;
+}) {
+  const d = INITIAL_COUNTRIES.find((d) => d.name_en === c.name)!,
+    bloc = BLOCS.find((b) => b.ideology === d.ideology)!,
+    g = goals(c),
+    points = projectedRoundScore(c, s),
+    L = (en: string, ja: string) => text(lang, copy(en, ja));
+  return (
+    <section
+      className="dossier panel country-briefing"
+      aria-label={L("Your country briefing", "自国の概要")}
+    >
+      <div className="dossier-cover">
+        <span className="eyebrow">
+          {L("Your country in 30 seconds", "30秒でわかる自国")}
+        </span>
+        <h2>
+          <span aria-hidden="true">{d.flag}</span> {countryName(c.name, lang)}
+        </h2>
+        <p>{text(lang, copy(d.history_en, d.history_ja))}</p>
+      </div>
+      <div className="panel-body">
+        <div className="briefing-cards">
+          <article className="briefing-card">
+            <span className="briefing-number" aria-hidden="true">
+              1
+            </span>
+            <h3>{L("Who you are", "自国について")}</h3>
+            <p>
+              <strong>{L(`${bloc.en} group`, `${bloc.ja}グループ`)}</strong>
+              {" · "}
+              {L(
+                `Your team shares ${ORDERS_PER_ROUND} actions each round.`,
+                `チームで毎ラウンド${ORDERS_PER_ROUND}回の行動を共有します。`,
+              )}
+            </p>
+            <ResourceDisplay country={c} lang={lang} />
+            {c.master && (
+              <p className="notice">
+                {L("Occupied by", "占領国：")} {countryName(c.master, lang)}.{" "}
+                {L(
+                  "You can rebuild, trade and work towards independence.",
+                  "復興・貿易・抵抗で独立を目指せます。",
+                )}
+              </p>
+            )}
+          </article>
+          <article className="briefing-card">
+            <span className="briefing-number" aria-hidden="true">
+              2
+            </span>
+            <h3>{L("How you score", "得点の取り方")}</h3>
+            <p className="briefing-goal">{text(lang, g.primary)}</p>
+            <label className="goal-progress">
+              {text(lang, RESOURCE_INFO[g.resource])}: {c[g.resource]} /{" "}
+              {g.target}
+              <progress
+                value={Math.min(c[g.resource], g.target)}
+                max={g.target}
+              />
+            </label>
+            <p>
+              {L(
+                "Plus 1 victory point every round just for taking part.",
+                "さらに、参加するだけで毎ラウンド勝利点1。",
+              )}
+            </p>
+          </article>
+          <article className="briefing-card">
+            <span className="briefing-number" aria-hidden="true">
+              3
+            </span>
+            <h3>{L("Your special power", "国の特殊能力")}</h3>
+            <p>
+              <strong>
+                {text(lang, copy(d.special_title_en, d.special_title_ja))}
+              </strong>
+              {": "}
+              {text(lang, copy(d.special_desc_en, d.special_desc_ja))}
+            </p>
+            <p className="hint">
+              {c.special
+                ? L("Already used.", "使用済みです。")
+                : L(
+                    "Once per game. Uses 1 team action.",
+                    "ゲーム中1回のみ。チームの1行動を使用。",
+                  )}
+            </p>
+          </article>
+        </div>
+        <details className="briefing-more">
+          <summary>
+            {L(
+              "More detail: resources, world tension and a first move",
+              "詳しく：資源・世界の緊張度・最初の一手",
+            )}
+          </summary>
+          <ResourceDisplay country={c} lang={lang} explain />
+          <h3>{L("A second way to score", "もう一つの得点方法")}</h3>
+          <p>
+            {text(lang, g.secondary)}
+            {(d.ideology.includes("Liberal") ||
+              d.ideology.includes("Fascist")) &&
+              s.locked &&
+              s.countries.length < 4 &&
+              " " +
+                L(
+                  "This room has fewer than four countries, so this bonus is out of reach.",
+                  "参加国が4か国未満のため、この追加点は獲得できません。",
+                )}
+          </p>
+          <p className="score-line">
+            {L(
+              "At these levels, next round-end score:",
+              "現在の状態でラウンドが終了すると：",
+            )}{" "}
+            <strong>
+              {points}{" "}
+              {L(points === 1 ? "victory point" : "victory points", "勝利点")}
+            </strong>
+          </p>
+          <h3>{L("World tension", "世界の緊張度")}</h3>
+          <p>
+            {L(
+              `Tension is ${s.tension} of ${TENSION.max}. If it is ${CALM_MAX} or less when the game ends, every independent country earns ${peaceBonus(0, false)} extra victory points. War and spying raise it; trade and alliances between different groups lower it.`,
+              `緊張度は${TENSION.max}のうち${s.tension}です。ゲーム終了時に${CALM_MAX}以下なら、独立国すべてが勝利点${peaceBonus(0, false)}を追加で獲得します。戦争と諜報で上がり、異なるグループ間の貿易・同盟で下がります。`,
+            )}
+          </p>
           <p className="advice">
             <strong>{L("Opening suggestion", "最初の行動のヒント")}</strong>
             <br />

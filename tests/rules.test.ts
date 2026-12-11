@@ -29,7 +29,7 @@ function act(
 }
 test("14 countries and fixed version", () => {
   assert.equal(initialState().countries.length, 14);
-  assert.equal(initialState().rulesVersion, "classroom-v3");
+  assert.equal(initialState().rulesVersion, "classroom-v4");
 });
 test("development thresholds and costs", () => {
   for (const [action, resource, cost, threshold] of [

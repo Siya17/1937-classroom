@@ -3,6 +3,7 @@ import {
   text,
   copy,
   costText,
+  costs,
   unavailable,
   themeFor,
   countryName,
@@ -24,8 +25,10 @@ import {
   ATTACKS_PER_ROUND,
   BUILD_RULES,
   TENSION,
+  TRADE_COST,
   WAR_COST,
   WAR_RESULT,
+  allianceCost,
   crossBloc,
   warOdds,
 } from "@/lib/rules";
@@ -39,6 +42,7 @@ export default function ActionReview({
   onClose,
   onSend,
   busy,
+  practice = false,
 }: {
   state: State;
   country: Country;
@@ -46,9 +50,11 @@ export default function ActionReview({
   action: ActionId;
   target: string;
   onTarget: (s: string) => void;
-  onClose: () => void;
+  onClose?: () => void;
   onSend: (cmd: Command) => void;
   busy: boolean;
+  /** Inside the practice: no close button and a practice label. */
+  practice?: boolean;
 }) {
   const a = ACTIONS.find((a) => a.id === action)!,
     t = s.countries.find((c) => c.name === target),
@@ -108,10 +114,20 @@ export default function ActionReview({
           "この2か国は異なるグループなので、合意すると世界の緊張度が1下がります。",
         );
       return null;
-    })();
+    })(),
+    // Diplomatic influence this decision would leave too low for an offer of
+    // ours that is still waiting: both sides pay only when it is accepted.
+    dipLeft = c.dip - (costs(action, c, t).dip ?? 0),
+    shortOffer = s.proposals.find(
+      (p) =>
+        p.status === "PENDING" &&
+        p.from === c.name &&
+        dipLeft <
+          (p.kind === "TRADE" ? TRADE_COST : allianceCost(p.from, p.to)),
+    );
   return (
     <section
-      id="action-review"
+      id={practice ? "practice-review" : "action-review"}
       className="review-panel panel"
       aria-label={L("Review your decision", "行動の確認")}
       tabIndex={-1}
@@ -119,7 +135,11 @@ export default function ActionReview({
       <div className="panel-body">
         <div className="section-heading">
           <h2>{text(lang, a.title)}</h2>
-          <button onClick={onClose}>{L("Close review", "確認を閉じる")}</button>
+          {onClose && (
+            <button onClick={onClose}>
+              {L("Close review", "確認を閉じる")}
+            </button>
+          )}
         </div>
         {theme && <p className="card-category">{text(lang, theme.title)}</p>}
         <p>{text(lang, a.purpose)}</p>
@@ -134,12 +154,14 @@ export default function ActionReview({
                 .filter(
                   (t) =>
                     t.name !== c.name &&
-                    !t.master &&
+                    // Occupied countries may still trade.
+                    (!t.master || action === "TRADE") &&
                     (action !== "BREAK" || allies(s, c.name).includes(t.name)),
                 )
                 .map((t) => (
                   <option key={t.name} value={t.name}>
                     {countryName(t.name, lang)}
+                    {t.master ? " · " + L("occupied", "占領中") : ""}
                   </option>
                 ))}
             </select>
@@ -220,8 +242,16 @@ export default function ActionReview({
           {["TRADE", "ALLIANCE"].includes(action) && (
             <p>
               {L(
-                "Sending reserves nothing. Both teams need an action and enough diplomatic influence when the other team accepts.",
-                "送信時に行動や資源は確保されません。承認時に双方の残り行動と外交力が必要です。",
+                "Sending holds 1 of your team actions until they answer. Both teams need enough diplomatic influence when the other team accepts.",
+                "送信すると返答まで1行動が確保されます。承認時に双方とも十分な外交力が必要です。",
+              )}
+            </p>
+          )}
+          {shortOffer && !["TRADE", "ALLIANCE"].includes(action) && (
+            <p className="availability">
+              {L(
+                `This leaves you ${dipLeft} diplomatic influence, but your offer to ${countryName(shortOffer.to, "en")} needs ${shortOffer.kind === "TRADE" ? TRADE_COST : allianceCost(shortOffer.from, shortOffer.to)} when it is accepted.`,
+                `実行すると外交力が${dipLeft}になりますが、${countryName(shortOffer.to, "ja")}への提案の承認には${shortOffer.kind === "TRADE" ? TRADE_COST : allianceCost(shortOffer.from, shortOffer.to)}必要です。`,
               )}
             </p>
           )}
@@ -265,9 +295,11 @@ export default function ActionReview({
             })
           }
         >
-          {["TRADE", "ALLIANCE"].includes(action)
-            ? L("Send this proposal", "この提案を送る")
-            : L("Confirm this action", "この行動を実行")}
+          {practice
+            ? L("Try the practice action", "練習の行動を試す")
+            : ["TRADE", "ALLIANCE"].includes(action)
+              ? L("Send this proposal", "この提案を送る")
+              : L("Confirm this action", "この行動を実行")}
         </button>
       </div>
     </section>

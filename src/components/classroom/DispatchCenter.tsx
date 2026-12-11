@@ -19,6 +19,7 @@ export default function DispatchCenter({
   country: c,
   lang,
   onSend,
+  onPropose,
   busy,
   selected,
   read,
@@ -28,6 +29,8 @@ export default function DispatchCenter({
   country?: Country;
   lang: Lang;
   onSend: (c: Command) => void;
+  /** Opens the proposal form; absent when the viewer cannot propose now. */
+  onPropose?: (kind: "TRADE" | "ALLIANCE") => void;
   busy: boolean;
   selected?: string;
   read: string[];
@@ -129,12 +132,20 @@ export default function DispatchCenter({
           </>
         )}
         {p.status === "PENDING" && p.from === c?.name && (
-          <button
-            disabled={busy || s.phase !== "RUNNING"}
-            onClick={() => onSend({ type: "CANCEL", proposalId: p.id })}
-          >
-            {L("Cancel your proposal", "自分の提案を取り消す")}
-          </button>
+          <>
+            <p className="hint">
+              {L(
+                `This offer holds 1 of your team actions until ${countryName(p.to, "en")} answers. Cancel it to get the action back.`,
+                `${countryName(p.to, "ja")}が返答するまで、この提案はチームの1行動を確保しています。取り消すと行動が戻ります。`,
+              )}
+            </p>
+            <button
+              disabled={busy || s.phase !== "RUNNING"}
+              onClick={() => onSend({ type: "CANCEL", proposalId: p.id })}
+            >
+              {L("Cancel your proposal", "自分の提案を取り消す")}
+            </button>
+          </>
         )}
       </article>
     );
@@ -149,11 +160,23 @@ export default function DispatchCenter({
             "対面で話し合い、ここで合意を記録します。承認前に双方の消費を確認しましょう。",
           )}
         </p>
+        {onPropose && c && (
+          <div className="controls propose-shortcuts">
+            <button onClick={() => onPropose("TRADE")}>
+              ✉ {L("Propose a trade", "貿易を提案")}
+            </button>
+            {!c.master && (
+              <button onClick={() => onPropose("ALLIANCE")}>
+                ✉ {L("Propose an alliance", "同盟を提案")}
+              </button>
+            )}
+          </div>
+        )}
         {!s.proposals.length && (
           <p>
             {L(
-              "No proposals yet. Offer trade or an alliance from your decision cards.",
-              "提案はまだありません。行動カードから貿易や同盟を提案できます。",
+              "No proposals yet. Offer a trade or an alliance with the buttons above, or from your decision cards.",
+              "提案はまだありません。上のボタンか行動カードから貿易や同盟を提案できます。",
             )}
           </p>
         )}

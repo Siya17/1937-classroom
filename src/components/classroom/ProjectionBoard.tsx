@@ -413,6 +413,7 @@ export default function ProjectionBoard({
                   </small>
                   <strong>{eventTitle(e, lang)}</strong>
                   {e.category === "WAR" &&
+                    !e.battle &&
                     !e.message.en.startsWith("Liberated") && (
                       <span>{text(lang, e.message)}</span>
                     )}

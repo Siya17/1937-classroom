@@ -137,7 +137,8 @@ test("a delta carries only the new events and summaries", () => {
   const { full, reply } = last!;
   assert.ok("delta" in reply && reply.delta);
   const delta = reply as RoomView;
-  assert.ok(delta.state.events.length <= 3, "only the newest events are sent");
+  // The last step closes the final round: tribute, peace result, round and teacher notes.
+  assert.ok(delta.state.events.length <= 4, "only the newest events are sent");
   assert.ok(full.state.events.length > 50);
   assert.ok(JSON.stringify(reply).length < JSON.stringify(full).length / 3);
   assert.equal(delta.delta!.events, full.state.events.length);

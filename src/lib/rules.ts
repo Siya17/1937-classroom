@@ -102,16 +102,17 @@ export function crossBloc(a: string, b: string) {
   return ideologyOf(a) !== ideologyOf(b);
 }
 /**
- * What an occupied country may do. China's Guerrilla Mobilization is the one
- * national advantage that works under occupation.
+ * What an occupied country may do. It may still trade (but not make
+ * alliances). China's Guerrilla Mobilization is the one national advantage
+ * that works under occupation.
  */
 export function occupiedActions(country: string) {
   const code = INITIAL_COUNTRIES.find(
     (c) => c.name_en === country,
   )?.special_code;
   return code === "CHN_GUERRILLA"
-    ? ["REBUILD", "RESIST", "SPECIAL"]
-    : ["REBUILD", "RESIST"];
+    ? ["REBUILD", "RESIST", "TRADE", "SPECIAL"]
+    : ["REBUILD", "RESIST", "TRADE"];
 }
 export function allianceCost(a: string, b: string) {
   const x = INITIAL_COUNTRIES.find((c) => c.name_en === a)!.ideology,
