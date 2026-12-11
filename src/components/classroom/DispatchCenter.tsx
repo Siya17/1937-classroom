@@ -71,7 +71,12 @@ export default function DispatchCenter({
         key={p.id}
       >
         <span className="eyebrow">
-          {text(lang, statuses[p.status])}
+          {p.status === "CANCELLED" && p.endedByOccupation
+            ? L(
+                `Ended: ${countryName(p.endedByOccupation, "en")} was occupied`,
+                `${countryName(p.endedByOccupation, "ja")}の占領により終了`,
+              )
+            : text(lang, statuses[p.status])}
           {isIncoming && !read.includes("offer:" + p.id)
             ? " · " + L("New", "新着")
             : ""}

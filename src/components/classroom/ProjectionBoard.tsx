@@ -412,9 +412,11 @@ export default function ProjectionBoard({
                     {L("Round", "ラウンド")} {e.round}
                   </small>
                   <strong>{eventTitle(e, lang)}</strong>
+                  {/* Battles saved before Rules v4 have no battle data; their
+                      message carries the totals. */}
                   {e.category === "WAR" &&
                     !e.battle &&
-                    !e.message.en.startsWith("Liberated") && (
+                    e.kind !== "LIBERATION" && (
                       <span>{text(lang, e.message)}</span>
                     )}
                 </li>

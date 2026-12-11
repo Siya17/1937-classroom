@@ -649,7 +649,27 @@ export function eventTitle(e: Event, lang: Lang) {
             .join("。"),
       ),
     );
-  if (e.message.en.startsWith("Liberated ")) return text(lang, e.message);
+  if (e.kind === "LIBERATION" && e.target) {
+    const freed = (l: "en" | "ja") => countryName(e.target!, l),
+      by = (l: "en" | "ja") => countryName(e.actor!, l);
+    return text(
+      lang,
+      e.actor
+        ? copy(
+            `${by("en")} liberated ${freed("en")}`,
+            `${by("ja")}が${freed("ja")}を解放`,
+          )
+        : copy(`Liberated ${freed("en")}`, `${freed("ja")}を解放`),
+    );
+  }
+  if (e.kind === "OIL" && e.target)
+    return text(
+      lang,
+      copy(
+        `Oil discovered in ${countryName(e.target, "en")}`,
+        `${countryName(e.target, "ja")}で油田発見`,
+      ),
+    );
   const actor = e.message.en.startsWith("Battle: ")
     ? e.message.en.slice(8).split(" ")[0]
     : e.message.en.split(":")[0];

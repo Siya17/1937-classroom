@@ -206,61 +206,83 @@ export function getNotices(s: State, country: string, lang: Lang): Notice[] {
     )
     .flatMap<Notice>((p) => {
       const other = p.from === country ? p.to : p.from,
-        occupied = s.countries.find((c) => c.name === other)?.master;
-      // An offer of ours that ended without a reply was ended by an occupation.
-      if (p.from === country && p.status === "CANCELLED") {
-        if (!occupied) return [];
-        return [
+        mine = p.from === country,
+        en = countryName(other, "en"),
+        ja = countryName(other, "ja"),
+        reply = (tone: Tone, message: string): Notice[] => [
           {
             id: "reply:" + p.id + ":" + p.status,
             proposalId: p.id,
             kind: "reply",
-            tone: "bad",
-            icon: "✖",
+            tone,
+            icon: tone === "good" ? "✓" : tone === "bad" ? "✖" : "✉",
             spotlight: false,
             title: L("Treaty reply", "提案への返答"),
-            message: L(
-              `Your alliance offer to ${countryName(other, "en")} ended because it was occupied. The action it held is free again.`,
-              `${countryName(other, "ja")}が占領されたため、同盟の提案は終了しました。確保していた行動は戻りました。`,
-            ),
+            message,
             action: "diplomacy",
           },
         ];
-      }
-      return [
-        {
-          id: "reply:" + p.id + ":" + p.status,
-          proposalId: p.id,
-          kind: "reply",
-          tone: p.status === "ACCEPTED" ? "good" : "info",
-          icon: p.status === "ACCEPTED" ? "✓" : "✉",
-          spotlight: false,
-          title: L("Treaty reply", "提案への返答"),
-          message:
-            p.status === "CANCELLED" && occupied
-              ? L(
-                  `${countryName(other, "en")}'s alliance offer ended because it was occupied.`,
-                  `${countryName(other, "ja")}が占領されたため、同盟の提案は終了しました。`,
-                )
-              : name(other) +
-                " " +
-                text(
-                  lang,
-                  p.status === "ACCEPTED"
-                    ? copy("accepted your proposal.", "が提案を承認しました。")
-                    : p.status === "CANCELLED"
-                      ? copy(
-                          "withdrew the proposal.",
-                          "が提案を取り消しました。",
-                        )
-                      : copy(
-                          "declined your proposal. The action it held is free again.",
-                          "が提案を拒否しました。確保していた行動は戻りました。",
-                        ),
-                ),
-          action: "diplomacy",
-        },
-      ];
+      if (p.status === "ACCEPTED")
+        return reply(
+          "good",
+          name(other) +
+            " " +
+            text(
+              lang,
+              copy("accepted your proposal.", "が提案を承認しました。"),
+            ),
+        );
+      if (p.status === "DECLINED")
+        return reply(
+          "info",
+          name(other) +
+            " " +
+            text(
+              lang,
+              copy(
+                "declined your proposal. The action it held is free again.",
+                "が提案を拒否しました。確保していた行動は戻りました。",
+              ),
+            ),
+        );
+      // Cancelled: by an occupation (recorded on the offer), or by its sender.
+      if (p.endedByOccupation === other)
+        return reply(
+          "bad",
+          mine
+            ? L(
+                `Your alliance offer to ${en} ended because it was occupied. The action it held is free again.`,
+                `${ja}が占領されたため、同盟の提案は終了しました。確保していた行動は戻りました。`,
+              )
+            : L(
+                `${en}'s alliance offer ended because it was occupied.`,
+                `${ja}が占領されたため、同盟の提案は終了しました。`,
+              ),
+        );
+      if (p.endedByOccupation === country)
+        return reply(
+          "bad",
+          mine
+            ? L(
+                `Your alliance offer to ${en} ended because your country was occupied. The action it held is free again.`,
+                `自国が占領されたため、${ja}への同盟の提案は終了しました。確保していた行動は戻りました。`,
+              )
+            : L(
+                `${en}'s alliance offer ended because your country was occupied.`,
+                `自国が占領されたため、${ja}からの同盟の提案は終了しました。`,
+              ),
+        );
+      // A team that cancels its own offer already knows; tell the other side.
+      if (mine) return [];
+      return reply(
+        "info",
+        name(other) +
+          " " +
+          text(
+            lang,
+            copy("withdrew the proposal.", "が提案を取り消しました。"),
+          ),
+      );
     });
   const thisRound = s.events.filter((e) => e.round === s.round);
   const events = thisRound.flatMap<Notice>((e) => {
@@ -566,6 +588,7 @@ export function getNotices(s: State, country: string, lang: Lang): Notice[] {
 }
 function teamMessage(e: Event, s: State, lang: Lang) {
   if (e.battle) return battleTitle(e.battle, lang);
+  if (e.kind === "LIBERATION") return eventTitle(e, lang);
   const cmd = e.command!,
     other = cmd.target
       ? countryName(cmd.target, lang)
@@ -728,12 +751,13 @@ export function projectorNotices(
   ) =>
     cards.push({ kind: "event", ...n, spotlight: true, sequence: e.sequence });
   for (const e of fresh) {
+    // The round's world event: the start's first event without a kind. An oil
+    // find, logged just before it, has a kind of its own.
     if (
       e.category === "EVENT" &&
       e.command?.type === "START" &&
       !e.kind &&
-      !started.has(e.round) &&
-      !e.message.en.startsWith("Oil discovered")
+      !started.has(e.round)
     ) {
       started.add(e.round);
       const worldEvent =
@@ -779,7 +803,7 @@ export function projectorNotices(
               `${countryName(e.battle.defender, "ja")}が防衛で勝利点2を獲得。`,
             ),
       });
-    else if (e.category === "WAR" && e.message.en.startsWith("Liberated "))
+    else if (e.kind === "LIBERATION")
       card(e, {
         id: "event:" + e.sequence,
         tone: "good",

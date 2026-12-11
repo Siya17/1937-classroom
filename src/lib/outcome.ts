@@ -205,9 +205,9 @@ export function describeOutcome(
   if (command.action === "WAR" && battle) {
     const them = netChange(events, battle.defender),
       dice = events.find((e) => e.battle)!.draws,
-      liberated = events
-        .filter((e) => e.message.en.startsWith("Liberated "))
-        .map((e) => e.message.en.slice("Liberated ".length));
+      liberated = events.flatMap((e) =>
+        e.kind === "LIBERATION" && e.target ? [e.target] : [],
+      );
     return result(
       battle.won ? "good" : "bad",
       "⚔",

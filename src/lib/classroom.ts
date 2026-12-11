@@ -51,6 +51,11 @@ export type Proposal = {
   kind: "TRADE" | "ALLIANCE";
   round: number;
   status: "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+  /**
+   * The country whose occupation cancelled this offer. Absent when a team
+   * cancelled its own offer, and on offers cancelled before this was recorded.
+   */
+  endedByOccupation?: string;
 };
 export type Event = {
   sequence: number;
@@ -63,8 +68,17 @@ export type Event = {
   changes?: { country: string; before: Country; after: Country }[];
   /** When set, only these countries (and the teacher) may see the event. */
   visibleTo?: string[];
-  /** Marks developments clients react to, and the country they happened to. */
-  kind?: "SABOTAGE" | "SPY_CAUGHT" | "GENERAL_WAR" | "TRIBUTE";
+  /**
+   * Marks developments clients react to, and `target` the country they
+   * happened to: the one liberated, or the one that found oil.
+   */
+  kind?:
+    | "SABOTAGE"
+    | "SPY_CAUGHT"
+    | "GENERAL_WAR"
+    | "TRIBUTE"
+    | "LIBERATION"
+    | "OIL";
   target?: string;
   /** World tension before and after, when this event moved it. */
   tension?: { before: number; after: number };
@@ -205,11 +219,17 @@ export function initialState(totalRounds = 9, duration = 420): State {
     effects: [],
   };
 }
+/** How older saved games worded these events; see `upgradeState`. */
+const LIBERATED = "Liberated ",
+  OIL_FOUND = "Oil discovered: ";
 /**
  * Brings a saved game up to the current rules. Games saved under Rules v2 have
  * no tension, effects or attack counts; they take the starting values and
- * carry on under the new rules from their next command. Rules v4 stores
- * nothing new: held actions are counted from pending offers.
+ * carry on under the new rules from their next command. Rules v4 needs no
+ * new defaults: held actions are counted from pending offers.
+ *
+ * Liberations and oil finds were once told apart only by their English
+ * wording. Older events get their `kind` here, so nothing else reads the text.
  */
 export function upgradeState(s: State): State {
   s.rulesVersion = "classroom-v4";
@@ -217,6 +237,17 @@ export function upgradeState(s: State): State {
   s.generalWar ??= false;
   s.effects ??= [];
   for (const c of s.countries) c.attacks ??= 0;
+  for (const e of s.events) {
+    if (e.kind) continue;
+    const text = e.message.en;
+    if (e.category === "WAR" && !e.battle && text.startsWith(LIBERATED)) {
+      e.kind = "LIBERATION";
+      e.target = text.slice(LIBERATED.length);
+    } else if (e.category === "EVENT" && text.startsWith(OIL_FOUND)) {
+      e.kind = "OIL";
+      e.target = text.slice(OIL_FOUND.length);
+    }
+  }
   return s;
 }
 /** Effects that are still in force this round. */
@@ -318,7 +349,12 @@ function cancelTreaties(s: State, name: string) {
         p.kind === "ALLIANCE" &&
         (p.from === name || p.to === name),
     )
-    .forEach((p) => (p.status = "CANCELLED"));
+    .forEach((p) => {
+      p.status = "CANCELLED";
+      // So each side can be told why, rather than guessing from who is
+      // occupied when it looks.
+      p.endedByOccupation = name;
+    });
   return ended;
 }
 function free(c: Country) {
@@ -744,9 +780,14 @@ export function execute(
         const lucky = active[roll(active.length) - 1];
         mod(lucky, "econ", 2);
         log(
-          `Oil discovered: ${lucky.name}`,
+          `${OIL_FOUND}${lucky.name}`,
           `油田発見: ${lucky.name}`,
           "EVENT",
+          undefined,
+          {
+            kind: "OIL",
+            target: lucky.name,
+          },
         );
       }
       log(
@@ -1025,7 +1066,13 @@ export function execute(
             )) {
               free(puppet);
               c.vp += 2;
-              log(`Liberated ${puppet.name}`, `解放: ${puppet.name}`, "WAR");
+              log(
+                `${LIBERATED}${puppet.name}`,
+                `解放: ${puppet.name}`,
+                "WAR",
+                undefined,
+                { kind: "LIBERATION", target: puppet.name },
+              );
             }
           }
         } else {

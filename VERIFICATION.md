@@ -86,3 +86,18 @@ Browser-suite changes: a `dismissAlerts` helper closes centre cards and the scre
 A phone check (390 × 844) found the always-visible world event ribbon and the new header pushing the first decision card below the first screen (1,096 px). On phones the ribbon now shows the event's name and its effect on your country (the full description is on the round's news card), the timer and action dots share a row, the header no longer repeats "Round in progress" while the clock runs, and the "Your decisions" heading is visually hidden. The first card now starts at about 807 px in a one-round room.
 
 Not tested: a live class. Sound and vibration were not checked on real phones, and the screen tour and centre cards were checked in Chromium only. Games saved under v3 are upgraded in place when next opened; deploy between classes, as a team with an offer pending would suddenly have an action held.
+
+## Treaty replies and event kinds (11 December 2026)
+
+A review found the treaty-reply cards guessing why an offer was cancelled from who was occupied at the time they were drawn. Since occupied teams can trade (v4) this went wrong: a team cancelling its own trade offer to an occupied country was told its "alliance offer" had ended through an occupation, an occupied team withdrawing a trade offer was reported the same way, and an occupied country was told the sender had "withdrawn" an alliance offer that the occupation had cancelled. An occupation now records itself on the offers it cancels (`endedByOccupation`). Liberations and oil finds now carry their own event kind instead of being recognised by their English wording.
+
+| Check | Result |
+| --- | --- |
+| Unit tests | 120 passed (8 new in `tests/event-kinds.test.ts`) |
+| TypeScript, ESLint, Prettier (changed files) | Passed |
+| Production build | Passed |
+| Browser suite | 8 of 9 passed in the full run. The 60-client polling test failed when the machine stalled (17 minutes for a test whose round lasts 60 seconds, so the round had ended); run again on its own it passed, p95 2.2 s in dev mode |
+
+What the new tests cover: each of the three wrong cards above; both sides of an alliance offer ended by an occupation, whichever side was occupied; the reason surviving the country's later liberation; the liberation event's kind, target and history title in both languages, the attacker's result card, the projector card and the teammate card; the oil event's kind and that the projector still shows the world event, not the oil find, as the round's news; and events saved without a kind getting one on load, with every other event left unchanged. All eight fail against the previous code.
+
+Not covered: offers cancelled by an occupation before this change carry no reason, so a team that receives one is still told the sender withdrew it. Replies only show for the current round, so this affects at most a round in progress during the deploy.
