@@ -27,6 +27,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      - run: npm run format:check
       - run: npm run db:migrate
       - run: npm run teacher:setup
       - name: Rehearse database backup and restore

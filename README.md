@@ -70,6 +70,7 @@ Commands carry a request UUID and intended round. Their result is persisted, so 
 npm test
 npm run typecheck
 npm run lint
+npm run format:check   # npm run format fixes what it reports
 npm run build
 # Requires a running, migrated PostgreSQL test database and bootstrapped teacher:
 npx playwright install chromium
