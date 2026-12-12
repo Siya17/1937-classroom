@@ -3,6 +3,7 @@ import { EVENT_DECK } from "./gameEngine";
 import {
   CALM_MAX,
   ORDERS_PER_ROUND,
+  RISING_MAX,
   WAR_RESULT,
   peaceBonus,
   tensionZone,
@@ -360,7 +361,32 @@ export function getNotices(s: State, country: string, lang: Lang): Notice[] {
           .filter((t) => t.kind === "TRIBUTE")
           .flatMap((t) => t.tribute ?? []),
         paid = tribute.find((t) => t.from === country),
-        received = tribute.filter((t) => t.to === country).length;
+        received = tribute.filter((t) => t.to === country).length,
+        // Whether peace held, as scored when the last round closed.
+        tension = summary?.tension ?? s.tension,
+        peace = peaceBonus(tension, s.generalWar),
+        peaceLine =
+          !final || !summary
+            ? null
+            : s.generalWar
+              ? L(
+                  "No peace bonus: general war broke out.",
+                  "全面戦争が起きたため、平和ボーナスはありません。",
+                )
+              : !peace
+                ? L(
+                    `No peace bonus: world tension ended at ${tension}, above ${RISING_MAX}.`,
+                    `平和ボーナスなし：世界の緊張度が${tension}で終わり、${RISING_MAX}を超えていました。`,
+                  )
+                : summary.resources[country]?.master
+                  ? L(
+                      `Independent countries earned a +${peace} peace bonus at world tension ${tension}. Occupied countries earn none.`,
+                      `世界の緊張度${tension}で、独立国は平和ボーナス+${peace}を獲得しました。占領下の国には付きません。`,
+                    )
+                  : L(
+                      `Includes the +${peace} peace bonus: world tension ended at ${tension}.`,
+                      `平和ボーナス+${peace}を含みます（世界の緊張度は${tension}で終了）。`,
+                    );
       return [
         {
           ...base,
@@ -390,6 +416,7 @@ export function getNotices(s: State, country: string, lang: Lang): Notice[] {
                 )
             : L("Review your victory points.", "勝利点を確認しましょう。"),
           lines: [
+            ...(peaceLine ? [peaceLine] : []),
             ...(paid
               ? [
                   L(

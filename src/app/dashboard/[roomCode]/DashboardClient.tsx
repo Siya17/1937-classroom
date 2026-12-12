@@ -117,7 +117,8 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     [results, setResults] = useState<Result | null>(null),
     [projection, setProjectionState] = useState(false),
     [howTo, setHowTo] = useState(false),
-    [tourAgain, setTourAgain] = useState(false);
+    [tourAgain, setTourAgain] = useState(false),
+    [tourOnScreen, setTourOnScreen] = useState(false);
   const [lang, setLang] = useLanguage(),
     [sound, setSound] = usePreference("1937-sound", false);
   const tab = selectedTab ?? (view?.teacher ? "teacher" : "decisions");
@@ -470,13 +471,14 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
   ];
   const waitingSpotlights = arrange(notices).spotlights.length > 0;
   // The screen tour runs once, the first time a team sees a running round,
-  // after any centre cards; it can be replayed from Help.
+  // after any centre cards; it can be replayed from Help. Once it is on
+  // screen, centre cards that arrive wait until it ends.
   const showTour =
     !!c &&
     tab === "decisions" &&
     !needsBriefing &&
     !practice &&
-    !waitingSpotlights &&
+    (tourOnScreen || !waitingSpotlights) &&
     (tourAgain || (tourReady && !tourDone && s.phase === "RUNNING"));
   const startLabel =
     s.phase === "LOBBY"
@@ -683,7 +685,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       <AlertCenter
         notices={notices}
         lang={lang}
-        hold={practice}
+        hold={practice || showTour}
         sound={sound}
         onAction={follow}
         onDismiss={dismiss}
@@ -995,6 +997,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       {showTour && (
         <ScreenTour
           lang={lang}
+          onShown={setTourOnScreen}
           onDone={() => {
             setTourDone(true);
             setTourAgain(false);

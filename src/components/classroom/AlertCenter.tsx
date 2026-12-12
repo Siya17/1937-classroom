@@ -120,7 +120,7 @@ export default function AlertCenter({
 }: {
   notices: Notice[];
   lang: Lang;
-  /** Keeps centre cards back, for example while the practice is open. */
+  /** Keeps centre cards back while the practice or the screen tour is open. */
   hold?: boolean;
   sound: boolean;
   onAction: (n: Notice) => void;
@@ -155,11 +155,17 @@ export default function AlertCenter({
       window.removeEventListener("keydown", wake);
     };
   }, [sound]);
+  // A held centre card chimes when it is shown, not while it waits.
   useEffect(() => {
-    const fresh = notices.filter((n) => !announced.current.has(n.id));
+    const waiting = new Set(
+      hold ? arrange(notices).spotlights.map((n) => n.id) : [],
+    );
+    const fresh = notices.filter(
+      (n) => !announced.current.has(n.id) && !waiting.has(n.id),
+    );
     fresh.forEach((n) => announced.current.add(n.id));
     if (fresh.length && sound) chime(fresh.some((n) => n.spotlight));
-  }, [notices, sound]);
+  }, [notices, sound, hold]);
   // "(2) Title" while the tab is in the background.
   const count = notices.length;
   useEffect(() => {

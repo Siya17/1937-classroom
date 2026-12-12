@@ -10,7 +10,8 @@ import {
 } from "../src/lib/notifications";
 import { arrange } from "../src/components/classroom/AlertCenter";
 import { EVENT_DECK } from "../src/lib/gameEngine";
-import { world, act, teacher, queue } from "./helpers-v4";
+import { RISING_MAX, peaceBonus } from "../src/lib/rules";
+import { world, act, teacher, queue, get } from "./helpers-v4";
 
 const seen = (s: State, who: string) =>
   getNotices(redactFor(s, who, false), who, "en");
@@ -177,4 +178,77 @@ test("centre cards queue results first and demote the oldest past three", () => 
     toasts.map((n) => n.id),
     ["a", "b"],
   );
+});
+
+/** Closes the last round at this tension and returns each team's card. */
+function endGame(
+  tension: number,
+  names: string[],
+  prepare?: (s: State) => void,
+) {
+  let s = world(...names);
+  s.totalRounds = 1;
+  s.tension = tension;
+  s.generalWar = tension >= 10;
+  prepare?.(s);
+  s = teacher(s, { type: "CLOSE" });
+  return (who: string, lang: "en" | "ja" = "en") =>
+    getNotices(redactFor(s, who, false), who, lang).find(
+      (n) => n.kind === "round",
+    )!;
+}
+
+test("the game-over card says whether peace held", () => {
+  const calm = endGame(2, ["UK", "France"]);
+  assert.equal(calm("UK").title, "Game over");
+  assert.ok(
+    calm("UK").lines!.includes(
+      `Includes the +${peaceBonus(2, false)} peace bonus: world tension ended at 2.`,
+    ),
+  );
+  assert.ok(
+    calm("UK", "ja").lines!.includes(
+      `平和ボーナス+${peaceBonus(2, false)}を含みます（世界の緊張度は2で終了）。`,
+    ),
+  );
+  const rising = endGame(6, ["UK", "France"]);
+  assert.ok(
+    rising("France").lines!.includes(
+      `Includes the +${peaceBonus(6, false)} peace bonus: world tension ended at 6.`,
+    ),
+  );
+  const tense = endGame(RISING_MAX + 1, ["UK", "France"]);
+  assert.ok(
+    tense("UK").lines!.includes(
+      `No peace bonus: world tension ended at ${RISING_MAX + 1}, above ${RISING_MAX}.`,
+    ),
+  );
+  const war = endGame(10, ["UK", "France"]);
+  assert.ok(
+    war("UK").lines!.includes("No peace bonus: general war broke out."),
+  );
+});
+
+test("an occupied country's game-over card says the peace bonus passed it by", () => {
+  const card = endGame(2, ["Germany", "Austria", "UK"], (s) => {
+    get(s, "Austria").master = "Germany";
+  });
+  const bonus = peaceBonus(2, false);
+  assert.ok(
+    card("Austria").lines!.includes(
+      `Independent countries earned a +${bonus} peace bonus at world tension 2. Occupied countries earn none.`,
+    ),
+  );
+  assert.ok(
+    card("Germany").lines!.includes(
+      `Includes the +${bonus} peace bonus: world tension ended at 2.`,
+    ),
+  );
+});
+
+test("cards for earlier rounds say nothing about the peace bonus", () => {
+  const s = teacher(world("UK", "France"), { type: "CLOSE" });
+  const card = seen(s, "UK").find((n) => n.kind === "round")!;
+  assert.equal(card.title, "Round 1 closed");
+  assert.ok(!card.lines!.some((line) => /peace/i.test(line)));
 });

@@ -52,14 +52,41 @@ const STOPS: { id: string; title: Copy; body: Copy }[] = [
 ];
 
 /**
+ * Where the tour's bubble goes on a screen `viewport` pixels high: below the
+ * highlighted part if it fits, else above it, else over the part's lower
+ * edge. It always stays on screen, so its buttons can be reached even when
+ * the part is taller than the screen.
+ */
+export function bubbleTop(
+  box: { top: number; bottom: number } | null,
+  height: number,
+  viewport: number,
+) {
+  const gap = 14,
+    margin = 12,
+    lowest = viewport - margin - height,
+    top = !box
+      ? 80
+      : box.bottom + gap <= lowest
+        ? box.bottom + gap
+        : box.top - gap - height >= margin
+          ? box.top - gap - height
+          : lowest;
+  return Math.max(margin, Math.min(top, lowest));
+}
+
+/**
  * A short guided look at the real screen: it highlights one part at a time
  * and explains it. Parts that are not on screen are skipped.
  */
 export default function ScreenTour({
   lang,
+  onShown,
   onDone,
 }: {
   lang: Lang;
+  /** Told true while the tour is on screen and false when it goes. */
+  onShown?: (shown: boolean) => void;
   onDone: () => void;
 }) {
   const [stops] = useState(() =>
@@ -67,12 +94,16 @@ export default function ScreenTour({
   );
   const [step, setStep] = useState(0),
     [box, setBox] = useState<DOMRect | null>(null),
+    // The bubble's own height, once drawn; its text differs at each stop.
+    [height, setHeight] = useState(230),
+    bubble = useRef<HTMLElement>(null),
     next = useRef<HTMLButtonElement>(null),
     L = (en: string, ja: string) => text(lang, copy(en, ja)),
     stop = stops[step];
   const measure = useCallback(() => {
     const el = stop && document.querySelector(`[data-tour="${stop.id}"]`);
     setBox(el ? el.getBoundingClientRect() : null);
+    if (bubble.current) setHeight(bubble.current.offsetHeight);
   }, [stop]);
   useLayoutEffect(() => {
     const el = stop && document.querySelector(`[data-tour="${stop.id}"]`);
@@ -95,12 +126,15 @@ export default function ScreenTour({
     };
   }, [measure, onDone]);
   useEffect(() => {
+    onShown?.(true);
+    return () => onShown?.(false);
+  }, [onShown]);
+  useEffect(() => {
     if (!stops.length) onDone();
   }, [stops.length, onDone]);
   if (!stop) return null;
   const pad = 6,
     width = Math.min(360, innerWidth - 24),
-    below = !box || box.bottom + 230 < innerHeight,
     left = box ? Math.max(12, Math.min(box.left, innerWidth - width - 12)) : 12;
   return (
     <div className="tour" role="presentation">
@@ -116,15 +150,12 @@ export default function ScreenTour({
         />
       )}
       <section
-        className={"tour-bubble" + (below ? "" : " above")}
+        ref={bubble}
+        className="tour-bubble"
         role="dialog"
         aria-modal="false"
         aria-labelledby="tour-title"
-        style={{
-          width,
-          left,
-          top: box ? (below ? box.bottom + 14 : box.top - 14) : 80,
-        }}
+        style={{ width, left, top: bubbleTop(box, height, innerHeight) }}
       >
         <p className="eyebrow">
           {L("Screen tour", "画面の案内")} · {step + 1} / {stops.length}

@@ -141,3 +141,20 @@ Formatting: a new `.gitattributes` makes Git check text files out with LF line e
 How the style check worked: a scratch browser script played a full game. At each screen it replaced the page's stylesheet with the old and then the new compiled CSS, in one step so the page could not change in between. It then compared the computed style of every element and of its `::before`, `::after`, `::marker` and `::backdrop`. Screens covered: home, teacher sign-in and workspace, all six practice steps, Japanese, a join error, briefing, lobby, every tab, all six How to play slides, the news card, the screen tour, decisions, action reviews with odds, result and offer cards, diplomacy, paused, round close, final results and the projector in each phase. Each was checked at widths 1600, 1280, 880, 800 and 390 where they apply, plus print, reduced motion, a timer in its last seconds, and every element hovered and focused at once. The only differences were in `<html>` and the `<head>` elements, which are never drawn: they inherit a different font list, while `<body>` sets its own. Two reads of the same stylesheet agreed, and a 0.0001 change to paragraph line height was caught (48 and 108 differences), so the check does see small changes. Next's own build of the new CSS matched the one compared.
 
 Not covered: Safari and Firefox (Chromium only), and hover on real touch devices.
+
+## Screen tour and game-over card (12 December 2026)
+
+- **Cards wait for the tour.** A centre card that arrived mid-tour, such as "Your country was attacked", used to close the tour, which later started again from step 1. Now, once the tour is on screen, centre cards wait until it ends, as the plan intended, and their sound waits with them.
+- **The tour bubble stays on screen.** Found while testing the above: on step 3 the decision cards are taller than a laptop screen (measured from −31 to 752 px in a 720 px window). The bubble was drawn above them, entirely off screen (−376 to −40 px), so students saw the highlight but no text and no Next or Skip button; only Escape got them out. The bubble is now placed by its measured height (the bilingual one is about 340 px, not the 230 px the code assumed). It goes below the part, else above it, else over the part's lower edge, and always stays on screen (`bubbleTop` in `ScreenTour.tsx`).
+- **Peace on the game-over card.** The card now says whether peace held. Calm or rising tension adds "Includes the +3 (or +1) peace bonus" with the final tension. Tension too high or general war says there was no bonus and why. Occupied countries are told the independent countries earned it but occupied ones do not.
+
+| Check                                      | Result                                                           |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| Unit tests                                 | 132 passed (8 new)                                               |
+| TypeScript, ESLint, `npm run format:check` | Passed                                                           |
+| Production build                           | Passed                                                           |
+| Browser suite                              | 11 of 11 passed (2 new); 60-client polling p95 1.2 s in dev mode |
+
+The new browser test, run at laptop (1280×720) and phone (390×844) sizes, starts the tour, has another team attack mid-tour, and checks that the tour keeps its place, that no card opens, that every stop's bubble is fully on screen, and that the attack card appears once the tour ends. Against the previous code it failed at the first of these, when the attack card opened mid-tour. With the card fix alone it then failed at step 3, the off-screen bubble. The two game-over card tests fail against the previous code. The test for earlier rounds' cards, which must not mention peace, passes on both. Screenshots of step 3 at both sizes show the whole bubble with its buttons over the lower edge of the cards.
+
+Not covered: Safari and real phones.
