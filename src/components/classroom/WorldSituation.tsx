@@ -20,6 +20,7 @@ export default function WorldSituation({
   lang: Lang;
   standingsOnly?: boolean;
 }) {
+  const [limit, setLimit] = useState(12);
   const [filter, setFilter] = useState("ALL"),
     L = (en: string, ja: string) => text(lang, copy(en, ja)),
     sorted = [...s.countries].sort((a, b) => b.vp - a.vp);
@@ -36,6 +37,11 @@ export default function WorldSituation({
     ROUND: copy("Round summaries", "ラウンドの得点"),
     GM: copy("Teacher announcements", "教員からの連絡"),
   };
+  const history = standingsOnly
+    ? []
+    : s.events.filter(
+        (e) => !isNoise(e) && (filter === "ALL" || e.category === filter),
+      );
   return (
     <>
       <section className="panel">
@@ -52,16 +58,25 @@ export default function WorldSituation({
               lang={lang}
             />
           )}
-          <table>
+          <table className={standingsOnly ? "scores-table" : undefined}>
             <thead>
               <tr>
                 <th>{L("Place", "順位")}</th>
                 <th>{L("Country", "国")}</th>
                 {standingsOnly && summary && (
-                  <th>{L("At round close", "ラウンド終了時の加点")}</th>
+                  <th>
+                    <span className="long-label">
+                      {L("At round close", "ラウンド終了時の加点")}
+                    </span>
+                    <span className="short-label">{L("Gain", "加点")}</span>
+                  </th>
                 )}
                 {columns.map((r) => (
-                  <th key={r}>{text(lang, RESOURCE_INFO[r])}</th>
+                  <th key={r}>
+                    {standingsOnly
+                      ? L("Total", "合計")
+                      : text(lang, RESOURCE_INFO[r])}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -115,10 +130,8 @@ export default function WorldSituation({
                 ))}
               </select>
             </label>
-            {s.events
-              .filter((e) => !isNoise(e))
-              .filter((e) => filter === "ALL" || e.category === filter)
-              .slice()
+            {history
+              .slice(-limit)
               .reverse()
               .map((e) => (
                 <article className="dispatch" key={e.sequence}>
@@ -166,6 +179,11 @@ export default function WorldSituation({
                   )}
                 </article>
               ))}
+            {history.length > limit && (
+              <button onClick={() => setLimit((n) => n + 12)}>
+                {L("Show earlier events", "以前の出来事を見る")}
+              </button>
+            )}
           </div>
         </section>
       )}

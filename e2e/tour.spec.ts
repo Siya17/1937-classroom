@@ -15,7 +15,7 @@ for (const [screen, size] of [
   ["laptop", { width: 1280, height: 720 }],
   ["phone", { width: 390, height: 844 }],
 ] as const)
-  test(`a centre card that arrives during the screen tour waits for it to end (${screen})`, async ({
+  test(`the optional tour stays usable when news arrives (${screen})`, async ({
     page,
     request,
     browser,
@@ -49,11 +49,13 @@ for (const [screen, size] of [
         command: { type: "START", round: 0 },
       });
 
-      // The round's news card comes first, then the tour.
+      // A tour only starts from Help.
       await page.goto("/dashboard/" + room);
       const spotlight = page.locator("dialog.spotlight[open]");
-      await expect(spotlight).toContainText("World news");
-      await spotlight.getByRole("button", { name: /Got it/ }).click();
+      await expect(page.locator(".round-event")).toBeVisible();
+      await expect(spotlight).toHaveCount(0);
+      await page.getByRole("button", { name: /^Help/ }).click();
+      await page.getByRole("button", { name: /Show me around/ }).click();
       const tour = page.getByRole("dialog", { name: /Time and team actions/ });
       await expect(tour).toBeVisible();
       const step = page.locator(".tour-bubble .eyebrow");
@@ -91,14 +93,9 @@ for (const [screen, size] of [
       await expect(spotlight).toHaveCount(0);
       await next.click();
       await expect(page.locator(".tour-bubble")).toHaveCount(0);
-      const cards: string[] = [];
-      while (cards.length < 4) {
-        await expect(spotlight).toBeVisible();
-        cards.push(await spotlight.innerText());
-        if (cards.at(-1)!.includes("Your country was attacked")) break;
-        await spotlight.getByRole("button", { name: /Got it/ }).click();
-      }
-      expect(cards.join("\n")).toContain("Your country was attacked");
+      await expect(page.locator(".notification-banner")).toContainText(
+        "Your country was attacked",
+      );
     } finally {
       await rpc(request, { op: "delete", room });
       await germany.close();

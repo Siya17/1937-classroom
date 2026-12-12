@@ -43,6 +43,7 @@ export default function ActionReview({
   onSend,
   busy,
   practice = false,
+  viewer = false,
 }: {
   state: State;
   country: Country;
@@ -55,9 +56,10 @@ export default function ActionReview({
   busy: boolean;
   /** Inside the practice: no close button and a practice label. */
   practice?: boolean;
+  viewer?: boolean;
 }) {
   const a = ACTIONS.find((a) => a.id === action)!,
-    t = s.countries.find((c) => c.name === target),
+    t = a.target ? s.countries.find((c) => c.name === target) : undefined,
     reason = unavailable(s, c, action, lang, t),
     L = (en: string, ja: string) => text(lang, copy(en, ja)),
     theme = themeFor(action, c.name, s.round),
@@ -282,25 +284,34 @@ export default function ActionReview({
           </p>
         )}
         {reason && <p className="availability">{reason}</p>}
-        <button
-          className="primary"
-          disabled={busy || !!reason || (a.target && !t)}
-          onClick={() =>
-            onSend({
-              type: ["TRADE", "ALLIANCE"].includes(action)
-                ? "PROPOSE"
-                : "ORDER",
-              action,
-              target: a.target ? target : undefined,
-            })
-          }
-        >
-          {practice
-            ? L("Try the practice action", "練習の行動を試す")
-            : ["TRADE", "ALLIANCE"].includes(action)
-              ? L("Send this proposal", "この提案を送る")
-              : L("Confirm this action", "この行動を実行")}
-        </button>
+        {viewer ? (
+          <p className="hint">
+            {L(
+              "Only your leader can confirm this choice.",
+              "この選択を確定できるのはリーダーだけです。",
+            )}
+          </p>
+        ) : (
+          <button
+            className="primary"
+            disabled={busy || !!reason || (a.target && !t)}
+            onClick={() =>
+              onSend({
+                type: ["TRADE", "ALLIANCE"].includes(action)
+                  ? "PROPOSE"
+                  : "ORDER",
+                action,
+                target: a.target ? target : undefined,
+              })
+            }
+          >
+            {practice
+              ? L("Try the practice action", "練習の行動を試す")
+              : ["TRADE", "ALLIANCE"].includes(action)
+                ? L("Send this proposal", "この提案を送る")
+                : L("Confirm this action", "この行動を実行")}
+          </button>
+        )}
       </div>
     </section>
   );

@@ -321,8 +321,8 @@ export default function PracticeTutorial({
             />
             <p>
               {L(
-                "In the real game, your teacher starts the next round after a short discussion. Each round also begins with a world event that can change your resources.",
-                "本番では短い振り返りの後に教員が次のラウンドを始めます。各ラウンドは資源を変える世界の出来事から始まります。",
+                "In automatic games the next round starts after a 15-second recap. Each round also begins with a world event that can change your resources.",
+                "自動進行では15秒間の結果表示後に次のラウンドが始まります。各ラウンドは資源を変える世界の出来事から始まります。",
               )}
             </p>
             <button className="primary" onClick={onClose}>

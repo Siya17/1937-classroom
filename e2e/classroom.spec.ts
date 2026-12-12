@@ -63,7 +63,7 @@ test("complete two-round class, shared orders, replay, authorization and occupat
   const id = crypto.randomUUID();
   const outcomes = await Promise.all([
     command(a.request, "ORDER", { action: "SPECIAL" }, 1, id),
-    command(teammate.request, "ORDER", { action: "SPECIAL" }, 1, id),
+    command(a.request, "ORDER", { action: "SPECIAL" }, 1, id),
   ]);
   expect(outcomes.every((r) => !r.error)).toBeTruthy();
   v = await rpc(a.request, { op: "state", room });
@@ -72,7 +72,7 @@ test("complete two-round class, shared orders, replay, authorization and occupat
   ).toBe(2);
   expect(
     (await command(teammate.request, "ORDER", { action: "BUILD_ECON" })).error,
-  ).toMatch(/No orders/);
+  ).toMatch(/leader/);
   await command(request, "PAUSE");
   expect(
     (await command(b.request, "ORDER", { action: "SPECIAL" })).error,
@@ -163,7 +163,7 @@ test("complete two-round class, shared orders, replay, authorization and occupat
   await teammate.close();
 });
 
-test("ten country teams negotiate and debrief in one room", async ({
+test("ten country teams negotiate and see both outcomes in one room", async ({
   page,
   browser,
 }) => {
@@ -247,9 +247,7 @@ test("ten country teams negotiate and debrief in one room", async ({
     const [uk, france, observer] = teams.map((team) => team.request);
     const student = await teams[0].newPage();
     await student.goto("/dashboard/" + room);
-    const firstDecision = student
-      .getByRole("button", { name: /Grow your economy/ })
-      .first();
+    const firstDecision = student.locator(".suggestion").first();
     await expect(firstDecision).toBeEnabled();
     expect(
       await firstDecision.evaluate((el) => el.getBoundingClientRect().top),
@@ -266,6 +264,12 @@ test("ten country teams negotiate and debrief in one room", async ({
         })
       ).error,
     ).toBeUndefined();
+    if (
+      !(await student
+        .locator(".action-menu")
+        .evaluate((e) => e.hasAttribute("open")))
+    )
+      await student.locator(".action-menu summary").click();
     await student.getByRole("button", { name: /Treaties/ }).click();
     await student
       .locator(".decision-card")
@@ -362,11 +366,10 @@ test("ten country teams negotiate and debrief in one room", async ({
     await expect(
       page.getByRole("columnheader", { name: /At round close/ }),
     ).toBeVisible();
-    await expect(
-      page.getByText(/Which choice helped your country/),
-    ).toBeVisible();
+    await expect(page.getByText(/national winner/i)).toBeVisible();
+    await expect(page.getByText(/Class result/)).toBeVisible();
     await page.screenshot({
-      path: "test-results/ten-team-debrief.png",
+      path: "test-results/ten-team-results.png",
       fullPage: true,
     });
   } finally {

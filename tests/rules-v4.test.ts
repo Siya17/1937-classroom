@@ -119,7 +119,7 @@ test("a team whose actions are all held cannot accept, and is told why", () => {
   assert.doesNotThrow(() => reply(freed, "ACCEPT", "UK"));
 });
 
-test("round progress counts held actions as committed", () => {
+test("round progress keeps outstanding offers separate from finished teams", () => {
   let s = world("Germany", "UK", "France");
   s = propose(s, "Germany", "UK");
   let p = roundProgress(s);
@@ -127,7 +127,8 @@ test("round progress counts held actions as committed", () => {
   assert.equal(p.held("Germany"), 1);
   s = build(s, "Germany");
   p = roundProgress(s);
-  assert.equal(p.done, 1, "one spent and one held is finished");
+  assert.equal(p.done, 0);
+  assert.ok(p.waiting.includes("Germany"));
   assert.equal(p.allDone, false);
 });
 

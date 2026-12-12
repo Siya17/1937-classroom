@@ -12,6 +12,7 @@ import {
   type Resource,
 } from "@/lib/presentation";
 import { roundProgress } from "@/lib/progress";
+import TeamRoles from "./TeamRoles";
 import { ORDERS_PER_ROUND } from "@/lib/rules";
 import type { RoomView, Send } from "@/lib/view";
 export function JoiningCode({
@@ -82,8 +83,12 @@ export default function TeacherControls({
     if (
       confirm(
         L(
-          "Close and score this round now?",
-          "ラウンドを終了して採点しますか？",
+          progress.waiting.length
+            ? "Close now? Unanswered offers will expire."
+            : "Close and score this round now?",
+          progress.waiting.length
+            ? "未回答の提案は期限切れになります。終了しますか？"
+            : "ラウンドを終了して採点しますか？",
         ),
       )
     )
@@ -137,6 +142,7 @@ export default function TeacherControls({
         title: view.title,
         rounds: s.totalRounds,
         duration: s.duration,
+        automatic: s.automatic,
       });
       router.push("/dashboard/" + r.room);
     } catch {
@@ -209,6 +215,9 @@ export default function TeacherControls({
             {error}
           </p>
         )}
+        {!["FINISHED", "ARCHIVED"].includes(s.phase) && (
+          <TeamRoles view={view} lang={lang} refresh={refresh} />
+        )}
         {progress.open && (
           <section
             className="progress"
@@ -239,8 +248,8 @@ export default function TeacherControls({
             </div>
             <p>
               {L(
-                `A team is finished when all ${ORDERS_PER_ROUND} of its actions are used or held by offers waiting for a reply.`,
-                `${ORDERS_PER_ROUND}回の行動をすべて使うか、返答待ちの提案で確保すると、そのチームは完了です。`,
+                `Waiting for replies: ${progress.waiting.map((n) => countryName(n, "en")).join(", ") || "—"}`,
+                `返答待ちの国：${progress.waiting.map((n) => countryName(n, "ja")).join("、") || "なし"}`,
               )}
             </p>
             {progress.idle.length > 0 && (
@@ -263,7 +272,8 @@ export default function TeacherControls({
           </section>
         )}
         <div className="controls">
-          {["LOBBY", "BETWEEN_ROUNDS"].includes(s.phase) && (
+          {(s.phase === "LOBBY" ||
+            (!s.automatic && s.phase === "BETWEEN_ROUNDS")) && (
             <button
               className="primary"
               disabled={busy || view.teams.length < 2}
@@ -272,6 +282,18 @@ export default function TeacherControls({
               {s.phase === "LOBBY"
                 ? L("Start first round", "最初のラウンドを開始")
                 : L("Start next round", "次のラウンド開始")}
+            </button>
+          )}
+          {s.automatic && s.phase === "BETWEEN_ROUNDS" && (
+            <button
+              disabled={busy}
+              onClick={() =>
+                send({ type: s.deadline === null ? "RESUME" : "PAUSE" })
+              }
+            >
+              {s.deadline === null
+                ? L("Resume recap", "結果表示を再開")
+                : L("Pause recap", "結果表示を一時停止")}
             </button>
           )}
           {s.phase === "RUNNING" && (

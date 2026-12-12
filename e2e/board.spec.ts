@@ -88,6 +88,7 @@ test("odds preview, round progress, split diplomacy and the projection board", a
 
     // 1. The attack review shows the exact odds for the chosen target.
     const germanyPage = await open(germany);
+    await germanyPage.locator(".action-menu summary").click();
     await germanyPage
       .getByRole("navigation", { name: /Decision categories/ })
       .getByRole("button", { name: /Security/ })

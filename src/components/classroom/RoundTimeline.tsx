@@ -24,8 +24,8 @@ export default function RoundTimeline({ lang }: { lang: Lang }) {
       icon: "◆",
       title: copy("Decide", "決める"),
       body: copy(
-        `Your team shares ${ORDERS_PER_ROUND} actions on all its devices. An offer you send holds one until it is answered.`,
-        `チームの行動は全端末で共有の${ORDERS_PER_ROUND}回。送った提案は返答まで1行動を確保します。`,
+        `Your leader submits up to ${ORDERS_PER_ROUND} team actions. An offer you send holds one until it is answered.`,
+        `リーダーが行動を確定します。最大${ORDERS_PER_ROUND}回。送った提案は返答まで1行動を確保します。`,
       ),
     },
     {
@@ -38,10 +38,10 @@ export default function RoundTimeline({ lang }: { lang: Lang }) {
     },
     {
       icon: "?",
-      title: copy("Discuss", "振り返る"),
+      title: copy("Results", "結果"),
       body: copy(
-        "Your teacher leads a short discussion, then starts the next round.",
-        "教員と短く振り返り、次のラウンドに進みます。",
+        "Check your points and the world tension. Watch for the next countdown.",
+        "得点と世界の緊張度を確認し、次のカウントダウンを見ましょう。",
       ),
     },
   ];

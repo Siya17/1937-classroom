@@ -58,14 +58,14 @@ export default function HowToPlay({
         <>
           <p className="howto-lead">
             {L(
-              "Each team leads one country in 1937. Negotiate, decide, and earn victory points.",
-              "各チームが1937年の1か国を担当します。交渉し、決断し、勝利点を獲得しましょう。",
+              "Join on your own device. The first to claim a country leads. Teammates use its code. Decide together and let the leader submit.",
+              "各自の端末で参加します。最初に国を選んだ人がリーダーです。他の人はチームコードで参加し、みんなで決めた行動をリーダーが確定します。",
             )}
           </p>
           <p>
             {L(
-              "Your country wins points by growing stronger. The whole room also wins a bonus if the world stays calm. Can you do both?",
-              "自国を強くすれば得点になります。世界が落ち着いていれば、全員にボーナスもあります。両立できるでしょうか？",
+              "Most points wins, including ties. The class succeeds if tension never reaches 10. A country can win even if the class fails.",
+              "最高得点の国が優勝します（同点優勝あり）。緊張度が一度も10にならなければクラス全体も成功です。全面戦争になっても国の順位は残ります。",
             )}
           </p>
         </>

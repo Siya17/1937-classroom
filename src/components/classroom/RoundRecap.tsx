@@ -51,6 +51,19 @@ export default function RoundRecap({
                 `ラウンド${recap.round}の振り返り`,
               )}
         </h2>
+        {s.proposals.some(
+          (p) =>
+            p.status === "EXPIRED" &&
+            p.round === recap.round &&
+            (p.from === country || p.to === country),
+        ) && (
+          <p>
+            {L(
+              "Unanswered offers expired. Neither team paid for them.",
+              "未回答の提案は期限切れです。どちらのチームも資源を消費していません。",
+            )}
+          </p>
+        )}
         <dl className="recap-score">
           <div>
             <dt>{L("During the round", "ラウンド中")}</dt>

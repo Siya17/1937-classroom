@@ -5,7 +5,7 @@ import {
   type Country,
   type State,
 } from "@/lib/classroom";
-import { CALM_MAX, ORDERS_PER_ROUND, TENSION, peaceBonus } from "@/lib/rules";
+import { ORDERS_PER_ROUND } from "@/lib/rules";
 import { BLOCS } from "@/lib/board";
 import {
   text,
@@ -55,7 +55,13 @@ export default function CountryDossier({
       <div className="dossier-cover">
         <span className="eyebrow">{L("National dossier", "国家資料")}</span>
         <h2>{countryName(c.name, lang)}</h2>
-        <p>{text(lang, copy(d.history_en, d.history_ja))}</p>
+        <p>
+          <a href={d.historySource} target="_blank" rel="noopener noreferrer">
+            {L("Historical background ↗", "史実・出典 ↗")}
+          </a>
+          <br />
+          {text(lang, copy(d.history_en, d.history_ja))}
+        </p>
       </div>
       <div className="panel-body">
         <h3>{L("Your country briefing", "自国の概要")}</h3>
@@ -117,8 +123,12 @@ export default function CountryDossier({
         <h3>{L("World tension", "世界の緊張度")}</h3>
         <p>
           {L(
-            `Tension is ${s.tension} of ${TENSION.max}. If it is ${CALM_MAX} or less when the game ends, every independent country earns ${peaceBonus(0, false)} extra victory points. War and spying raise it; trade and alliances between different groups lower it.`,
-            `緊張度は${TENSION.max}のうち${s.tension}です。ゲーム終了時に${CALM_MAX}以下なら、独立国すべてが勝利点${peaceBonus(0, false)}を追加で獲得します。戦争と諜報で上がり、異なるグループ間の貿易・同盟で下がります。`,
+            s.generalWar
+              ? "General war ended the peace bonus for everyone."
+              : `Tension ${s.tension}/10. Independent countries earn 3 extra points at the end at 0–4, or 1 at 5–7. Reaching 10 permanently ends the bonus.`,
+            s.generalWar
+              ? "全面戦争により全員の平和ボーナスがなくなりました。"
+              : `緊張度${s.tension}/10。終了時に0〜4なら独立国に3点、5〜7なら1点追加。一度でも10に達するとボーナスは消滅します。`,
           )}
         </p>
         <h3>{L("Your national advantage", "国の特殊能力")}</h3>
@@ -203,7 +213,13 @@ function ShortBriefing({
         <h2>
           <span aria-hidden="true">{d.flag}</span> {countryName(c.name, lang)}
         </h2>
-        <p>{text(lang, copy(d.history_en, d.history_ja))}</p>
+        <p>
+          <a href={d.historySource} target="_blank" rel="noopener noreferrer">
+            {L("Historical background ↗", "史実・出典 ↗")}
+          </a>
+          <br />
+          {text(lang, copy(d.history_en, d.history_ja))}
+        </p>
       </div>
       <div className="panel-body">
         <div className="briefing-cards">
@@ -305,8 +321,12 @@ function ShortBriefing({
           <h3>{L("World tension", "世界の緊張度")}</h3>
           <p>
             {L(
-              `Tension is ${s.tension} of ${TENSION.max}. If it is ${CALM_MAX} or less when the game ends, every independent country earns ${peaceBonus(0, false)} extra victory points. War and spying raise it; trade and alliances between different groups lower it.`,
-              `緊張度は${TENSION.max}のうち${s.tension}です。ゲーム終了時に${CALM_MAX}以下なら、独立国すべてが勝利点${peaceBonus(0, false)}を追加で獲得します。戦争と諜報で上がり、異なるグループ間の貿易・同盟で下がります。`,
+              s.generalWar
+                ? "General war ended the peace bonus for everyone."
+                : `Tension ${s.tension}/10. Independent countries earn 3 extra points at the end at 0–4, or 1 at 5–7. Reaching 10 permanently ends the bonus.`,
+              s.generalWar
+                ? "全面戦争により全員の平和ボーナスがなくなりました。"
+                : `緊張度${s.tension}/10。終了時に0〜4なら独立国に3点、5〜7なら1点追加。一度でも10に達するとボーナスは消滅します。`,
             )}
           </p>
           <p className="advice">

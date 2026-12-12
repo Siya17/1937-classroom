@@ -24,7 +24,16 @@ export default function ResourceDisplay({
           <div key={key} className={"resource resource-" + key}>
             <dt>
               <span aria-hidden="true">{RESOURCE_INFO[key].icon}</span>{" "}
-              {text(lang, RESOURCE_INFO[key])}
+              {lang === "dual" ? (
+                <>
+                  {RESOURCE_INFO[key].en}
+                  <span className="translation" lang="ja">
+                    {RESOURCE_INFO[key].ja}
+                  </span>
+                </>
+              ) : (
+                text(lang, RESOURCE_INFO[key])
+              )}
             </dt>
             <dd>{country[key]}</dd>
             {explain && <p>{text(lang, RESOURCE_INFO[key].meaning)}</p>}

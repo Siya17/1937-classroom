@@ -10,7 +10,8 @@ import {
   effectivePhase,
   execute,
   initialState,
-  reconcile,
+  settleClock,
+  classroomPreset,
   upgradeState,
   redactFor,
   type State,
@@ -31,6 +32,7 @@ const requestSchema = z.object({
     "create",
     "join",
     "recover",
+    "transfer",
     "roster",
     "state",
     "command",
@@ -51,6 +53,8 @@ const requestSchema = z.object({
   country: z.enum(INITIAL_COUNTRIES.map((c) => c.name_en)).optional(),
   code: z.string().max(40).optional(),
   rounds: z.number().int().min(1).max(12).optional(),
+  automatic: z.boolean().optional(),
+  deviceId: z.string().uuid().optional(),
   duration: z.number().int().min(60).max(900).optional(),
   requestId: z.string().uuid().optional(),
   since: z
@@ -145,6 +149,7 @@ async function findDevice(client: Pick<Tx, "deviceSession">, token?: string) {
   return client.deviceSession.findUnique({
     where: { tokenHash: hash(token) },
     select: {
+      id: true,
       expiresAt: true,
       team: { select: { country: true, gameId: true } },
     },
@@ -161,18 +166,31 @@ function activeTeam(
     ? device.team.country
     : null;
 }
+const activeSessions = { select: { id: true, expiresAt: true } };
+const teamFields = {
+  country: true,
+  name: true,
+  leaderSessionId: true,
+  sessions: activeSessions,
+} as const;
 /** The complete view of a room for one viewer, before any trimming. */
 function roomView(
   game: {
     id: string;
     title: string;
-    teams: { country: string; name: string }[];
+    teams: {
+      country: string;
+      name: string;
+      leaderSessionId: string | null;
+      sessions: { id: string; expiresAt: Date }[];
+    }[];
   },
   room: string,
   state: State,
   version: number,
   actor: string | null,
   isTeacher: boolean,
+  deviceId?: string,
 ): RoomView {
   return {
     room,
@@ -183,6 +201,18 @@ function roomView(
     serverNow: Date.now(),
     teacher: isTeacher,
     country: actor,
+    deviceId: isTeacher ? undefined : deviceId,
+    devices: game.teams
+      .filter((t) => isTeacher || t.country === actor)
+      .flatMap((t) =>
+        t.sessions
+          .filter((d) => d.expiresAt.getTime() > Date.now())
+          .map((d) => ({
+            country: t.country,
+            id: d.id,
+            leader: t.leaderSessionId === d.id,
+          })),
+      ),
     teams: game.teams.map((t) => ({ country: t.country, name: t.name })),
   };
 }
@@ -281,7 +311,11 @@ export async function POST(req: NextRequest) {
               roomCode: room,
               title: data.title ?? "Can 1937 Go Right?",
               teacherId,
-              state: json(initialState(data.rounds, data.duration)),
+              state: json(
+                data.automatic
+                  ? classroomPreset()
+                  : initialState(data.rounds, data.duration),
+              ),
             },
           });
           return NextResponse.json({ room });
@@ -354,7 +388,7 @@ export async function POST(req: NextRequest) {
       if (!head) throw new Error("Room not found / ルームが見つかりません");
       if (effectivePhase(head, Date.now()) === head.phase) {
         const isTeacher = head.teacherId === teacherId;
-        const actor = activeTeam(device, head.id);
+        const actor = isTeacher ? null : activeTeam(device, head.id);
         if (!isTeacher && !actor)
           throw new Error(
             "Join this room or sign in as its teacher / ルームに参加するか、教員としてログインしてください",
@@ -375,7 +409,7 @@ export async function POST(req: NextRequest) {
             title: true,
             version: true,
             state: true,
-            teams: { select: { country: true, name: true } },
+            teams: { select: teamFields },
           },
         });
         if (!game) throw new Error("Room not found / ルームが見つかりません");
@@ -383,7 +417,15 @@ export async function POST(req: NextRequest) {
         const current = upgradeState(game.state as unknown as State);
         return NextResponse.json(
           slimFor(
-            roomView(game, room, current, game.version, actor, isTeacher),
+            roomView(
+              game,
+              room,
+              current,
+              game.version,
+              actor,
+              isTeacher,
+              device?.id,
+            ),
             data.since,
           ),
           { headers: { "Cache-Control": "no-store" } },
@@ -399,7 +441,7 @@ export async function POST(req: NextRequest) {
           throw new Error("Room not found / ルームが見つかりません");
         const game = await tx.game.findUniqueOrThrow({
           where: { id: rows[0].id },
-          include: { teams: true },
+          include: { teams: { include: { sessions: activeSessions } } },
         });
         const original = game.state as unknown as State;
         const isTeacher = game.teacherId === teacherId;
@@ -419,6 +461,7 @@ export async function POST(req: NextRequest) {
               );
             recoveryCode = code();
             team = await tx.team.create({
+              include: { sessions: activeSessions },
               data: {
                 gameId: game.id,
                 country: data.country!,
@@ -440,11 +483,41 @@ export async function POST(req: NextRequest) {
             if (original.phase === "ARCHIVED")
               throw new Error("Game archived / このゲームはアーカイブ済みです");
           }
+          const currentDevice = await findDevice(
+            tx,
+            jar.get("team_" + room)?.value,
+          );
+          if (
+            data.op === "recover" &&
+            activeTeam(currentDevice, game.id) === team!.country
+          )
+            return { room };
           const token = randomBytes(32).toString("hex");
           const expiresAt = new Date(Date.now() + 14 * 86400000);
-          await tx.deviceSession.create({
+          const joined = await tx.deviceSession.create({
             data: { teamId: team!.id, tokenHash: hash(token), expiresAt },
           });
+          // The first device leads. A recovery never replaces a live leader.
+          if (
+            !team!.leaderSessionId ||
+            !game.teams
+              .find((t) => t.id === team!.id)
+              ?.sessions.some(
+                (d) =>
+                  d.id === team!.leaderSessionId &&
+                  d.expiresAt.getTime() > Date.now(),
+              )
+          ) {
+            await tx.team.update({
+              where: { id: team!.id },
+              data: { leaderSessionId: joined.id },
+            });
+          }
+          if (data.op === "recover")
+            await tx.game.update({
+              where: { id: game.id },
+              data: { version: { increment: 1 } },
+            });
           return {
             setCookie: {
               name: "team_" + room,
@@ -455,10 +528,36 @@ export async function POST(req: NextRequest) {
             code: recoveryCode,
           };
         }
-        const actor = activeTeam(
-          await findDevice(tx, jar.get("team_" + room)?.value),
-          game.id,
-        );
+        const device = await findDevice(tx, jar.get("team_" + room)?.value);
+        const actor = isTeacher ? null : activeTeam(device, game.id);
+        const isLeader =
+          !!actor &&
+          game.teams.some(
+            (t) => t.country === actor && t.leaderSessionId === device?.id,
+          );
+        if (data.op === "transfer") {
+          const team = game.teams.find((t) => t.country === data.country);
+          if (!team || (!isTeacher && (!isLeader || actor !== team.country)))
+            throw new Error(
+              "Only the leader or teacher can transfer control / リーダーまたは教員のみ交代できます",
+            );
+          if (
+            !team.sessions.some(
+              (d) =>
+                d.id === data.deviceId && d.expiresAt.getTime() > Date.now(),
+            )
+          )
+            throw new Error("Device unavailable / 端末が見つかりません");
+          await tx.team.update({
+            where: { id: team.id },
+            data: { leaderSessionId: data.deviceId },
+          });
+          await tx.game.update({
+            where: { id: game.id },
+            data: { version: { increment: 1 } },
+          });
+          return { success: true };
+        }
         if (!isTeacher && !actor)
           throw new Error(
             "Join this room or sign in as its teacher / ルームに参加するか、教員としてログインしてください",
@@ -499,6 +598,14 @@ export async function POST(req: NextRequest) {
             return { success: true };
           }
           await tx.deviceSession.deleteMany({ where: { teamId: team.id } });
+          await tx.team.update({
+            where: { id: team.id },
+            data: { leaderSessionId: null },
+          });
+          await tx.game.update({
+            where: { id: game.id },
+            data: { version: { increment: 1 } },
+          });
           if (data.op === "rotate") {
             const next = code();
             await tx.team.update({
@@ -509,7 +616,11 @@ export async function POST(req: NextRequest) {
           }
           return { success: true };
         }
-        let state = reconcile(original, Date.now());
+        const now = Date.now();
+        const settled = settleClock(original, now, (sides) =>
+          randomInt(1, sides + 1),
+        );
+        let state = settled;
         let changedMemo: boolean | undefined;
         const changed = () =>
           (changedMemo ??= JSON.stringify(state) !== JSON.stringify(original));
@@ -536,19 +647,40 @@ export async function POST(req: NextRequest) {
           if (previous) {
             if (previous.fingerprint !== fingerprint)
               throw new Error("Request ID already used for another command");
-            return previous.result;
+            if (changed()) await save(tx, game.id, original, state);
+            return {
+              ...roomView(
+                game,
+                room,
+                state,
+                game.version + (changed() ? 1 : 0),
+                actor,
+                isTeacher,
+                device?.id,
+              ),
+              ...(previous.result as object),
+              version: game.version + (changed() ? 1 : 0),
+            };
           }
-          if (data.command.type === "START" && state.phase === "LOBBY")
-            state.countries = state.countries.filter((c) =>
-              game.teams.some((t) => t.country === c.name),
-            );
           try {
+            if (!isTeacher && !isLeader && data.command.type !== "SYNC")
+              throw new RuleError(
+                "Only the team leader can submit / チームリーダーのみ実行できます",
+                "LEADER_ONLY",
+              );
+            if (data.command.type === "START" && state.phase === "LOBBY")
+              state = {
+                ...state,
+                countries: state.countries.filter((c) =>
+                  game.teams.some((t) => t.country === c.name),
+                ),
+              };
             state = execute(
               state,
               data.command as Command,
               actor,
               isTeacher,
-              Date.now(),
+              now,
               (sides) => randomInt(1, sides + 1),
             );
           } catch (e) {
@@ -557,9 +689,11 @@ export async function POST(req: NextRequest) {
               errorCode = e.code;
               errorParams = e.params;
             }
-            state = reconcile(original, Date.now());
+            state = settled;
           }
-          commandEvents = state.events.slice(original.events.length);
+          commandEvents = redactFor(state, actor, isTeacher).events.filter(
+            (e) => e.sequence > settled.events.length,
+          );
           const response = {
             events: commandEvents,
             success: !error,
@@ -584,6 +718,7 @@ export async function POST(req: NextRequest) {
           game.version + (changed() ? 1 : 0),
           actor,
           isTeacher,
+          device?.id,
         );
         return {
           // a poll that settled an expired round is still answered with a delta

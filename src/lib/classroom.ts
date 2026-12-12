@@ -116,6 +116,8 @@ export type State = {
   round: number;
   totalRounds: number;
   duration: number;
+  /** Absent on existing rooms, which remain teacher-paced. */
+  automatic?: boolean;
   deadline: number | null;
   remaining: number;
   locked: boolean;
@@ -187,6 +189,19 @@ export const ORDERS = [
     "Occupied only · 2 Pol · 50% independence",
   ],
 ] as const;
+export const CLASSROOM = {
+  rounds: 9,
+  opening: 360,
+  duration: 330,
+  recap: 15,
+} as const;
+export function classroomPreset(): State {
+  return {
+    ...initialState(CLASSROOM.rounds, CLASSROOM.duration),
+    automatic: true,
+    remaining: CLASSROOM.opening,
+  };
+}
 export function initialState(totalRounds = 9, duration = 420): State {
   return {
     rulesVersion: "classroom-v4",
@@ -399,9 +414,14 @@ function tributeTransfers(s: State) {
     }
   return transfers;
 }
+export function projectedPeace(c: Country, s: State) {
+  return !c.master && s.round >= s.totalRounds
+    ? peaceBonus(s.tension, s.generalWar)
+    : 0;
+}
 export function projectedRoundScore(c: Country, s: State) {
   const econ = capResource(c.econ + (tributeTransfers(s).get(c.name) ?? 0));
-  return score({ ...c, econ }, s);
+  return score({ ...c, econ }, s) + projectedPeace(c, s);
 }
 export function closeRound(s: State, now: number) {
   if (s.phase !== "RUNNING" && s.phase !== "PAUSED") return;
@@ -457,8 +477,9 @@ export function closeRound(s: State, now: number) {
     resources: Object.fromEntries(s.countries.map((c) => [c.name, { ...c }])),
   });
   s.phase = s.round >= s.totalRounds ? "FINISHED" : "BETWEEN_ROUNDS";
-  s.deadline = null;
-  s.remaining = 0;
+  const recap = s.automatic && s.phase === "BETWEEN_ROUNDS";
+  s.deadline = recap ? now + CLASSROOM.recap * 1000 : null;
+  s.remaining = recap ? CLASSROOM.recap : 0;
   if (s.round >= s.totalRounds)
     s.events.push({
       sequence: s.events.length + 1,
@@ -499,6 +520,12 @@ export function effectivePhase(
     now >= state.deadline
   )
     return state.round >= state.totalRounds ? "FINISHED" : "BETWEEN_ROUNDS";
+  if (
+    state.phase === "BETWEEN_ROUNDS" &&
+    state.deadline !== null &&
+    now >= state.deadline
+  )
+    return "RUNNING";
   return state.phase;
 }
 /**
@@ -526,6 +553,35 @@ export function reconcile(state: State, now: number): State {
   if (s.phase === "RUNNING" && s.deadline !== null && now >= s.deadline)
     closeRound(s, s.deadline);
   return s;
+}
+/** Run only under the room lock. A late poll must not re-roll a world event. */
+export function settleClock(
+  state: State,
+  now: number,
+  dice: (sides: number) => number,
+): State {
+  const s = reconcile(state, now);
+  if (
+    !s.automatic ||
+    s.phase !== "BETWEEN_ROUNDS" ||
+    s.deadline === null ||
+    now < s.deadline
+  )
+    return s;
+  // If the whole room went offline, wait for the teacher instead of skipping play.
+  if (now - s.deadline > CLASSROOM.recap * 1000) {
+    s.deadline = null;
+    s.remaining = CLASSROOM.recap;
+    return s;
+  }
+  return execute(
+    s,
+    { type: "START", round: s.round },
+    null,
+    true,
+    s.deadline,
+    dice,
+  );
 }
 function between(p: Proposal, a: Country, b: Country) {
   return (
@@ -574,6 +630,10 @@ export function treatyProposalError(
   ) {
     return new RuleError("Proposal already pending", "PROPOSAL_PENDING");
   }
+  if (to.used >= ORDERS_PER_ROUND)
+    return new RuleError("No orders remaining", "NO_ACTIONS", {
+      country: to.name,
+    });
   return treatyPairError(s, from, to, kind);
 }
 export function treatyAcceptanceError(
@@ -614,6 +674,10 @@ export function treatyAcceptanceError(
       );
     }
   }
+  if (to.used >= ORDERS_PER_ROUND)
+    return new RuleError("No orders remaining", "NO_ACTIONS", {
+      country: to.name,
+    });
   return treatyPairError(s, from, to, kind);
 }
 export function execute(
@@ -730,15 +794,22 @@ export function execute(
       );
       closeRound(s, now);
     }
+    const recap = s.automatic && s.phase === "BETWEEN_ROUNDS";
     if (cmd.type === "PAUSE") {
-      requireRule(s.phase === "RUNNING", "Round is not running");
+      requireRule(
+        s.phase === "RUNNING" || (recap && s.deadline !== null),
+        "Round is not running",
+      );
       s.remaining = Math.max(0, (s.deadline! - now) / 1000);
       s.deadline = null;
-      s.phase = "PAUSED";
+      if (!recap) s.phase = "PAUSED";
     }
     if (cmd.type === "RESUME") {
-      requireRule(s.phase === "PAUSED", "Round is not paused");
-      s.phase = "RUNNING";
+      requireRule(
+        s.phase === "PAUSED" || (recap && s.deadline === null),
+        "Round is not paused",
+      );
+      if (!recap) s.phase = "RUNNING";
       s.deadline = now + s.remaining * 1000;
     }
     if (cmd.type === "ADJUST") {
@@ -771,8 +842,9 @@ export function execute(
       s.round++;
       s.phase = "RUNNING";
       s.locked = true;
-      s.remaining = s.duration;
-      s.deadline = now + s.duration * 1000;
+      s.remaining =
+        s.automatic && s.round === 1 ? CLASSROOM.opening : s.duration;
+      s.deadline = now + s.remaining * 1000;
       s.effects = s.effects.filter((e) => e.untilRound >= s.round);
       s.countries.forEach((c) => {
         c.used = 0;
@@ -1141,7 +1213,7 @@ export const PHASE_NAMES: Record<string, Localized> = {
   LOBBY: { en: "Lobby", ja: "参加受付" },
   RUNNING: { en: "Round in progress", ja: "ラウンド進行中" },
   PAUSED: { en: "Paused", ja: "一時停止" },
-  BETWEEN_ROUNDS: { en: "Debrief", ja: "振り返り" },
+  BETWEEN_ROUNDS: { en: "Round recap", ja: "振り返り" },
   FINISHED: { en: "Finished", ja: "終了" },
   ARCHIVED: { en: "Archived", ja: "アーカイブ" },
 };

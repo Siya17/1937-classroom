@@ -384,8 +384,8 @@ export default function ProjectionBoard({
               {s.phase === "BETWEEN_ROUNDS" && (
                 <p>
                   {L(
-                    "Round scored. Review the standings and discuss what happened.",
-                    "ラウンドの採点が終わりました。順位を確認し、起きたことを話し合いましょう。",
+                    "Round scored. Check the new standings.",
+                    "ラウンドの採点が終わりました。順位を確認しましょう。",
                   )}
                 </p>
               )}

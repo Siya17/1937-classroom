@@ -252,7 +252,7 @@ export default function AlertCenter({
             )}
           </p>
         )}
-        {toasts.slice(0, 4).map((notice) => (
+        {toasts.slice(0, 1).map((notice) => (
           <NoticeCard
             key={notice.id}
             notice={notice}
@@ -261,11 +261,11 @@ export default function AlertCenter({
             onDismiss={onDismiss}
           />
         ))}
-        {toasts.length > 4 && (
+        {toasts.length > 1 && (
           <small>
             {L(
-              `${toasts.length - 4} more updates`,
-              `ほか ${toasts.length - 4}件の連絡`,
+              `${toasts.length - 1} more updates`,
+              `ほか ${toasts.length - 1}件の連絡`,
             )}
           </small>
         )}

@@ -69,7 +69,12 @@ function ordinal(n: number, lang: Lang) {
   return text(lang, copy(en, n + "位"));
 }
 /** Notices about world tension changing zone, for anyone in the room. */
-export function tensionNotices(events: Event[], lang: Lang): Notice[] {
+export function tensionNotices(
+  events: Event[],
+  lang: Lang,
+  generalWar = false,
+): Notice[] {
+  if (generalWar) return [];
   return events.flatMap((e) => {
     if (!e.tension || e.kind === "GENERAL_WAR") return [];
     const from = tensionZone(e.tension.before, false),
@@ -615,7 +620,7 @@ export function getNotices(s: State, country: string, lang: Lang): Notice[] {
         ...replies,
         ...roundStart(s, country, lang),
         ...events,
-        ...tensionNotices(thisRound, lang),
+        ...tensionNotices(thisRound, lang, s.generalWar),
       ].map((n) => [n.id, n]),
     ).values(),
   );
@@ -688,7 +693,7 @@ export function getTeacherNotices(s: State, lang: Lang): Notice[] {
         message:
           s.phase === "FINISHED" || s.phase === "ARCHIVED"
             ? L(
-                "Final standings are ready for discussion.",
+                "Final standings are ready.",
                 "最終順位を確認して振り返りましょう。",
               )
             : L(
@@ -725,7 +730,7 @@ export function getTeacherNotices(s: State, lang: Lang): Notice[] {
         action: "world",
       });
   }
-  return [...notices, ...tensionNotices(thisRound, lang)];
+  return [...notices, ...tensionNotices(thisRound, lang, s.generalWar)];
 }
 
 /** Client-side countdown warnings, once per round. */
@@ -886,7 +891,7 @@ export function projectorNotices(
           : L(`Round ${e.round} closed`, `ラウンド${e.round}終了`),
         headline: final
           ? L("The game is over", "ゲーム終了")
-          : L("Time to discuss the round", "ラウンドを振り返りましょう"),
+          : L("Round complete", "ラウンドを振り返りましょう"),
         message: "",
         lines: top.map(
           (c) =>
@@ -894,7 +899,7 @@ export function projectorNotices(
         ),
       });
     }
-    for (const t of tensionNotices([e], lang))
+    for (const t of tensionNotices([e], lang, s.generalWar))
       cards.push({ ...t, spotlight: true });
   }
   return cards;

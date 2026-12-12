@@ -23,6 +23,7 @@ export interface CountryDefinition {
   special_desc_ja: string;
   history_en: string;
   history_ja: string;
+  historySource: string;
 }
 
 export const INITIAL_COUNTRIES: CountryDefinition[] = [
@@ -40,8 +41,11 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_title_ja: "再軍備宣言",
     special_desc_en: "Grants +2 Military instantly.",
     special_desc_ja: "軍事力を即座に+2増加。",
-    history_en: "Aggressive expansionist aiming for European hegemony.",
-    history_ja: "欧州制覇を目論むファシズムの軍事強国。",
+    history_en:
+      "Germany backed Franco’s Nationalists in the Spanish Civil War.",
+    history_ja: "ドイツはスペイン内戦でフランコの反乱軍を支援しました。",
+    historySource:
+      "https://encyclopedia.ushmm.org/content/en/article/spanish-civil-war",
   },
   {
     name_en: "Japan",
@@ -59,8 +63,12 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
       "Your next attack this round ignores the defender's allied support.",
     special_desc_ja:
       "このラウンドの次の攻撃では、防衛側の同盟国の援軍を無効にします。",
-    history_en: "Dominant Asian empire with powerful naval and army forces.",
-    history_ja: "アジアの覇権と資源確保を目指す軍事帝国。",
+    history_en:
+      "In July 1937, Japan’s ambassador reported on the fighting in northern China to the US government.",
+    history_ja:
+      "1937年7月、駐米日本大使は中国北部の衝突について米国政府に報告しました。",
+    historySource:
+      "https://history.state.gov/historicaldocuments/frus1931-41v01/d235",
   },
   {
     name_en: "Italy",
@@ -76,8 +84,11 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_title_ja: "ファシスト国民総決起",
     special_desc_en: "Grants +3 Politics instantly.",
     special_desc_ja: "政治力を即座に+3増加。",
-    history_en: "Mediterranean power aspiring to revive Roman glory.",
-    history_ja: "地中海の覇権とローマ帝国の再興を掲げる。",
+    history_en:
+      "Italy joined Germany in supporting the Nationalists in Spain’s civil war.",
+    history_ja: "イタリアはドイツとともにスペイン内戦で反乱軍を支援しました。",
+    historySource:
+      "https://encyclopedia.ushmm.org/content/en/article/spanish-civil-war",
   },
   {
     name_en: "Spain",
@@ -94,9 +105,11 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_desc_en: "Every resource below 3 rises to 3.",
     special_desc_ja: "3未満の資源がすべて3まで回復。",
     history_en:
-      "The civil war is ongoing. This role represents the Nationalist side.",
+      "In 1937, Spain’s Republic was fighting the Nationalists in a civil war that began in 1936.",
     history_ja:
-      "内戦は継続中です。この役割は反乱軍（ナショナリスト）側を表します。",
+      "スペインでは1936年に始まった共和国政府と反乱軍の内戦が続いていました。",
+    historySource:
+      "https://encyclopedia.ushmm.org/content/en/article/spanish-civil-war",
   },
   {
     name_en: "UK",
@@ -112,8 +125,11 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_title_ja: "ロイヤルネイビー海上封鎖",
     special_desc_en: "Grants +2 Diplomacy instantly.",
     special_desc_ja: "外交力を即座に+2増加。",
-    history_en: "Global empire with massive financial and naval leverage.",
-    history_ja: "広大な植民地と強大な海軍・経済力を誇る大英帝国。",
+    history_en:
+      "Britain signed the 1936 agreement to stay out of Spain’s civil war.",
+    history_ja: "英国は1936年にスペイン内戦への不干渉協定に参加しました。",
+    historySource:
+      "https://encyclopedia.ushmm.org/content/en/article/spanish-civil-war",
   },
   {
     name_en: "France",
@@ -129,8 +145,12 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_title_ja: "マジノ線要塞防衛",
     special_desc_en: "Adds +3 defense in battle until the end of next round.",
     special_desc_ja: "次のラウンド終了まで、防衛戦で+3の強化。",
-    history_en: "Democracy guarding Western Europe behind fortified lines.",
-    history_ja: "欧州の平和を守る民主主義国、強固な防衛線を構築。",
+    history_en:
+      "France and Britain agreed in 1936 to stay out of the Spanish Civil War.",
+    history_ja:
+      "フランスと英国は1936年にスペイン内戦に干渉しないことで合意しました。",
+    historySource:
+      "https://encyclopedia.ushmm.org/content/en/article/spanish-civil-war",
   },
   {
     name_en: "USA",
@@ -147,8 +167,11 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_desc_en: "Grants +3 Economy instantly.",
     special_desc_ja: "経済力を即座に+3増加。",
     history_en:
-      "Economic colossus following isolationist policy until provoked.",
-    history_ja: "世界最大の工業力と資源を持つ巨大民主主義国家。",
+      "In September 1937, Washington was still deciding whether to apply the Neutrality Act to the conflict in China.",
+    history_ja:
+      "1937年9月、米国は日中戦争への中立法の適用をまだ決めていませんでした。",
+    historySource:
+      "https://history.state.gov/historicaldocuments/frus1931-41v02/d125",
   },
   {
     name_en: "China",
@@ -166,8 +189,12 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
       "Adds +3 defense until the end of next round. Works while occupied: an occupied China regains independence at once.",
     special_desc_ja:
       "次のラウンド終了まで防衛戦で+3の強化。占領中でも使え、占領されていれば直ちに独立を回復。",
-    history_en: "Resilient nation enduring foreign aggression.",
-    history_ja: "広大な領土と不屈の民衆で侵略に抗う大国。",
+    history_en:
+      "In July 1937, a Chinese diplomat briefed US officials on fighting in northern China.",
+    history_ja:
+      "1937年7月、中国の外交官は華北での衝突について米国政府に説明しました。",
+    historySource:
+      "https://history.state.gov/historicaldocuments/frus1931-41v01/d235",
   },
   {
     name_en: "Poland",
@@ -183,8 +210,11 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_title_ja: "国民総動員令",
     special_desc_en: "Grants +3 Military but costs 1 Economy.",
     special_desc_ja: "軍事力+3、経済力-1。",
-    history_en: "Caught between giants, determined to defend independence.",
-    history_ja: "東西の軍事大国に挟まれた誇り高き中欧国家。",
+    history_en:
+      "Poland and Germany signed a nonaggression pact in January 1934.",
+    history_ja: "ポーランドは1934年1月にドイツと不可侵条約を結びました。",
+    historySource:
+      "https://encyclopedia.ushmm.org/content/en/article/invasion-of-poland-fall-1939",
   },
   {
     name_en: "Czech",
@@ -201,8 +231,11 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_desc_en:
       "Grants +2 Military and +2 defense in battle until the end of next round.",
     special_desc_ja: "軍事力+2に加え、次のラウンド終了まで防衛戦で+2の強化。",
-    history_en: "Advanced industrial democracy with formidable border forts.",
-    history_ja: "高度な工業力と堅固な要塞を持つ中欧の民主主義国。",
+    history_en:
+      "Czechoslovakia signed a mutual assistance treaty with the Soviet Union in May 1935.",
+    history_ja: "チェコスロバキアは1935年5月にソ連と相互援助条約を結びました。",
+    historySource:
+      "https://history.state.gov/historicaldocuments/frus1919Parisv13/ch12subch3",
   },
   {
     name_en: "USSR",
@@ -218,8 +251,11 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_title_ja: "労農赤軍大増強",
     special_desc_en: "Grants +2 Military instantly.",
     special_desc_ja: "軍事力を即座に+2増加。",
-    history_en: "Colossal communist union with vast industrial war machine.",
-    history_ja: "共産主義の総本山、強大な赤軍と重工業を誇る。",
+    history_en:
+      "The Soviet Union supported the Spanish Republic during the civil war.",
+    history_ja: "ソ連はスペイン内戦で共和国政府を支援しました。",
+    historySource:
+      "https://encyclopedia.ushmm.org/content/en/article/spanish-civil-war",
   },
   {
     name_en: "Turkey",
@@ -237,8 +273,12 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
       "For the rest of this round, Turkey gains +1 Economy each time any trade is accepted.",
     special_desc_ja:
       "このラウンドの間、どの国の貿易が承認されてもトルコは経済力+1。",
-    history_en: "Guardian of the strategic Bosphorus straits.",
-    history_ja: "東西の十字路に位置し、中立を守る要衝国家。",
+    history_en:
+      "Turkey signed the Saadabad Pact with Iran, Iraq and Afghanistan in July 1937.",
+    history_ja:
+      "トルコは1937年7月、イラン、イラク、アフガニスタンとサーダーバード条約を結びました。",
+    historySource:
+      "https://history.state.gov/historicaldocuments/frus1950v05/d68",
   },
   {
     name_en: "Austria",
@@ -254,8 +294,12 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_title_ja: "欧州協調伝統外交",
     special_desc_en: "Grants +2 Diplomacy instantly.",
     special_desc_ja: "外交力を即座に+2増加。",
-    history_en: "Cultured central European nation facing annexation pressure.",
-    history_ja: "ハプスブルクの伝統を継ぐが、合邦の危機に直面。",
+    history_en:
+      "By late 1937, Austria was increasingly isolated as pressure from Nazi Germany grew.",
+    history_ja:
+      "1937年末にはナチス・ドイツの圧力が強まり、オーストリアは外交的に孤立しつつありました。",
+    historySource:
+      "https://encyclopedia.ushmm.org/content/en/article/nazi-territorial-aggression-the-anschluss",
   },
   {
     name_en: "Iran",
@@ -271,8 +315,12 @@ export const INITIAL_COUNTRIES: CountryDefinition[] = [
     special_title_ja: "油田国有・開発ブーム",
     special_desc_en: "Grants +3 Economy instantly.",
     special_desc_ja: "経済力を即座に+3増加。",
-    history_en: "Strategic Middle Eastern state with vital petroleum reserves.",
-    history_ja: "豊富な石油資源を持ち、列強の思惑が交差する。",
+    history_en:
+      "Iran signed the Saadabad Pact with Turkey, Iraq and Afghanistan in July 1937.",
+    history_ja:
+      "イランは1937年7月、トルコ、イラク、アフガニスタンとサーダーバード条約を結びました。",
+    historySource:
+      "https://history.state.gov/historicaldocuments/frus1950v05/d68",
   },
 ];
 

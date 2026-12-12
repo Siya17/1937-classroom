@@ -8,13 +8,18 @@ import {
 } from "react";
 import { copy, text, type Copy, type Lang } from "@/lib/presentation";
 
+function tourTarget(id: string) {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`),
+  ).find((el) => el.getClientRects().length > 0);
+}
 const STOPS: { id: string; title: Copy; body: Copy }[] = [
   {
     id: "clock",
     title: copy("Time and team actions", "残り時間とチームの行動"),
     body: copy(
-      "This is the time left in the round and how many actions your team has. Every device in your team shares the same 2 actions, so agree before you click.",
-      "ラウンドの残り時間と、チームの残り行動です。チームの全端末で同じ2行動を共有するので、押す前に相談しましょう。",
+      "Your team has two actions. Decide together. Only the leader submits.",
+      "各チームの行動は2回です。相談してからリーダーが確定します。",
     ),
   },
   {
@@ -29,24 +34,24 @@ const STOPS: { id: string; title: Copy; body: Copy }[] = [
     id: "cards",
     title: copy("Your decisions", "行動の選択"),
     body: copy(
-      "Pick a category, then a card. Before anything happens you see the cost and the possible results, and you confirm.",
-      "種類を選び、カードを選びます。実行前に消費と起こりうる結果を確認してから確定します。",
+      "Try a suggestion or open All actions. Review the cost and possible results before deciding.",
+      "おすすめを選ぶか、すべての行動を開きます。消費と結果を確認してから決めましょう。",
     ),
   },
   {
     id: "diplomacy",
     title: copy("Diplomacy", "外交"),
     body: copy(
-      "Offers from other teams arrive here, and also pop up in the corner. Accept, decline, or send your own offer.",
-      "他のチームからの提案はここに届き、画面の隅にも表示されます。承認・拒否するか、自分から提案しましょう。",
+      "Check Diplomacy for offers. Your leader can accept, decline or withdraw a proposal.",
+      "外交で提案を確認します。リーダーが承認・拒否・取消を行えます。",
     ),
   },
   {
     id: "tension",
     title: copy("World tension", "世界の緊張度"),
     body: copy(
-      "Everyone shares this number. War and spying raise it; trade and alliances between different groups lower it. If it is low at the end, every independent country earns bonus points.",
-      "全員で共有する数値です。戦争と諜報で上がり、異なるグループ間の貿易・同盟で下がります。最後に低ければ、独立国すべてに追加点があります。",
+      "Trade and alliances across groups lower tension. If it ever reaches 10, general war starts and the peace bonus is lost.",
+      "異なるグループ間の貿易・同盟は緊張度を下げます。一度でも10に達すると全面戦争となり、平和ボーナスは消滅します。",
     ),
   },
 ];
@@ -89,9 +94,7 @@ export default function ScreenTour({
   onShown?: (shown: boolean) => void;
   onDone: () => void;
 }) {
-  const [stops] = useState(() =>
-    STOPS.filter((s) => document.querySelector(`[data-tour="${s.id}"]`)),
-  );
+  const [stops] = useState(() => STOPS.filter((s) => tourTarget(s.id)));
   const [step, setStep] = useState(0),
     [box, setBox] = useState<DOMRect | null>(null),
     // The bubble's own height, once drawn; its text differs at each stop.
@@ -101,12 +104,12 @@ export default function ScreenTour({
     L = (en: string, ja: string) => text(lang, copy(en, ja)),
     stop = stops[step];
   const measure = useCallback(() => {
-    const el = stop && document.querySelector(`[data-tour="${stop.id}"]`);
+    const el = stop && tourTarget(stop.id);
     setBox(el ? el.getBoundingClientRect() : null);
     if (bubble.current) setHeight(bubble.current.offsetHeight);
   }, [stop]);
   useLayoutEffect(() => {
-    const el = stop && document.querySelector(`[data-tour="${stop.id}"]`);
+    const el = stop && tourTarget(stop.id);
     el?.scrollIntoView({ block: "center" });
     const frame = requestAnimationFrame(measure);
     next.current?.focus({ preventScroll: true });

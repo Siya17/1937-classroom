@@ -16,8 +16,10 @@ export async function api<T>(payload: Record<string, unknown>): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
     cache: "no-store",
+    signal: AbortSignal.timeout(12000),
   });
   const data = await response.json();
+  if (response.status >= 500) throw new Error("Server unavailable");
   if (!response.ok || data.error)
     throw new ServerError(
       data.error ?? "Request failed",

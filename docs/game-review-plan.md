@@ -10,7 +10,7 @@ Help students join quickly, understand what a choice will cost, and explain what
 
 ## What works
 
-Two shared orders make teammates talk before acting. Treaties require agreement. The practice round lets students learn the same vocabulary without spending live orders. The timer, period illustrations, and navy and gold palette give the game a clear identity. Keep the alert that takes a student straight to an incoming offer and preserves their unfinished decision. [Classroom flow](../README.md#classroom-flow) · [Browser walkthrough](../e2e/usability.spec.ts)
+Two shared orders make teammates talk before acting. Treaties require agreement. The practice round lets students learn the same vocabulary without spending live orders. The timer, period illustrations, and navy and gold palette give the game a clear identity. Keep the alert that takes a student straight to an incoming offer and preserves their unfinished decision. [Classroom flow](../README.md#how-a-class-works) · [Browser walkthrough](../e2e/usability.spec.ts)
 
 ## Recommended changes
 

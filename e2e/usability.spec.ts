@@ -135,19 +135,12 @@ test("briefing, decision draft, offer notification, device-local read state and 
     requestId: crypto.randomUUID(),
     command: { type: "START", round: 0 },
   });
-  await expect(
-    page.getByRole("button", { name: /Grow your economy/ }).first(),
-  ).toBeEnabled({ timeout: 15000 });
-  // The round opens with a centre card naming the world event that is also
-  // shown in the ribbon above the decisions.
-  const news = page.locator("dialog.spotlight.notification-news");
-  await expect(news).toBeVisible();
-  await expect(news).toContainText("World news");
-  await expect(news).toContainText(
-    await page.locator(".round-event .event-name").innerText(),
-  );
-  await dismissAlerts(page);
-  await expect(news).toHaveCount(0);
+  await expect(page.locator(".suggestion").first()).toBeEnabled({
+    timeout: 15000,
+  });
+  await expect(page.locator(".round-event .event-name")).toBeVisible();
+  await expect(page.locator("dialog.spotlight[open]")).toHaveCount(0);
+  await page.locator(".action-menu summary").click();
   const card = page
     .locator(".decision-card")
     .filter({ hasText: "Grow your economy" });
@@ -162,14 +155,8 @@ test("briefing, decision draft, offer notification, device-local read state and 
   });
   expect(proposed.error).toBeUndefined();
   await expect(page.locator(".notification-banner")).toContainText("France");
-  await expect
-    .poll(() =>
-      page.locator(".notification-banner").evaluate((el) => {
-        const rect = el.getBoundingClientRect();
-        return rect.top >= 0 && rect.top < innerHeight;
-      }),
-    )
-    .toBeTruthy();
+  await expect(page.locator(".room-navigation .badge")).toHaveText("1");
+  await expect(page.locator("#action-review")).toBeVisible();
   await page
     .locator(".notification-banner")
     .getByRole("button", { name: /Review offer/ })
@@ -204,16 +191,25 @@ test("briefing, decision draft, offer notification, device-local read state and 
   const teammate = await second.newPage();
   await teammate.goto("/dashboard/" + room);
   await expect(teammate.locator(".notification-offer")).toContainText("France");
-  // Another device has not seen the round's news yet.
-  await expect(teammate.locator(".notification-news")).toContainText(
-    "World news",
-  );
+  await expect(teammate.locator(".round-event")).toBeVisible();
+  await teammate.setViewportSize({ width: 320, height: 720 });
+  await teammate.evaluate(async () => {
+    document.documentElement.style.fontSize = "120%";
+    await document.fonts.ready;
+  });
+  expect(
+    await teammate.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await teammate.getByRole("button", { name: /^Diplomacy/ }).click();
+  await expect(
+    teammate.getByRole("button", { name: /Accept this agreement/ }),
+  ).toHaveCount(0);
   await page
     .getByRole("navigation", { name: /Classroom navigation/ })
     .getByRole("button", { name: /Diplomacy/ })
     .click();
   await page.getByRole("button", { name: /Accept this agreement/ }).click();
-  await expect(page.locator(".dispatch").first()).toContainText("Accepted");
+  await expect(page.locator(".settled").first()).toContainText("Accepted");
   // Accepting opens a result card that names the agreement.
   await expect(page.locator("dialog.spotlight[open]")).toContainText(
     /Alliance formed/,
@@ -244,6 +240,22 @@ test("briefing, decision draft, offer notification, device-local read state and 
     ),
   ).toBeTruthy();
   const visible = await page.locator("body").innerText();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const fonts = await page.evaluate(() =>
+    Array.from(document.fonts)
+      .filter((f) => f.status === "loaded")
+      .map((f) => f.family.replaceAll('"', "")),
+  );
+  expect(fonts).toEqual(
+    expect.arrayContaining([
+      "Source Serif 4 Variable",
+      "Source Sans 3 Variable",
+      "Noto Sans JP Variable",
+      "Noto Serif JP Variable",
+    ]),
+  );
   expect(visible).not.toMatch(/\b(Econ|Mil|Pol|Dip|VP|d6|BUILD_ECON)\b/);
   await rpc(request, {
     op: "command",

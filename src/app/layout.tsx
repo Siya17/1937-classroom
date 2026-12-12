@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/source-sans-3";
+import "@fontsource-variable/source-serif-4";
+import "@fontsource-variable/noto-sans-jp";
+import "@fontsource-variable/noto-serif-jp";
 import "./globals.css";
+import "./command-room.css";
 export const metadata: Metadata = {
   title: "Can 1937 Go Right?",
   description: "A bilingual classroom game of diplomacy and strategy.",

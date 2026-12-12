@@ -8,6 +8,8 @@ export type RoomView = {
   version: number;
   teacher: boolean;
   country: string | null;
+  deviceId?: string;
+  devices?: { country: string; id: string; leader: boolean }[];
   serverNow: number;
   teams: { country: string; name: string }[];
   /**

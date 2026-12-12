@@ -18,14 +18,19 @@ export default function MissionIntro({
         )}
         width={960}
         height={640}
-        priority
+        sizes="(max-width: 760px) 100vw, 44vw"
+        preload
       />
       <div className="mission-copy">
         <p className="eyebrow">1937 · {L("Your mission", "あなたの任務")}</p>
         <h1>
-          {L(
-            "Lead your country. Shape the next round.",
-            "国を導き、次のラウンドを動かす。",
+          {lang !== "ja" && (
+            <span lang="en">Lead your country. Shape the next round.</span>
+          )}
+          {lang !== "en" && (
+            <span className="translation" lang="ja">
+              国を導き、次のラウンドを動かす。
+            </span>
           )}
         </h1>
         <p>
@@ -49,14 +54,14 @@ export default function MissionIntro({
           </li>
           <li>
             {L(
-              "Choose up to two team actions each round. Your devices share the same allowance.",
-              "各ラウンドでチームとして2行動まで。複数の端末でも共有です。",
+              "Choose two actions as a team. Only your leader confirms.",
+              "各ラウンドで2行動まで選べます。リーダーが確定します。",
             )}
           </li>
           <li>
             {L(
-              "Your teacher starts and closes rounds. The highest victory-point total wins.",
-              "教員がラウンドを進行します。最後に勝利点が最も多い国が勝ちます。",
+              "Score the most points for your country. As a class, prevent general war.",
+              "自国の勝利点で首位を目指し、クラス全体で全面戦争を防ぎましょう。",
             )}
           </li>
         </ol>

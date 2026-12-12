@@ -54,6 +54,7 @@ const ROOM_CODE = /^[A-Z0-9-]{3,20}$/;
 export default function Home() {
   const router = useRouter();
   const [teacher, setTeacher] = useState(false),
+    [automatic, setAutomatic] = useState(true),
     [games, setGames] = useState<Saved[]>([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -156,6 +157,7 @@ export default function Home() {
           ...(op === "create" && !values.room ? { room: undefined } : {}),
           ...(op === "create"
             ? {
+                automatic,
                 rounds: Number(values.rounds),
                 duration: Number(values.duration),
               }
@@ -189,7 +191,26 @@ export default function Home() {
   const joinForm = (
     <section className="card" id="join-classroom">
       <h2>{L("Join a classroom", "授業に参加")}</h2>
+      <button
+        type="button"
+        className="team-entry"
+        onClick={() => {
+          const rejoin = document.getElementById(
+            "join-team",
+          ) as HTMLDetailsElement;
+          rejoin.open = true;
+          rejoin
+            .querySelector<HTMLElement>(joinRoom ? "select" : "input")
+            ?.focus({ preventScroll: true });
+          rejoin.scrollIntoView({ block: "start" });
+        }}
+      >
+        {L("Have a team code? Join your team", "チームコードで参加")} →
+      </button>
       <form onSubmit={(e) => submit(e, "join")}>
+        <p className="eyebrow">
+          {L("New team · Leader only", "新規チーム・リーダーのみ")}
+        </p>
         <label>
           {L("Room code", "ルームコード")}
           <input
@@ -256,7 +277,7 @@ export default function Home() {
           {L("Claim country and join", "国を選んで参加")}
         </button>
       </form>
-      <details>
+      <details id="join-team">
         <summary>
           {L("Rejoin or add a team device", "再参加・端末を追加")}
         </summary>
@@ -266,7 +287,8 @@ export default function Home() {
             <input
               name="room"
               required
-              defaultValue={roomLink ? joinRoom : ""}
+              value={joinRoom}
+              onChange={(e) => setJoinRoom(e.target.value)}
             />
           </label>
           <label>
@@ -289,7 +311,7 @@ export default function Home() {
     </section>
   );
   return (
-    <main className="shell">
+    <main className="shell" lang={lang === "ja" ? "ja" : "en"}>
       <header className="mast">
         <Link href="/" className="brand">
           Can 1937 <span>Go Right?</span>
@@ -326,8 +348,8 @@ export default function Home() {
           <h2>{L("Save your team rejoin code", "チーム再参加コードを保存")}</h2>
           <p>
             {L(
-              "Share this only with your teammates. It allows another device to control your country.",
-              "チームのメンバーだけに共有してください。他の端末から自国を操作できます。",
+              "You are the leader. Share this code only with teammates. They can follow your country and review moves.",
+              "あなたがリーダーです。コードはチーム内だけで共有してください。メンバーは状況と選択肢を確認できます。",
             )}
           </p>
           <strong className="code">{recovery.code}</strong>
@@ -377,7 +399,35 @@ export default function Home() {
                     placeholder="Auto-generated / 自動生成"
                   />
                 </label>
-                <div className="grid two">
+                <label>
+                  {L("Game pace", "ゲームの進行")}
+                  <select
+                    value={automatic ? "class" : "custom"}
+                    onChange={(e) => setAutomatic(e.target.value === "class")}
+                  >
+                    <option value="class">
+                      {L("9 rounds · Automatic", "9ラウンド・自動進行")}
+                    </option>
+                    <option value="custom">
+                      {L(
+                        "Custom · Teacher starts each round",
+                        "カスタム・教員が毎回開始",
+                      )}
+                    </option>
+                  </select>
+                </label>
+                {automatic && (
+                  <p className="pace-note">
+                    {L(
+                      "Use 8 teams for 16–24 students or 9 for 25. Allow 5–7 minutes to join and practise. Then 50 minutes of play + 2 minutes of recaps. Round 1 lasts 6 minutes, then 5 min 30 sec each. Pause anytime.",
+                      "16〜24人は8チーム、25人は9チームが目安。参加・練習5〜7分、プレイ50分＋結果表示2分。初回は6分、以降は各5分30秒。いつでも一時停止できます。",
+                    )}
+                  </p>
+                )}
+                <div
+                  className="grid two"
+                  style={automatic ? { display: "none" } : undefined}
+                >
                   <label>
                     {L("Rounds", "ラウンド数")}
                     <input

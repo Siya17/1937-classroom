@@ -13,7 +13,8 @@ import {
   type Command,
   type Proposal,
 } from "@/lib/classroom";
-import { crossBloc } from "@/lib/rules";
+import { useState } from "react";
+import { crossBloc, TRADE_COST, allianceCost } from "@/lib/rules";
 export default function DispatchCenter({
   state: s,
   country: c,
@@ -22,6 +23,7 @@ export default function DispatchCenter({
   onPropose,
   busy,
   selected,
+  viewer = false,
   read,
   onRead,
 }: {
@@ -33,21 +35,23 @@ export default function DispatchCenter({
   onPropose?: (kind: "TRADE" | "ALLIANCE") => void;
   busy: boolean;
   selected?: string;
+  viewer?: boolean;
   read: string[];
   onRead: (id: string) => void;
 }) {
+  const [history, setHistory] = useState(false);
   const L = (en: string, ja: string) => text(lang, copy(en, ja)),
     statuses = {
       PENDING: copy("Waiting for a reply", "返答待ち"),
       ACCEPTED: copy("Accepted", "承認済み"),
       DECLINED: copy("Declined", "拒否済み"),
       CANCELLED: copy("Cancelled", "取消済み"),
-      EXPIRED: copy("Expired at round end", "ラウンド終了で期限切れ"),
+      EXPIRED: copy("Expired · no cost", "期限切れ・消費なし"),
     },
     // Newest first, then grouped by what the viewer can do with each one.
     newest = s.proposals.slice().reverse(),
     waiting = (p: Proposal) => p.status === "PENDING",
-    incoming = newest.filter((p) => waiting(p) && p.to === c?.name),
+    incoming = s.proposals.filter((p) => waiting(p) && p.to === c?.name),
     outgoing = newest.filter((p) => waiting(p) && p.from === c?.name),
     pending = newest.filter(waiting),
     settled = newest.filter((p) => !waiting(p)),
@@ -63,6 +67,22 @@ export default function DispatchCenter({
           ? treatyAcceptanceError(s, from, to, p.kind)
           : null,
       reason = problem ? friendlyError(problem, lang) : "";
+    if (!waiting(p))
+      return (
+        <article
+          tabIndex={-1}
+          id={"dispatch-" + p.id}
+          key={p.id}
+          className="settled"
+        >
+          {countryName(p.from, lang)} → {countryName(p.to, lang)} ·{" "}
+          {p.kind === "TRADE" ? L("Trade", "貿易") : L("Alliance", "同盟")} ·{" "}
+          {p.endedByOccupation
+            ? L("Ended by occupation", "占領により終了")
+            : text(lang, statuses[p.status])}
+        </article>
+      );
+    const price = p.kind === "TRADE" ? TRADE_COST : allianceCost(p.from, p.to);
     return (
       <article
         className={"dispatch " + (selected === p.id ? "highlight" : "")}
@@ -89,7 +109,16 @@ export default function DispatchCenter({
             ? L("Trade agreement", "貿易の合意")
             : L("Alliance", "同盟")}
         </p>
-        <p>{costText(p.kind, from, lang, to)}</p>
+        <p>
+          {isIncoming
+            ? L(
+                "Accepting costs each team 1 action and " +
+                  price +
+                  " influence.",
+                "承認すると双方が行動1回と外交力" + price + "を消費します。",
+              )
+            : costText(p.kind, from, lang, to)}
+        </p>
         <p>
           {p.kind === "TRADE"
             ? L("Both gain 1 economy.", "双方が経済力1を獲得します。")
@@ -113,7 +142,7 @@ export default function DispatchCenter({
               : L("Mark as read", "確認済みにする")}
           </button>
         )}
-        {p.status === "PENDING" && isIncoming && (
+        {!viewer && isIncoming && (
           <>
             {reason && <p className="availability">{reason}</p>}
             <div className="controls">
@@ -136,7 +165,7 @@ export default function DispatchCenter({
             </div>
           </>
         )}
-        {p.status === "PENDING" && p.from === c?.name && (
+        {!viewer && p.from === c?.name && (
           <>
             <p className="hint">
               {L(
@@ -227,11 +256,15 @@ export default function DispatchCenter({
               </>
             )}
             {earlier.length > 0 && (
-              <details open={earlier.some((p) => p.id === selected)}>
+              <details
+                onToggle={(e) => setHistory(e.currentTarget.open)}
+                open={history || earlier.some((p) => p.id === selected)}
+              >
                 <summary>
                   {L("Earlier rounds", "これまでのラウンド")} ({earlier.length})
                 </summary>
-                {earlier.map(card)}
+                {(history || earlier.some((p) => p.id === selected)) &&
+                  earlier.map(card)}
               </details>
             )}
           </>
