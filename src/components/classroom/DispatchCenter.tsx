@@ -148,13 +148,14 @@ export default function DispatchCenter({
             <div className="controls">
               <button
                 className="primary"
+                aria-label={L("Accept this agreement", "この合意を承認")}
                 disabled={busy || !!reason}
                 onClick={() => {
                   onRead("offer:" + p.id);
                   onSend({ type: "ACCEPT", proposalId: p.id });
                 }}
               >
-                {L("Accept this agreement", "この合意を承認")}
+                {L("Accept", "承認")}
               </button>
               <button
                 disabled={busy || s.phase !== "RUNNING"}
@@ -190,7 +191,7 @@ export default function DispatchCenter({
         <h2>{L("Diplomatic dispatches", "外交の連絡")}</h2>
         <p>
           {L(
-            "Talk face to face, then record your agreement here. Read the costs for both teams before accepting.",
+            "Check both teams’ costs before accepting.",
             "対面で話し合い、ここで合意を記録します。承認前に双方の消費を確認しましょう。",
           )}
         </p>

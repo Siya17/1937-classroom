@@ -330,7 +330,10 @@ export default function ProjectionBoard({
     blocs = BLOCS.filter((b) => ranked.some((c) => c.bloc === b.id)).map(
       (b) => b.id,
     ),
-    headlines = publicHeadlines(s.events, 6).reverse();
+    headlines = publicHeadlines(
+      s.events.filter((e) => e.category !== "GM" && !e.command?.reason),
+      6,
+    ).reverse();
   return (
     <div className="board">
       <section className="panel">
@@ -343,9 +346,7 @@ export default function ProjectionBoard({
               </p>
               <ul className="joined">
                 {view.teams.map((t) => (
-                  <li key={t.country}>
-                    {countryName(t.country, lang)} · {t.name}
-                  </li>
+                  <li key={t.country}>{countryName(t.country, lang)}</li>
                 ))}
               </ul>
               {!view.teams.length && (

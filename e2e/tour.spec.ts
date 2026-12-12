@@ -1,7 +1,8 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { signInTeacher } from "./auth";
 
-const origin = "http://localhost:3000";
+const origin =
+  "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 test.use({ actionTimeout: 15000 });
 const rpc = async (client: APIRequestContext, body: object) =>
   (

@@ -9,6 +9,7 @@ import type { RoomView } from "./view";
 
 /** What a client already holds, sent with a poll. */
 export type Since = {
+  assignment?: number;
   gameId: string;
   version: number;
   /** Highest event sequence held (sequences have gaps for private events). */
@@ -32,6 +33,7 @@ export const unchangedReply = (
 export function cursorOf(view: RoomView): Since {
   return {
     gameId: view.gameId,
+    assignment: view.assignment,
     version: view.version,
     events: view.state.events.at(-1)?.sequence ?? 0,
     summaries: view.state.summaries.length,
@@ -43,7 +45,12 @@ export function cursorOf(view: RoomView): Since {
  * a usable cursor (none sent, or for a different game) the full view is sent.
  */
 export function slimFor(view: RoomView, since?: Since): Reply {
-  if (!since || since.gameId !== view.gameId) return view;
+  if (
+    !since ||
+    since.gameId !== view.gameId ||
+    since.assignment !== view.assignment
+  )
+    return view;
   if (since.version === view.version)
     return unchangedReply(view.version, view.serverNow);
   return {
@@ -77,7 +84,12 @@ export function mergeReply(prev: RoomView | null, reply: Reply): Merged {
       ? { kind: "unchanged", serverNow: reply.serverNow }
       : { kind: "resync" };
   if (!reply.delta) return { kind: "view", view: reply };
-  if (!prev || prev.gameId !== reply.gameId) return { kind: "resync" };
+  if (
+    !prev ||
+    prev.gameId !== reply.gameId ||
+    prev.assignment !== reply.assignment
+  )
+    return { kind: "resync" };
   const events = [...prev.state.events, ...reply.state.events];
   const summaries = [...prev.state.summaries, ...reply.state.summaries];
   if (

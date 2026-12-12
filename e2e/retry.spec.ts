@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { signInTeacher } from "./auth";
-const baseURL = "http://localhost:3000";
+const baseURL =
+  "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 
 test("lost projection reply, safe retry, bilingual phone layout and a leader handover", async ({
   browser,

@@ -11,6 +11,47 @@ import {
   type Lang,
   type Resource,
 } from "@/lib/presentation";
+function ScorePath({
+  state: s,
+  name,
+  lang,
+}: {
+  state: State;
+  name: string;
+  lang: Lang;
+}) {
+  const series = [0, ...s.summaries.map((r) => r.resources[name]?.vp ?? 0)];
+  const max = Math.max(1, ...s.countries.map((c) => c.vp));
+  const label =
+    text(lang, copy("Total points by round", "各回の合計点")) +
+    " · " +
+    series.join(" → ");
+  return (
+    <svg
+      width="115"
+      height="30"
+      style={{ display: "block", maxWidth: "100%" }}
+      viewBox="0 0 115 30"
+      role="img"
+      aria-label={label}
+    >
+      <title>{label}</title>
+      <polyline
+        stroke="currentColor"
+        strokeWidth="2"
+        fill="none"
+        points={series
+          .map((n, i) =>
+            [2 + (111 * i) / (series.length - 1), 28 - (26 * n) / max].join(
+              ",",
+            ),
+          )
+          .join(" ")}
+      />
+    </svg>
+  );
+}
+
 export default function WorldSituation({
   state: s,
   lang,
@@ -86,6 +127,11 @@ export default function WorldSituation({
                   <td>{sorted.findIndex((t) => t.vp === c.vp) + 1}</td>
                   <th>
                     {countryName(c.name, lang)}
+                    {standingsOnly &&
+                      s.summaries.length > 1 &&
+                      s.phase !== "BETWEEN_ROUNDS" && (
+                        <ScorePath state={s} name={c.name} lang={lang} />
+                      )}
                     {!standingsOnly && (
                       <small>
                         {c.master

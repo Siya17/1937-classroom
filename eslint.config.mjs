@@ -7,6 +7,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    ".test-postgres/**",
+    "test-results/**",
     "src/generated/**",
     "prisma/generated/**",
     // Default ignores of eslint-config-next:

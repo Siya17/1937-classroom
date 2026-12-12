@@ -1,7 +1,8 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { signInTeacher } from "./auth";
 import { dismissAlerts } from "./alerts";
-const origin = "http://localhost:3000";
+const origin =
+  "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 async function rpc(client: APIRequestContext, body: Record<string, unknown>) {
   const response = await client.post("/api/classroom", {
     headers: { Origin: origin },

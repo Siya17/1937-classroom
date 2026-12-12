@@ -1,3 +1,4 @@
+import { SymbolIcon } from "./Symbols";
 import {
   ACTIONS,
   text,
@@ -44,6 +45,7 @@ export default function ActionReview({
   busy,
   practice = false,
   viewer = false,
+  leader,
 }: {
   state: State;
   country: Country;
@@ -57,6 +59,7 @@ export default function ActionReview({
   /** Inside the practice: no close button and a practice label. */
   practice?: boolean;
   viewer?: boolean;
+  leader?: string;
 }) {
   const a = ACTIONS.find((a) => a.id === action)!,
     t = a.target ? s.countries.find((c) => c.name === target) : undefined,
@@ -136,7 +139,10 @@ export default function ActionReview({
     >
       <div className="panel-body">
         <div className="section-heading">
-          <h2>{text(lang, a.title)}</h2>
+          <h2>
+            <SymbolIcon id={action} /> {L("Preview", "予想")} ·{" "}
+            {text(lang, a.title)}
+          </h2>
           {onClose && (
             <button onClick={onClose}>
               {L("Close review", "確認を閉じる")}
@@ -144,7 +150,10 @@ export default function ActionReview({
           )}
         </div>
         {theme && <p className="card-category">{text(lang, theme.title)}</p>}
-        <p>{text(lang, a.purpose)}</p>
+        <details>
+          <summary>{L("Why", "目的")}</summary>
+          <p>{text(lang, a.purpose)}</p>
+        </details>
         {a.target && (
           <label>
             {L("Choose another country", "相手の国を選ぶ")}
@@ -170,9 +179,39 @@ export default function ActionReview({
           </label>
         )}
         <div className="outcome-box">
-          <h3>{L("What you spend", "消費するもの")}</h3>
+          {t && (action === "TRADE" || action === "ALLIANCE") && (
+            <div className="preview-gains">
+              <span>{L("If agreed", "成立時")}</span>
+              <span>
+                <SymbolIcon id="dip" /> −
+                {action === "TRADE" ? TRADE_COST : allianceCost(c.name, t.name)}
+              </span>
+              <span>
+                <SymbolIcon id={action === "TRADE" ? "econ" : "pol"} /> +
+                {Math.min(
+                  action === "TRADE" && !c.master
+                    ? 1 + activeEffects(s, c.name, "STRAIT").length
+                    : 1,
+                  15 - c[action === "TRADE" ? "econ" : "pol"],
+                )}
+              </span>
+              {crossBloc(c.name, t.name) && (
+                <span>
+                  <SymbolIcon id="tension" /> {s.tension} →{" "}
+                  {Math.max(
+                    0,
+                    s.tension +
+                      (action === "TRADE"
+                        ? TENSION.tradeAcrossGroups
+                        : TENSION.allianceAcrossGroups),
+                  )}
+                </span>
+              )}
+            </div>
+          )}
+          <h3>{L("Cost", "消費")}</h3>
           <p>{costText(action, c, lang, t)}</p>
-          <h3>{L("What could happen", "起こりうる結果")}</h3>
+          <h3>{L("Effect", "効果")}</h3>
           <p>
             {action === "SPECIAL"
               ? text(
@@ -286,6 +325,7 @@ export default function ActionReview({
         {reason && <p className="availability">{reason}</p>}
         {viewer ? (
           <p className="hint">
+            {leader && <strong>{leader} · </strong>}
             {L(
               "Only your leader can confirm this choice.",
               "この選択を確定できるのはリーダーだけです。",
@@ -294,6 +334,13 @@ export default function ActionReview({
         ) : (
           <button
             className="primary"
+            aria-label={
+              practice
+                ? undefined
+                : ["TRADE", "ALLIANCE"].includes(action)
+                  ? L("Send this proposal", "この提案を送る")
+                  : L("Confirm this action", "この行動を実行")
+            }
             disabled={busy || !!reason || (a.target && !t)}
             onClick={() =>
               onSend({
@@ -308,8 +355,8 @@ export default function ActionReview({
             {practice
               ? L("Try the practice action", "練習の行動を試す")
               : ["TRADE", "ALLIANCE"].includes(action)
-                ? L("Send this proposal", "この提案を送る")
-                : L("Confirm this action", "この行動を実行")}
+                ? L("Offer", "提案")
+                : L("Confirm", "確定")}
           </button>
         )}
       </div>

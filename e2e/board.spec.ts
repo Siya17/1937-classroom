@@ -8,7 +8,8 @@ import { signInTeacher } from "./auth";
 import { dismissAlerts } from "./alerts";
 import { warOdds } from "../src/lib/rules";
 
-const origin = "http://localhost:3000";
+const origin =
+  "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 // A wrong selector should fail in seconds, not wait out the whole test.
 test.use({ actionTimeout: 15000 });
 

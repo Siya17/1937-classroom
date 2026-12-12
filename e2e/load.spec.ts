@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { signInTeacher } from "./auth";
-const origin = "http://localhost:3000";
+const origin =
+  "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 test("60 polling clients across two rooms", async ({ request, playwright }) => {
   test.setTimeout(120000);
   await signInTeacher(request);

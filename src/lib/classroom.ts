@@ -65,7 +65,12 @@ export type Event = {
   message: Localized;
   draws: number[];
   command?: Command;
-  changes?: { country: string; before: Country; after: Country }[];
+  changes?: {
+    country: string;
+    before: Country;
+    after: Country;
+    estimate?: [number, number];
+  }[];
   /** When set, only these countries (and the teacher) may see the event. */
   visibleTo?: string[];
   /**
@@ -732,7 +737,21 @@ export function execute(
         const before = state.countries.find((b) => b.name === c.name);
         if (extra.changesFor && !extra.changesFor.includes(c.name)) return [];
         return before && shape(before) !== shape(c)
-          ? [{ country: c.name, before: { ...before }, after: { ...c } }]
+          ? [
+              {
+                country: c.name,
+                before: { ...before },
+                after: { ...c },
+                ...(actor && !teacher
+                  ? {
+                      estimate: [
+                        projectedRoundScore(before, state),
+                        projectedRoundScore(c, s),
+                      ] as [number, number],
+                    }
+                  : {}),
+              },
+            ]
           : [];
       }),
       draws: extra.draws === false ? [] : [...draws],

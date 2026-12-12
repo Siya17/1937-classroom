@@ -4,7 +4,8 @@ import { Client } from "pg";
 import { cursorOf, mergeReply, type Reply } from "../src/lib/sync";
 import type { RoomView } from "../src/lib/view";
 
-const origin = "http://localhost:3000";
+const origin =
+  "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 
 test("polls send only what changed, protect access, and settle expired rounds", async ({
   request,

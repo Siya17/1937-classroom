@@ -1,7 +1,8 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { signInTeacher } from "./auth";
 import { dismissAlerts } from "./alerts";
-const origin = "http://localhost:3000";
+const origin =
+  "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 async function rpc(client: APIRequestContext, body: Record<string, unknown>) {
   return (
     await client.post("/api/classroom", {
@@ -25,7 +26,7 @@ test("mission and isolated practice work without real commands", async ({
   await expect(
     page.getByRole("heading", { name: /Lead your country/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /Try the 2-minute practice/ }).click();
+  await page.getByRole("button", { name: /Try a practice decision/ }).click();
   const practice = page.getByRole("dialog", { name: /Practice tutorial/ });
   await page.keyboard.press("Tab");
   expect(
@@ -33,39 +34,16 @@ test("mission and isolated practice work without real commands", async ({
       dialog.contains(document.activeElement),
     ),
   ).toBe(true);
-  // 1. Goal, 2. How a round works.
-  await expect(
-    practice.getByRole("list", { name: /Step 1 of 6/ }),
-  ).toBeVisible();
-  await practice.getByRole("button", { name: /Continue practice/ }).click();
-  await expect(practice.locator(".round-timeline li")).toHaveCount(5);
-  await practice.getByRole("button", { name: /Continue practice/ }).click();
-  // 3. The real review panel, then its result card.
-  await practice
-    .getByRole("button", { name: /Try the practice action/ })
-    .click();
-  await expect(practice.locator(".notification-result")).toContainText(
-    /Success: \+2/,
-  );
-  await practice.getByRole("button", { name: /Continue practice/ }).click();
-  // 4. The offer card, 5. the real diplomacy list.
-  await expect(practice.locator(".notification-offer")).toBeVisible();
-  await practice.getByRole("button", { name: /Review practice offer/ }).click();
-  await practice.getByRole("button", { name: /Accept this agreement/ }).click();
-  // 6. The round recap.
-  await expect(
-    practice.getByRole("heading", { name: /Review the round/ }),
-  ).toBeVisible();
-  await expect(
-    practice.getByRole("list", { name: /Step 6 of 6/ }),
-  ).toBeVisible();
-  await expect(practice.getByText(/3 victory points/)).toBeVisible();
-  await expect(practice.locator(".recap-score")).toBeVisible();
+  await practice.getByRole("button", { name: /Accept trade/ }).click();
+  await expect(practice.locator(".delta-row")).toContainText("3 → 2");
+  await practice.getByRole("button", { name: /Try again/ }).click();
+  await practice.getByRole("button", { name: /^Develop/ }).click();
+  await expect(practice.locator(".delta-row")).toContainText("7 → 5");
   expect(commands).toBe(0);
   await page.keyboard.press("Escape");
   await expect(practice).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: /Try the 2-minute practice/ }),
+    page.getByRole("button", { name: /Try a practice decision/ }),
   ).toBeFocused();
   await page.getByRole("button", { name: "日本語", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
@@ -74,11 +52,7 @@ test("mission and isolated practice work without real commands", async ({
   await expect(join.getByLabel("ルームコード").first()).toHaveValue(
     "MISSING-CLASSROOM",
   );
-  await join.getByLabel("チーム名").fill("Language test");
-  await join.getByRole("button", { name: "国を選んで参加" }).click();
-  await expect(page.locator("main").getByRole("alert")).toHaveText(
-    "ルームが見つかりません。ルームコードを確認してください。",
-  );
+  await expect(join.getByRole("alert")).toContainText("ルームコード");
 });
 test("briefing, decision draft, offer notification, device-local read state and mobile layout", async ({
   page,
@@ -92,36 +66,28 @@ test("briefing, decision draft, offer notification, device-local read state and 
     duration: 180,
     rounds: 1,
   });
-  await page.goto("/?room=" + room);
+  await page.goto("/?room=" + room, { waitUntil: "domcontentloaded" });
   const join = page.locator("#join-classroom");
-  await expect(join.getByLabel(/Room code/).first()).toHaveValue(room);
-  const joinBeforeMission = await join.evaluate((join) =>
-    Boolean(
-      join.compareDocumentPosition(document.querySelector(".mission")!) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    ),
+  await join.getByLabel(/nickname/i).fill("Aki");
+  await join.locator('[data-country="UK"] button').click();
+  await page.getByRole("button", { name: /Accept trade/ }).click();
+  await expect(page.locator(".training .decision-result")).toContainText(
+    "3 → 2",
   );
-  expect(joinBeforeMission).toBe(true);
-  await join.getByLabel(/Team name/).fill("Seminar team");
-  await join
-    .getByLabel(/Country/, { exact: false })
-    .first()
-    .selectOption("UK");
-  await join.getByRole("button", { name: /Claim country/ }).click();
-  const rejoin = (await page.locator("strong.code").innerText()).trim();
-  await page.getByRole("link", { name: /Enter classroom/ }).click();
-  await expect(
-    page.getByRole("button", { name: /Enter the command room/ }),
-  ).toBeVisible();
-  await expect(page.getByText(/Reach 9 economy/)).toBeVisible();
-  await expect(page.getByText(/Your country in 30 seconds/)).toBeVisible();
-  await page.getByRole("button", { name: /Enter the command room/ }).click();
+  await expect(page.getByText(/Reach 9 economy/).first()).toBeVisible();
   await page.getByText(/Classroom settings/).click();
   await expect(page.getByRole("button", { name: /Sound off/ })).toHaveAttribute(
     "aria-pressed",
     "false",
   );
   await page.getByText(/Classroom settings/).click();
+  const second = await browser.newContext({ baseURL: origin });
+  await rpc(second.request, {
+    op: "enroll",
+    room,
+    country: "UK",
+    name: "Mei",
+  });
   const france = await browser.newContext({ baseURL: origin });
   await rpc(france.request, {
     op: "join",
@@ -181,13 +147,6 @@ test("briefing, decision draft, offer notification, device-local read state and 
   // Dismissed centre cards and the finished tour stay closed after a reload.
   await expect(page.locator("dialog.spotlight[open]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Skip tour/ })).toHaveCount(0);
-  const second = await browser.newContext({ baseURL: origin });
-  await rpc(second.request, {
-    op: "recover",
-    room,
-    country: "UK",
-    code: rejoin,
-  });
   const teammate = await second.newPage();
   await teammate.goto("/dashboard/" + room);
   await expect(teammate.locator(".notification-offer")).toContainText("France");
@@ -210,9 +169,12 @@ test("briefing, decision draft, offer notification, device-local read state and 
     .click();
   await page.getByRole("button", { name: /Accept this agreement/ }).click();
   await expect(page.locator(".settled").first()).toContainText("Accepted");
-  // Accepting opens a result card that names the agreement.
-  await expect(page.locator("dialog.spotlight[open]")).toContainText(
-    /Alliance formed/,
+  await expect(page.locator(".decision-result")).toContainText("France");
+  await expect(teammate.locator(".decision-result")).toContainText("France", {
+    timeout: 12000,
+  });
+  expect(await teammate.locator(".decision-result").textContent()).toEqual(
+    await page.locator(".decision-result").textContent(),
   );
   await dismissAlerts(page);
   await expect(

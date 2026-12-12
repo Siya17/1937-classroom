@@ -6,14 +6,14 @@ Students play on their phones or laptops. The teacher runs the game from their o
 
 ## How a class works
 
-1. **The teacher creates a room.** Sign in, then choose the number of rounds (1 to 12, default 9) and the length of each round (1 to 15 minutes, default 7).
-2. **Teams join.** Each team opens the site, enters the room code (or scans the QR code on the projector), picks a country and gets a team code. Teammates use that code to join the same country on their own devices, so keep it.
+1. **The teacher creates a room.** Choose the nine-round automatic preset or set a custom pace. The [classroom guide](docs/classroom-rehearsal.md) includes timing and teacher controls.
+2. **Everyone joins.** Scan the same QR, enter a nickname and choose a country. The first person leads. Three students can join each country unless the teacher adds a seat. Everyone tries one individual practice decision.
 3. **The teacher starts the game.** At least two countries are needed. Countries nobody picked stay out of the game, and no new teams can join after the start.
 4. **Each round** begins with a world event that changes some countries' resources. Teams talk, then use their two actions: develop their country, send or answer offers, attack, spy or use their special power. All of a team's devices share the same two actions.
-5. **When time is up,** the round is scored and the game waits while the class discusses it. Then the teacher starts the next round. The teacher can also pause, or end a round early.
-6. **After the last round,** everyone sees the final ranking. The teacher can download the results (CSV or JSON), archive the game or start a rematch.
+5. **When time is up**, teams see their points and a 15-second bulletin before the next automatic round. The teacher can pause play or a recap, end a round early or start the next round.
+6. **At the end**, everyone sees the national winner or winners, the class result, score history and medals. The teacher can download the results (CSV or JSON), archive the game or start a rematch.
 
-From the teacher's screen you can also give a team a new code (this logs out all its devices; use it if a code is lost or shared), remove a team before the start, and change a team's resources or points, with a reason. **Projection view** is for the classroom screen: it hides the teacher's controls and the team codes.
+The teacher can move or swap students before play and during pauses, reassign leadership or recover a lost phone. Use **Projection view** to keep names, private offers and teacher notes off the classroom display.
 
 ## The rules in brief
 
@@ -30,10 +30,10 @@ From the teacher's screen you can also give a team a new code (this logs out all
 Countries and political labels are simplified for teaching.
 
 ## What students see
-
-- A **join page** with a one-line summary of each country.
-- A **short briefing** ("Your country in 30 seconds") and an optional **2-minute practice** that does not touch the real game.
-- A **screen tour** the first time a round starts. It can be replayed from Help.
+- **Illustrated country cards** show a goal, starting strength and available seats.
+- **Solo practice** lets each student develop their economy or accept a simulated trade.
+- **Advisers** suggest moves throughout the game. Only the leader submits. The optional screen tour is available through Help.
+- **Team results** show actual changes and conditional points. At the end, every qualifying country receives each medal it earned. Medals have no effect on points or ties.
 - **Pop-up cards.** Big ones in the middle of the screen for important moments (the world event, your own result, being attacked, the round's score). Small ones in the corner for offers and other updates. Sound is optional.
 - **Attack odds.** Before attacking, the exact chance of winning.
 - A **round recap** in each discussion break: points, place and what changed.

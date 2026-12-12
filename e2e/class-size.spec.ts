@@ -3,7 +3,8 @@ import { signInTeacher } from "./auth";
 import { BUILD_RULES } from "../src/lib/rules";
 import type { Country } from "../src/lib/classroom";
 import { cursorOf } from "../src/lib/sync";
-const baseURL = "http://localhost:3000";
+const baseURL =
+  "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 
 for (const size of [16, 25]) {
   test(
@@ -62,27 +63,21 @@ for (const size of [16, 25]) {
       const [france, uk, other] = devices,
         teammate = devices[countries.length];
       try {
-        const codes = await Promise.all(
-          countries.map(
-            async (country, i) =>
-              (await post(devices[i], { room, country, op: "join" })).code,
-          ),
-        );
-        expect(codes.every(Boolean)).toBeTruthy();
+        const enroll = async (d: APIRequestContext, i: number) => {
+          const result = await post(d, {
+            room,
+            op: "enroll",
+            country: countries[i % countries.length],
+            name: "Student " + i,
+          });
+          expect(result.error).toBeUndefined();
+          expect(result.code).toBeUndefined();
+        };
+        await Promise.all(devices.slice(0, countries.length).map(enroll));
         await Promise.all(
-          devices.slice(countries.length).map(async (d, i) => {
-            const team = i % countries.length;
-            expect(
-              (
-                await post(d, {
-                  room,
-                  op: "recover",
-                  country: countries[team],
-                  code: codes[team],
-                })
-              ).error,
-            ).toBeUndefined();
-          }),
+          devices
+            .slice(countries.length)
+            .map((d, i) => enroll(d, i + countries.length)),
         );
         const lobby = await state(request);
         expect(lobby.devices).toHaveLength(size);
@@ -111,9 +106,9 @@ for (const size of [16, 25]) {
         ).toBeGreaterThan(second.version);
         await post(france, {
           room,
-          op: "recover",
+          op: "enroll",
           country: "France",
-          code: codes[0],
+          name: "Student 0",
         });
         expect((await state(france)).deviceId).toBe(offer.deviceId);
         const [old, current] = await Promise.all(

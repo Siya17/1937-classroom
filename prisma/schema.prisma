@@ -80,12 +80,18 @@ model Team {
   country String
   name String
   codeHash String
+  capacity Int @default(3)
   leaderSessionId String?
   sessions DeviceSession[]
   @@unique([gameId, country])
 }
 model DeviceSession {
   id String @id @default(uuid())
+  nickname String?
+  practiceDone Boolean @default(false)
+  assignment Int @default(0)
+  replacementHash String?
+  replacementUntil DateTime?
   tokenHash String @unique
   teamId String
   team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)

@@ -71,8 +71,7 @@ export default function TeacherControls({
   refresh: () => Promise<unknown>;
 }) {
   const router = useRouter();
-  const [secret, setSecret] = useState(""),
-    [error, setError] = useState(""),
+  const [error, setError] = useState(""),
     [showQr, setShowQr] = useState(false),
     // A roster change or rematch is in flight; stops double clicks.
     [working, setWorking] = useState(false);
@@ -98,21 +97,15 @@ export default function TeacherControls({
     if (
       !confirm(
         L(
-          "Change access for this team?",
-          "このチームのアクセス権を変更しますか？",
+          "Remove this country and sign out its students?",
+          "この国の参加者を全員ログアウトさせますか？",
         ),
       )
     )
       return;
     setWorking(true);
     try {
-      const result = await api<{ code?: string }>({
-        op,
-        room: view.room,
-        country,
-      });
-      if (result.code)
-        setSecret(countryName(country, lang) + ": " + result.code);
+      await api({ op, room: view.room, country });
       await refresh();
     } catch {
       setError(
@@ -367,20 +360,7 @@ export default function TeacherControls({
             </button>
           </div>
         </details>
-        {secret && (
-          <aside className="notice">
-            <p>
-              {L(
-                "Share this only with the team. Their old devices have been signed out.",
-                "対象チームだけに共有してください。古い端末はログアウトしました。",
-              )}
-            </p>
-            <strong className="code">{secret}</strong>
-            <button onClick={() => setSecret("")}>
-              {L("Hide code", "コードを閉じる")}
-            </button>
-          </aside>
-        )}
+
         <h3>
           {L("Class roster", "参加チーム")} ({view.teams.length})
         </h3>
@@ -403,28 +383,15 @@ export default function TeacherControls({
                   )}
               </small>
             )}
-            <div className="controls">
+
+            {s.phase === "LOBBY" && (
               <button
                 disabled={working}
-                onClick={() => roster("rotate", t.country)}
+                onClick={() => roster("remove", t.country)}
               >
-                {L("Reset team code", "チームコードを更新")}
+                {L("Remove team", "チームを削除")}
               </button>
-              <button
-                disabled={working}
-                onClick={() => roster("revoke", t.country)}
-              >
-                {L("Sign out team devices", "チームの端末を解除")}
-              </button>
-              {s.phase === "LOBBY" && (
-                <button
-                  disabled={working}
-                  onClick={() => roster("remove", t.country)}
-                >
-                  {L("Remove team", "チームを削除")}
-                </button>
-              )}
-            </div>
+            )}
           </article>
         ))}
         <details className="teacher-secondary">

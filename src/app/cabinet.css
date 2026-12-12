@@ -1,0 +1,435 @@
+.find-team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.find-team small {
+  width: 100%;
+  color: var(--gold);
+  font-size: 16px;
+}
+.find-team button {
+  font-size: 15px;
+  min-height: 44px;
+}
+.country-grid .illustrated {
+  position: relative;
+}
+.country-grid .illustrated:focus {
+  outline: 3px solid var(--gold);
+}
+.country-grid .illustrated button:enabled:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.decision-result {
+  scroll-margin-top: var(--nav-gap, 150px);
+}
+.command-room .practice-nav {
+  display: none;
+}
+@media (max-width: 600px) {
+  .enrollment .country-grid .illustrated {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 4px 10px;
+    padding: 10px;
+    align-items: center;
+  }
+  .country-grid .illustrated .engraving {
+    grid-row: 1 / 4;
+    align-self: stretch;
+    margin: 0;
+    background-position: center;
+    padding: 4px;
+    border-radius: 5px;
+  }
+  .country-grid .engraving span {
+    display: block;
+    width: 100%;
+    text-align: center;
+    font-size: 14px;
+    padding: 4px;
+    white-space: pre-line;
+  }
+  .country-grid .illustrated p,
+  .country-grid .illustrated strong {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .country-grid .illustrated button,
+  .country-grid .illustrated .error {
+    grid-column: 1/-1;
+  }
+  .training .practice-grid .illustrated {
+    padding: 12px;
+    gap: 5px;
+  }
+  .practice-grid .illustrated .engraving {
+    min-height: 58px;
+    margin: -12px -12px 3px;
+  }
+  .command-room .suggestions .suggestion {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding: 0;
+    align-content: start;
+  }
+  .command-room .suggestions .suggestion img {
+    width: 100%;
+    height: 82px;
+    min-height: 0;
+  }
+  .command-room .suggestions .suggestion > span {
+    padding: 12px 15px;
+  }
+  .command-room .suggestions .suggestion i {
+    display: none;
+  }
+}
+.enrollment,
+.training,
+.decision-result,
+.seat-list,
+.newswire,
+.press,
+.honours {
+  overflow-wrap: anywhere;
+}
+.enrollment h2,
+.training h2 {
+  font: 650 clamp(26px, 3vw, 34px)/1.16 var(--font-serif);
+  margin: 8px 0 12px;
+}
+.enrollment label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 14px 0;
+  font-weight: 650;
+  color: var(--gold);
+}
+.enrollment input {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  max-width: min(100%, 32rem);
+}
+.country-grid,
+.practice-grid,
+.medals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(226px, 100%), 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+.illustrated {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 16px;
+  gap: 9px;
+  border-radius: 12px;
+  border: 1px solid #476073;
+  background: linear-gradient(135deg, #203c52, #122637);
+  overflow: hidden;
+}
+.illustrated.selected,
+.illustrated:focus-within {
+  border-color: var(--gold);
+}
+.illustrated .engraving {
+  margin: 0 -16px 6px;
+  min-height: 106px;
+  background-color: #254358;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: end;
+  padding: 10px;
+  border-bottom: 2px solid #b99961;
+}
+.engraving span {
+  background: #0a1b2ced;
+  color: #fff5de;
+  padding: 4px 12px;
+  border-radius: 5px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.illustrated h3,
+.decision-result h3 {
+  font: 650 22px/1.24 var(--font-serif);
+  color: #fff7e2;
+  margin: 0;
+}
+.illustrated strong,
+.training strong,
+.seat-list strong {
+  color: var(--gold);
+}
+.illustrated p,
+.training p {
+  margin: 0 0 8px;
+  font-size: 17px;
+  color: #e0e9ef;
+}
+.illustrated button {
+  margin-top: auto;
+}
+.enrollment summary,
+.seat-row button,
+.seat-list button,
+.training button,
+.illustrated button {
+  min-height: 44px;
+  font-size: 16px;
+  white-space: normal;
+}
+.seat-list {
+  padding: 10px 0;
+  border-top: 1px solid #476073;
+  margin-top: 10px;
+}
+.seat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.seat-row span {
+  flex: 1 0 min(150px, 100%);
+}
+.seat-row select {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.seat-list button {
+  margin-left: 5px;
+}
+.training-modal {
+  width: min(780px, 96vw);
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--navy);
+  margin: auto;
+  max-height: 92dvh;
+  overflow: auto;
+}
+.training-modal::backdrop {
+  background: #040f1dc9;
+}
+.training {
+  color: #f8f4ea;
+  background: #122637;
+  border: 1px solid #506677;
+  border-radius: 14px;
+  padding: clamp(14px, 2vw, 26px);
+  margin: auto;
+  max-width: 840px;
+}
+.training .controls {
+  justify-content: space-between;
+}
+.decision-result,
+.press,
+.newswire {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid #cba766;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 12px 0;
+  box-shadow: 0 6px 16px #0002;
+}
+.decision-result strong,
+.decision-result h3,
+.decision-result p,
+.press h3,
+.press p,
+.newswire strong {
+  color: var(--ink);
+}
+.decision-result strong {
+  font-size: 14px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #795321;
+}
+.decision-result p {
+  margin: 8px 0 0;
+}
+.delta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.delta-row span {
+  flex: 1 1 110px;
+  padding: 8px 10px;
+  background: #eee0c4;
+  border-radius: 6px;
+  font-size: 15px;
+}
+.delta-row b {
+  display: block;
+  font: 700 23px/1.25 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .delta-row span {
+    animation: result-glow 1.8s ease-out;
+  }
+}
+@keyframes result-glow {
+  from {
+    background: #ffd16e;
+  }
+}
+.suggestion > span em {
+  display: block;
+  margin-top: 8px;
+  color: var(--gold);
+  font-style: normal;
+  font-size: 15px;
+}
+.enrollment :is(h3, p, button),
+.training :is(h3, p, button),
+.press h3,
+.winner b,
+.score-pair b,
+.newswire strong,
+.medals strong,
+.medals p {
+  white-space: pre-line;
+}
+@media (min-width: 1000px) {
+  .projected .projection-phase:has(.honours) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .projected .projection-phase:has(.honours) > :is(h2, .score-pair) {
+    grid-column: 1/-1;
+  }
+  .projected .projection-phase .honours {
+    grid-column: 2;
+  }
+  .projected .honours .medals {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .projected .medals article {
+    padding: 12px;
+  }
+  .projected .medals svg {
+    float: left;
+    margin: 0 12px 6px 0;
+  }
+  .projected .scores-table :is(td, th) {
+    padding: 8px;
+  }
+  .projected
+    .board:has(> section:nth-child(3):last-child)
+    > section:last-child {
+    grid-column: 1/-1;
+  }
+}
+.press,
+.honours {
+  grid-column: 1/-1;
+  text-align: left;
+}
+.press {
+  border-top: 5px double #957647;
+}
+.press h3,
+.newswire strong {
+  font: 700 clamp(23px, 2.3vw, 38px)/1.15 var(--font-serif);
+  margin: 5px 0;
+}
+.press p {
+  margin: 6px 0;
+}
+.newswire {
+  width: 100%;
+  display: grid;
+  align-content: center;
+  text-align: left;
+  min-height: 130px;
+  margin: 10px 0;
+  font-size: clamp(18px, 1.5vw, 26px);
+}
+button.newswire:hover {
+  background: #fff7e7;
+  color: var(--ink);
+}
+.newswire.idle {
+  background: #132739;
+  color: #ebd7ad;
+  border-color: #41596a;
+  box-shadow: none;
+}
+.medals article {
+  padding: 16px;
+  background: #1a3348;
+  border: 1px solid #9c8058;
+  border-radius: 10px;
+  color: white;
+}
+.medals strong,
+.medals svg {
+  color: var(--gold);
+  display: block;
+  font-size: 20px;
+}
+.medals p {
+  margin: 6px 0;
+  font-size: 16px;
+}
+.medals b {
+  color: #fff4da;
+  font-size: 19px;
+}
+.score-pair .winner {
+  background-size: cover;
+  background-blend-mode: multiply;
+  background-color: #152d42e6;
+}
+.score-pair .winner b {
+  color: #ffe0a2;
+}
+@media (max-width: 600px) {
+  .enrollment,
+  .training {
+    padding: 12px;
+  }
+  .training .controls {
+    font-size: 16px;
+  }
+  .practice-grid,
+  .country-grid {
+    gap: 10px;
+  }
+  .illustrated .engraving {
+    min-height: 78px;
+  }
+  .illustrated h3 {
+    font-size: 20px;
+  }
+  .decision-result {
+    padding: 12px;
+  }
+  .delta-row span {
+    flex-basis: 95px;
+  }
+  .score-pair b {
+    font-size: 22px;
+  }
+}

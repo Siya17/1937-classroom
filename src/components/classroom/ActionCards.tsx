@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Verb } from "./Symbols";
+import { miniatures } from "@/lib/portrait";
 import Image from "next/image";
 import {
   ACTIONS,
@@ -19,7 +21,6 @@ import {
   allianceCost,
   TRADE_COST,
   occupiedActions,
-  crossBloc,
 } from "@/lib/rules";
 import type { Country, State } from "@/lib/classroom";
 const GROUPS = [
@@ -33,11 +34,13 @@ export default function ActionCards({
   country: c,
   lang,
   onChoose,
+  onOffer,
   disabled,
 }: {
   state: State;
   country: Country;
   lang: Lang;
+  onOffer: (id: string) => void;
   onChoose: (id: ActionId, partner?: string) => void;
   disabled: boolean;
 }) {
@@ -57,7 +60,7 @@ export default function ActionCards({
     ? group
     : available[0]?.index;
   const L = (en: string, ja: string) => text(lang, copy(en, ja));
-  const choices = s.round === 1 ? suggestions(s, c) : [];
+  const choices = useMemo(() => suggestions(s, c), [s, c]);
   const held = s.proposals.filter(
     (p) => p.from === c.name && p.status === "PENDING",
   );
@@ -88,89 +91,146 @@ export default function ActionCards({
           className="suggestions"
           aria-label={L("Suggested moves", "おすすめの行動")}
         >
-          {choices.map(({ id, partner }) => {
-            const a = ACTIONS.find((a) => a.id === id)!;
-            const build = BUILD_RULES[id];
-            const cost = partner
-              ? id === "TRADE"
-                ? TRADE_COST
-                : allianceCost(c.name, partner.name)
-              : 0;
-            const gain =
-              id === "TRADE" ? RESOURCE_INFO.econ : RESOURCE_INFO.pol;
-            const hint = partner
-              ? copy(
-                  "If accepted, each side spends " +
-                    cost +
-                    " influence and gains 1 " +
-                    gain.en.toLowerCase() +
-                    ".",
-                  "合意すると双方が外交力" +
-                    cost +
-                    "を消費し、" +
-                    gain.ja +
-                    "を1獲得します。",
-                )
-              : build
+          {choices.map(
+            ({ id, partner, offer, low, high, tension, gain: amount }) => {
+              const a = ACTIONS.find((a) => a.id === id)!;
+              const build = BUILD_RULES[id];
+              const cost = partner
+                ? id === "TRADE"
+                  ? TRADE_COST
+                  : allianceCost(c.name, partner.name)
+                : 0;
+              const gain =
+                id === "TRADE" ? RESOURCE_INFO.econ : RESOURCE_INFO.pol;
+              const hint = partner
                 ? copy(
-                    "Spend " +
-                      build.amount +
-                      " " +
-                      RESOURCE_INFO[build.cost].en.toLowerCase() +
-                      " to gain 1–2 " +
-                      RESOURCE_INFO[build.gain].en.toLowerCase() +
+                    (offer ? "On agreement" : "If accepted") +
+                      ", each pays " +
+                      cost +
+                      " influence. Your " +
+                      gain.en.toLowerCase() +
+                      " +" +
+                      amount +
                       ".",
-                    RESOURCE_INFO[build.cost].ja +
-                      "を" +
-                      build.amount +
-                      "消費し、" +
-                      RESOURCE_INFO[build.gain].ja +
-                      "を1〜2獲得します。",
+                    (offer ? "合意時" : "相手が合意した場合") +
+                      "、双方が外交力" +
+                      cost +
+                      "を消費。自国の" +
+                      gain.ja +
+                      "＋" +
+                      amount +
+                      "。",
                   )
-                : a.result;
-            const reason = partner
-              ? crossBloc(c.name, partner.name) && s.tension > 0
-                ? copy("Lower tension", "緊張緩和")
-                : copy("Work together", "他国と協力")
-              : id === goals(c).practice &&
-                  c[goals(c).resource] < goals(c).target
-                ? copy("Towards your goal", "目標に近づく")
-                : id === "BUILD_DIP"
-                  ? copy("Prepare for talks", "交渉の準備")
-                  : copy("Act independently", "自国だけで実行");
-            const title = partner
-              ? copy(
-                  (id === "TRADE" ? "Trade with " : "Ally with ") +
-                    countryName(partner.name, "en"),
-                  countryName(partner.name, "ja") +
-                    (id === "TRADE" ? "と貿易" : "と同盟"),
-                )
-              : a.title;
-            return (
-              <button
-                key={id}
-                className="suggestion"
-                disabled={disabled}
-                onClick={() => onChoose(id, partner?.name)}
-              >
-                <Image
-                  src={"/art/" + a.art + ".webp"}
-                  alt=""
-                  width={240}
-                  height={240}
-                  sizes="(max-width:760px) 90px, 130px"
-                />
-                <span>
-                  <small>{text(lang, reason)}</small>
-                  {lang !== "ja" && <b lang="en">{title.en}</b>}
-                  {lang !== "en" && <b lang="ja">{title.ja}</b>}
-                  {lang !== "ja" && <span lang="en">{hint.en}</span>}
-                  {lang !== "en" && <span lang="ja">{hint.ja}</span>}
-                </span>
-                <i aria-hidden="true">›</i>
-              </button>
-            );
-          })}
+                : build
+                  ? copy(
+                      "Spend " +
+                        build.amount +
+                        " " +
+                        RESOURCE_INFO[build.cost].en.toLowerCase() +
+                        ". Gain " +
+                        (c[build.gain] === 14 ? "1" : "1–2") +
+                        " " +
+                        RESOURCE_INFO[build.gain].en.toLowerCase() +
+                        ".",
+                      RESOURCE_INFO[build.cost].ja +
+                        build.amount +
+                        "を消費。" +
+                        RESOURCE_INFO[build.gain].ja +
+                        "が" +
+                        (c[build.gain] === 14 ? "1" : "1〜2") +
+                        "上昇。",
+                    )
+                  : a.result;
+              const reason = offer
+                ? copy("Incoming offer", "届いた提案")
+                : partner
+                  ? tension < s.tension
+                    ? copy("Lower tension", "緊張緩和")
+                    : copy("Work together", "他国と協力")
+                  : id === goals(c).practice &&
+                      c[goals(c).resource] < goals(c).target
+                    ? copy("Towards your goal", "目標に近づく")
+                    : id === "BUILD_DIP" && s.round < s.totalRounds
+                      ? copy("Prepare for talks", "交渉の準備")
+                      : copy("Act independently", "自国だけで実行");
+              const title = partner
+                ? copy(
+                    (id === "TRADE" ? "Trade with " : "Ally with ") +
+                      countryName(partner.name, "en"),
+                    countryName(partner.name, "ja") +
+                      (id === "TRADE" ? "と貿易" : "と同盟"),
+                  )
+                : a.title;
+              return (
+                <button
+                  key={id + (partner?.name ?? "")}
+                  className="suggestion"
+                  style={
+                    miniatures
+                      ? {
+                          backgroundImage:
+                            "linear-gradient(95deg,#041526de,#081a2cb0),url(/cities/" +
+                            (id === "TRADE"
+                              ? "port"
+                              : id === "ALLIANCE" || id === "BUILD_DIP"
+                                ? "globe"
+                                : c.name) +
+                            ".webp)",
+                        }
+                      : undefined
+                  }
+                  disabled={disabled}
+                  onClick={() =>
+                    offer ? onOffer(offer) : onChoose(id, partner?.name)
+                  }
+                >
+                  {miniatures ? (
+                    <>
+                      <span className="suggestion-icon">
+                        <Verb id={id} lang={lang} />
+                      </span>
+                      <span className="suggestion-target">
+                        {partner && countryName(partner.name, lang)}
+                        <small>{text(lang, reason)}</small>
+                      </span>
+                      <span className="em-sr">
+                        {text(lang, title)} {text(lang, hint)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Image
+                        src={"/art/" + a.art + ".webp"}
+                        alt=""
+                        width={240}
+                        height={240}
+                        sizes="(max-width:760px) 90px, 130px"
+                      />
+                      <span>
+                        <small>{text(lang, reason)}</small>
+                        {lang !== "ja" && <b lang="en">{title.en}</b>}
+                        {lang !== "en" && <b lang="ja">{title.ja}</b>}
+                        {lang !== "ja" && <span lang="en">{hint.en}</span>}
+                        {lang !== "en" && <span lang="ja">{hint.ja}</span>}
+                        <em>
+                          {L("Round estimate", "予想点")} +{low}
+                          {low !== high ? "–" + high : ""}
+                          {tension !== s.tension &&
+                            " · " +
+                              L("Tension", "緊張度") +
+                              " " +
+                              s.tension +
+                              " → " +
+                              tension}
+                        </em>
+                      </span>
+                      <i aria-hidden="true">›</i>
+                    </>
+                  )}
+                </button>
+              );
+            },
+          )}
         </section>
       )}
       <details
@@ -209,14 +269,16 @@ export default function ActionCards({
                         }
                         key={a.id}
                       >
-                        <Image
-                          src={"/art/" + (theme?.art ?? a.art) + ".webp"}
-                          alt=""
-                          width={480}
-                          height={240}
-                          sizes="(max-width: 760px) 100vw, 480px"
-                          loading={cardIndex === 0 ? "eager" : undefined}
-                        />
+                        {!miniatures && (
+                          <Image
+                            src={"/art/" + (theme?.art ?? a.art) + ".webp"}
+                            alt=""
+                            width={480}
+                            height={240}
+                            sizes="(max-width: 760px) 100vw, 480px"
+                            loading={cardIndex === 0 ? "eager" : undefined}
+                          />
+                        )}
                         <div className="decision-content">
                           <h3>
                             <button
@@ -224,16 +286,25 @@ export default function ActionCards({
                               disabled={disabled || !!reason}
                               onClick={() => onChoose(a.id)}
                             >
-                              {text(lang, a.title)}{" "}
+                              {miniatures ? (
+                                <>
+                                  <Verb id={a.id} lang={lang} />
+                                  <span className="em-sr">
+                                    {text(lang, a.title)}
+                                  </span>
+                                </>
+                              ) : (
+                                text(lang, a.title)
+                              )}{" "}
                               <span aria-hidden="true">→</span>
                             </button>
                           </h3>
-                          {theme && (
+                          {!miniatures && theme && (
                             <p className="card-category">
                               {text(lang, theme.title)}
                             </p>
                           )}
-                          <p className="card-cost">
+                          <p className={miniatures ? "em-sr" : "card-cost"}>
                             {costText(a.id, c, lang)}{" "}
                             <span className="card-result">
                               {text(lang, a.result)}

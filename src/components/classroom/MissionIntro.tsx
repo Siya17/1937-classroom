@@ -11,10 +11,10 @@ export default function MissionIntro({
   return (
     <section className="mission panel">
       <Image
-        src="/art/diplomacy.webp"
+        src="/cities/globe.webp"
         alt={L(
-          "Diplomats discussing an agreement in a historical conference room",
-          "歴史的な会議室で合意について話し合う外交官",
+          "A globe and treaty on a conference table",
+          "会議室の地球儀と条約書",
         )}
         width={960}
         height={640}
@@ -70,7 +70,7 @@ export default function MissionIntro({
             {L("Choose your country", "担当する国を選ぶ")}
           </a>
           <button onClick={onPractice}>
-            {L("Try the 2-minute practice", "2分間の練習を試す")}
+            {L("Try a practice decision", "行動を1つ練習する")}
           </button>
         </div>
       </div>

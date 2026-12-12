@@ -58,8 +58,8 @@ export default function HowToPlay({
         <>
           <p className="howto-lead">
             {L(
-              "Join on your own device. The first to claim a country leads. Teammates use its code. Decide together and let the leader submit.",
-              "各自の端末で参加します。最初に国を選んだ人がリーダーです。他の人はチームコードで参加し、みんなで決めた行動をリーダーが確定します。",
+              "Scan the same QR, enter your nickname and pick a country. Practise individually. Decide together and let the first person who joined submit.",
+              "同じQRから名前を入力して国を選び、個別に練習します。本番では相談し、最初に参加した人が確定します。",
             )}
           </p>
           <p>

@@ -27,14 +27,14 @@ To test without Docker, `npm run test:db` starts a native PostgreSQL test server
 
 ## Classroom flow
 
-1. Teacher signs in and creates a room (1–12 rounds, 60–900 seconds; defaults 9 and 420).
-2. Teams join with a room code and country. Save the displayed team code; teammates use it to join the same country from another device.
-3. Teacher starts with at least two claimed countries. Unclaimed countries are excluded. Joining closes; team rejoining continues.
+1. The teacher creates a nine-round automatic room or a custom teacher-paced room.
+2. Students scan the shared room QR and choose a country with space. The first student leads and the teacher can override leadership and capacity.
+3. Start with at least two staffed countries. The server excludes empty teams. Existing devices can reconnect.
 4. Each country shares two orders per round. Students negotiate face to face and propose treaties through the app. Sending an offer holds one of the sender's orders until it is answered; resources are paid only when it is accepted.
-5. Expiry closes and scores the round, then waits for the teacher's debrief. Pausing preserves remaining time. Closing early requires confirmation.
+5. Expiry scores the round. Automatic rooms run a 15-second recap before the next round. A long disconnection pauses progression. Custom rooms wait for a teacher command.
 6. After the final round, review joint rankings, export CSV/JSON, archive, or create a fresh rematch.
 
-Use the teacher tab to rotate team codes (revokes all that team's devices), remove a team before starting, adjust resources/VP with a reason, and control progression. Projection mode hides teacher controls and team secrets. It is a display mode on the authenticated teacher's browser, not an administrative access mechanism.
+Use the private student roster to manage names, practice completion, seat limits, transfers, leadership and recovery. Moves and swaps require the lobby or a paused round or recap. The database room lock protects the membership update and both leadership changes. Assignments have a revision checked on each command, practice acknowledgement and poll. A new assignment invalidates the previous history cursor. Projection view runs on the teacher's authenticated device, so keep physical control of it.
 
 ## Rules v4
 
@@ -56,7 +56,7 @@ Occupied teams can rebuild, resist or trade. Every team earns survival VP; indep
 - **Distinct special powers.** France (Maginot) and Czech (Fortify) raise defence until the end of next round; China gets +3 defence and regains independence at once if occupied (the only special usable while occupied); Poland +3 Military for 1 Economy; Spain lifts every resource below 3 to 3; Italy +3 Political power; Japan's next attack this round ignores the defender's allied support; Turkey gains 1 Economy on every accepted trade for the rest of the round. Active effects are stored in `state.effects` and shown in the country dossier and in the attack odds.
 - **Secret sabotage.** A successful spy is not named: other teams see "UK suffered sabotage (−1 Economy)" and the spy's own resource changes are hidden from the event log; the target gets a notice. A failed spy is public ("Germany's agents were caught in UK") and raises tension by 1. Resource tables are public, so a careful student can still infer who paid for the action.
 - **Upgrade in place.** The saved state's `rulesVersion` became `classroom-v3`. Games saved under v2 are upgraded with defaults (tension 3, no effects) the next time they are read or changed, so they continue under the new rules from that moment. Finish or archive running games before deploying this version. No database migration is needed.
-- **Practice** is now a two-round game so its single closed round is not the final round and the peace bonus does not change the tutorial's three victory points.
+- **Practice** runs one decision in an isolated non-final round with a simulated trade partner from another political group. Only a completion flag is saved.
 
 ## Persistence and trust boundary
 
@@ -110,19 +110,19 @@ See [VERIFICATION.md](../VERIFICATION.md) for the executed checks, workload, res
 - Polls take no row lock, so they never queue behind each other or behind commands. Only a poll that finds an expired round takes the lock to settle it.
 - Anything a viewer can see must bump `Game.version`: state saves, team joins and team removals do. A new kind of change that skips this would leave clients showing stale data.
 - A command reply already contains the full current room, so the browser uses it instead of fetching again.
-- The join form asks `{ op: "roster", room }` once the room code looks complete. It answers `{ open, claimed }`: whether new teams can still join, and which countries are taken, so students see taken countries before they submit. It needs no login, only the room code, and is rate limited (60 requests a minute per address) separately from joining.
+- The public roster returns the joining state, country counts and capacities, plus whether this browser already has a seat. The limit is 600 roster reads per minute per room and address to accommodate classroom networks. Enrollment uses a random browser retry key until confirmation. A valid cookie restores the existing assignment. A lost device can be replaced with a teacher-issued single-use PIN that expires after five minutes.
 
-Archive retains results. Permanent deletion requires typing the room code and removes only the owning teacher's selected game and related records. There is no automatic deletion policy. Rotate team access when sharing a device or recovering a lost team code.
+Archive retains results. Permanent deletion requires typing the room code and removes only the owning teacher's selected game and related records. There is no automatic deletion policy.
 
 ## Learning interface and tutorial sources
 
-The player interface uses country briefings, illustrated decision cards, full resource names, and a two-minute isolated practice. Decision stories rotate by country and round without changing the rules. The page's `lang` attribute follows the language buttons (Japanese only for 日本語; English otherwise), and the font stacks name Japanese fonts that ship with iOS, Android, Windows and macOS. Browser preferences remember the language, briefing acknowledgment, the screen tour, sound, and which notices were seen, for each game and country.
+The UI uses locally bundled Source Serif 4, Source Sans 3, Noto Serif JP and Noto Sans JP. English, Japanese and bilingual displays are selectable. Language, sound and notice preferences are stored in the browser.
 
-- **Join form.** Under the country list, one line says the country's group, how it scores and its special power.
+- **Joining.** Illustrated cards show each country's strength, goal and remaining seats. Names are visible to teammates and the teacher.
 - **Short briefing.** "Your country in 30 seconds": who you are, how you score (with a progress bar) and your special power, on three cards. The longer explanations fold underneath.
-- **Practice.** Six numbered steps on a private copy of the game: the goal, how a round works (`RoundTimeline`), one decision in the real review panel with its result card, an offer card, accepting it in the real diplomacy list, and the round recap. It uses the country chosen on the join form and never sends a command; the classroom timer keeps running.
-- **Screen tour.** The first time a team sees a running round, after any centre cards, five short stops point out the clock and actions left, the world event, the decision cards, the Diplomacy tab and the tension meter. Centre cards that arrive during the tour wait until it ends, and so does their sound. The bubble always stays on screen, even when the part it points at is taller than the screen. It can be skipped and replayed from Help.
-- **Game updates** (`src/lib/notifications.ts`, `AlertCenter.tsx`). Big moments open a centre card that dims the page and waits for "Got it": the round's world event and what it did to your country, your own action's result (`describeOutcome` in `src/lib/outcome.ts`), being attacked (who won, by how much, and what it cost), independence, general war, and the round closing (points, place, tribute, and after the last round whether peace held) with a link to the recap. At most three wait in turn; your own result and the round's news always stay in the centre. Smaller updates are corner cards with a colour and an icon: offers, replies, a teammate's decision on another device, sabotage, caught spies, an ally leaving, teacher adjustments, tension changing zone, and one-minute and 15-second warnings. Errors also show in the corner so they stay visible on a scrolled phone. With sound on, cards play a tone (and vibrate on phones); after a reload the first tap or key press turns sound back on. A hidden tab shows the number of unread updates in its title.
+- **Practice.** Private development and trade use the live engine. Starting the game closes lobby practice.
+- **Screen tour.** Students can open the tour from Help.
+- **Results.** The persistent result card uses recorded country changes and the estimate at the time of the action. Medals are derived from confirmed events and accepted agreements in `src/lib/bulletins.ts`. They never modify scoring.
 - **Round recap.** In the debrief each team sees the points it won during play (battles, defence, liberation, adjustments) apart from the round-close award, its new total and place, how each resource moved, and what happened to it (`src/lib/recap.ts`).
 - **Header and world event.** The header shows the team's actions as dots (spent, held by an offer, free) while a round is open. The clock turns red in the last minute and pulses in the last 15 seconds. The world event stays visible above the decisions with its effect on your country, and a banner explains a pause.
 
@@ -130,13 +130,16 @@ The player interface uses country briefings, illustrated decision cards, full re
 - [NotebookLM source and storyboard](notebooklm-source.md)
 - [Original illustration prompts and asset paths](art-prompts.md)
 
-Shared rule definitions are in `src/lib/rules.ts`, presentation metadata in `src/lib/presentation.ts`, and the isolated training flow in `src/lib/practice.ts`. Player components live in `src/components/classroom`. No database migration is needed for the learning-interface update. The room response adds a public game identifier and optional structured error details; authentication and command replay remain unchanged.
+Shared rules are in `src/lib/rules.ts` and `src/lib/classroom.ts`. Presentation metadata lives in `src/lib/presentation.ts` and the training flow in `src/lib/practice.ts`. Apply the student seat migration before using this version.
 
 ### Teaching aids
 
 - **Attack odds.** Choosing an attack target shows the attacker's exact chance to win, counted over all 36 pairs of dice, plus both sides' strength before the dice. `warOdds` in `src/lib/rules.ts` and the engine read the same constants (`WAR_COST`, `ALLY_SUPPORT`), and `tests/odds.test.ts` replays the engine over every dice pair so the preview cannot drift from the rules.
 - **Round progress.** While a round is open the teacher sees how many teams have used or held both actions (header, Teacher controls, and per team in the roster, which also counts orders held by offers) and who has not acted yet. When every team has finished, Teacher controls offers to close the round early, and a corner card says so.
 - **Teacher alerts.** The teacher's screen gets corner cards when every team has finished, at the time warnings, when a round is scored, for each battle and for general war.
-- **Projector.** Projection view keeps a small round-control bar at the bottom (start, pause, resume, end round now with a confirmation). Public developments that happen while it is open (a round starting, battles, occupation and liberation, general war, sabotage and caught spies, tension changing zone, round results) appear as large cards that close themselves after about 8 seconds, or on a click. "How to play" opens six slides for the class (mission, resources and goals, a round, diplomacy, war and tension, scoring); their numbers come from `src/lib/rules.ts`.
+- **City artwork.** The assets in `public/cities` load locally. Each city uses a painted panorama and a shared transparent building sheet. The site list comes from confirmed country changes and agreements in `src/lib/empire.ts`. These records preserve buildings after a refresh or a team change. Activity follows the current economy. The artwork has no effect on points.
+- **Map.** Country positions follow the coastlines of the Natural Earth reference under the painting. Both pins and crests open the same review flow. The map is illustrative and omits political borders. Use the smaller map on phones and the full painting when expanded. The projector requests a public view with a separate event cursor. It receives a student count, accepted agreements and public events. Switching back requests a full teacher view.
+- **Display fallback.** To use the earlier decision layout and projector without the interactive map, set `NEXT_PUBLIC_CLASSIC_ROOM=1` before building. Rebuild without the variable to restore the illustrated view. This switch preserves the room and game state.
+- **Projector.** Major live developments appear below the timer for five seconds each. The most recent stays visible while the queue is empty. The bulletin combines the event with its consequences. General war has priority. Teacher controls remain available during play and recaps.
 - **Diplomacy.** Teams see "Waiting for your reply" and "Your offers" first, then "Settled this round", with earlier rounds folded away. The teacher sees all pending proposals.
 - **Projection view.** The teacher's projection view (`ProjectionBoard`) shows the round's event, the latest public developments, ranked standings, and the average victory points per country for each political group after every round, with a table version of the chart. It lists public events only: private offers, declines and cancellations are left out even though the teacher's own screen holds them. Group colours are the dark-surface step of the reference categorical palette; the chart uses four groups rather than fourteen countries so every line stays distinguishable.

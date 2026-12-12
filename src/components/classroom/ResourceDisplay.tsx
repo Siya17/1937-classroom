@@ -1,3 +1,4 @@
+import { SymbolIcon } from "./Symbols";
 import {
   RESOURCE_INFO,
   text,
@@ -23,7 +24,9 @@ export default function ResourceDisplay({
         .map((key) => (
           <div key={key} className={"resource resource-" + key}>
             <dt>
-              <span aria-hidden="true">{RESOURCE_INFO[key].icon}</span>{" "}
+              <span aria-hidden="true">
+                <SymbolIcon id={key} />
+              </span>{" "}
               {lang === "dual" ? (
                 <>
                   {RESOURCE_INFO[key].en}

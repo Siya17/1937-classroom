@@ -34,8 +34,9 @@ import {
 import { describeOutcome } from "@/lib/outcome";
 import { unlockAudio } from "@/lib/chime";
 import { cursorOf, mergeReply, type Reply } from "@/lib/sync";
-import type { RoomView } from "@/lib/view";
+import { forProjector, type RoomView } from "@/lib/view";
 import CountryDossier from "@/components/classroom/CountryDossier";
+import Honours from "@/components/classroom/Honours";
 import PhaseSummary from "@/components/classroom/PhaseSummary";
 import TeamRoles, { leads } from "@/components/classroom/TeamRoles";
 import ActionCards from "@/components/classroom/ActionCards";
@@ -46,6 +47,7 @@ import ProjectionSpotlight from "@/components/classroom/ProjectionSpotlight";
 import HowToPlay from "@/components/classroom/HowToPlay";
 import TensionMeter from "@/components/classroom/TensionMeter";
 import { roundProgress } from "@/lib/progress";
+import DecisionResult from "@/components/classroom/DecisionResult";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
 import TeacherControls, {
   JoiningCode,
@@ -56,6 +58,14 @@ import HelpPanel from "@/components/classroom/HelpPanel";
 import AlertCenter, { arrange } from "@/components/classroom/AlertCenter";
 import RoundRecap from "@/components/classroom/RoundRecap";
 import ScreenTour from "@/components/classroom/ScreenTour";
+import { miniatures } from "@/lib/portrait";
+import Capital from "@/components/classroom/Capital";
+import { Explore } from "@/components/classroom/Atlas";
+import {
+  ActionCounter,
+  Crest,
+  SymbolIcon,
+} from "@/components/classroom/Symbols";
 function Countdown({
   deadline,
   offset,
@@ -83,6 +93,7 @@ function Countdown({
 type Pending = {
   gameId?: string;
   deviceId?: string;
+  assignment?: number;
   command: Command;
   requestId: string;
 };
@@ -152,6 +163,9 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     [tourAgain, setTourAgain] = useState(false),
     [tourOnScreen, setTourOnScreen] = useState(false);
   const sending = useRef(false);
+  const projecting = useRef(false);
+  const [restoreCount, setRestoreCount] = useState(0);
+  const restoring = useRef(false);
   const actionRef = useRef(action);
   useEffect(() => {
     actionRef.current = action;
@@ -159,6 +173,17 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
   const returnTo = useRef<{ node: HTMLElement; top: number } | null>(null);
   const nav = useRef<HTMLElement>(null);
   const hasView = !!view;
+  useEffect(() => {
+    const root = document.documentElement;
+    const update = () =>
+      root.classList.toggle("empire-hidden", document.hidden);
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      root.classList.remove("empire-hidden");
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
   useEffect(() => {
     const bar = nav.current;
     if (!bar) return;
@@ -175,8 +200,12 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     [sound, setSound] = usePreference("1937-sound", false);
   const tab = selectedTab ?? (view?.teacher ? "teacher" : "decisions");
   const preferenceKey =
-    (view?.gameId ?? roomCode) + ":" + (view?.country ?? "teacher");
-  const [acknowledged, setAcknowledged, briefReady] = usePreference(
+    (view?.gameId ?? roomCode) +
+    ":" +
+    (view?.country ?? "teacher") +
+    ":" +
+    (view?.assignment ?? 0);
+  const [, setAcknowledged, briefReady] = usePreference(
       "1937-briefing-v1:" + preferenceKey,
       false,
     ),
@@ -198,14 +227,14 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
   const L = (en: string, ja: string) => text(lang, copy(en, ja));
   // Projection view survives a reload of the teacher's browser tab.
   useEffect(() => {
-    Promise.resolve().then(() => {
-      try {
-        if (sessionStorage.getItem("1937-projection:" + roomCode) === "on")
-          setProjectionState(true);
-      } catch {}
-    });
+    try {
+      projecting.current =
+        sessionStorage.getItem("1937-projection:" + roomCode) === "on";
+    } catch {}
+    Promise.resolve().then(() => setProjectionState(projecting.current));
   }, [roomCode]);
   function setProjection(on: boolean) {
+    projecting.current = on;
     setProjectionState(on);
     try {
       if (on) sessionStorage.setItem("1937-projection:" + roomCode, "on");
@@ -218,9 +247,22 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     const held = viewRef.current;
     if (held && held.gameId === next.gameId && next.version < held.version)
       return false;
+    const moved =
+      held &&
+      (held.assignment !== next.assignment || held.country !== next.country);
+    if (moved) {
+      setPending(null);
+      setError("");
+      setTab("decisions");
+      try {
+        sessionStorage.removeItem("pending_" + next.room);
+      } catch {}
+      window.scrollTo(0, 0);
+    }
     if (
       held &&
-      (held.state.round !== next.state.round ||
+      (moved ||
+        held.state.round !== next.state.round ||
         held.gameId !== next.gameId ||
         leads(held) !== leads(next) ||
         (held.state.phase !== next.state.phase &&
@@ -236,6 +278,10 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       )
         setError(
           "Leader changed. Review your choice again. / リーダーが交代しました。行動をもう一度確認してください。",
+        );
+      if (!moved && actionRef.current && held.state.round !== next.state.round)
+        setError(
+          "A new round started. Review your choices again. / 新しいラウンドです。行動を確認してください。",
         );
       setAction(null);
       setTarget("");
@@ -261,23 +307,37 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
   }, []);
   const refresh = useCallback(async () => {
     try {
-      const held = viewRef.current;
+      const held = viewRef.current,
+        projectingNow = projecting.current;
       // The cursor lets the server answer "unchanged" or send only what is new
       // instead of the whole game history on every poll.
       const reply = await api<Reply>({
         op: "state",
         room: roomCode,
-        ...(held ? { since: cursorOf(held) } : {}),
+        projection: projectingNow,
+        ...(held && !!held.projected === projectingNow
+          ? { since: cursorOf(held) }
+          : {}),
       });
       // A command reply replaced the view while this poll was in flight, so
       // this answer was computed against a cursor that is no longer ours.
-      if (viewRef.current !== held) return viewRef.current?.state.phase;
+      if (viewRef.current !== held || projectingNow !== projecting.current)
+        return viewRef.current?.state.phase;
       let merged = mergeReply(held, reply);
       if (merged.kind === "resync") {
-        const full = await api<RoomView>({ op: "state", room: roomCode });
-        if (viewRef.current !== held) return viewRef.current?.state.phase;
+        const full = await api<RoomView>({
+          op: "state",
+          room: roomCode,
+          projection: projectingNow,
+        });
+        if (viewRef.current !== held || projectingNow !== projecting.current)
+          return viewRef.current?.state.phase;
         merged = { kind: "view", view: full };
       }
+      if (restoring.current && merged.kind === "view") {
+        setRestoreCount((n) => n + 1);
+      }
+      restoring.current = false;
       setConnected(true);
       if (merged.kind === "unchanged") {
         // Nothing to redraw. Keep the clock offset current, but only re-render
@@ -289,7 +349,16 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       show(merged.view);
       return merged.view.state.phase;
     } catch (e) {
+      restoring.current = true;
       setConnected(false);
+      if (e instanceof ServerError && e.message.startsWith("Join this room")) {
+        viewRef.current = null;
+        setView(null);
+        setPending(null);
+        try {
+          sessionStorage.removeItem("pending_" + roomCode);
+        } catch {}
+      }
       setError(friendlyError(e, lang));
     }
   }, [roomCode, lang, show]);
@@ -313,7 +382,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("online", wake);
     };
-  }, [refresh, view?.state.phase]);
+  }, [refresh, view?.state.phase, projection]);
   useEffect(() => {
     const deadline = view?.state.deadline;
     if (!deadline) return;
@@ -342,6 +411,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             parsed.command &&
             parsed.gameId === view.gameId &&
             parsed.deviceId === view.deviceId &&
+            parsed.assignment === view.assignment &&
             typeof parsed.requestId === "string"
           )
             setPending(parsed);
@@ -387,6 +457,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     const request = {
       gameId: view.gameId,
       deviceId: view.deviceId,
+      assignment: view.assignment,
       command: { ...command, round: command.round ?? view?.state.round },
       requestId: retryId ?? crypto.randomUUID(),
     };
@@ -398,6 +469,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     try {
       const reply = await api<Partial<RoomView> & { events?: Event[] }>({
         op: "command",
+        projection: projecting.current,
         room: roomCode,
         ...request,
       });
@@ -405,6 +477,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       try {
         sessionStorage.removeItem("pending_" + roomCode);
       } catch {}
+      if (viewRef.current?.assignment !== view.assignment) return;
       const events = reply.events ?? [];
       setResults({
         events,
@@ -420,6 +493,16 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       // The reply already holds the current room, so skip the extra fetch.
       // Older replies must never roll a newer poll back.
       if (reply.state) shown = show(reply as RoomView);
+      if (shown && view.country && reply.state?.phase === "RUNNING")
+        requestAnimationFrame(() =>
+          document
+            .querySelector(
+              miniatures
+                ? ".empire-scene, .decision-result"
+                : ".decision-result",
+            )
+            ?.scrollIntoView({ block: "start" }),
+        );
     } catch (e) {
       if (e instanceof ServerError) {
         setPending(null);
@@ -538,7 +621,10 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           <p role="status">
             {error || L("Opening your command room…", "作戦室に接続中…")}
           </p>
-          <button onClick={refresh}>{L("Reconnect", "再接続")}</button>
+          <button onClick={refresh}>{L("Reconnect", "再接続")}</button>{" "}
+          <Link href={"/?room=" + roomCode}>
+            {L("Classroom entrance", "教室に戻る")}
+          </Link>
         </section>
       </main>
     );
@@ -556,8 +642,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       (p) => p.to === c?.name && p.status === "PENDING",
     );
   const event = EVENT_DECK.find((e) => e.code === s.event);
-  const needsBriefing =
-    !!c && (forceBriefing || (!acknowledged && s.phase === "LOBBY"));
+  const needsBriefing = !!c && forceBriefing;
   const lastSummary = s.summaries.at(-1),
     progress = roundProgress(s);
   const roundClosed = ["BETWEEN_ROUNDS", "FINISHED", "ARCHIVED"].includes(
@@ -602,7 +687,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             kind: "result",
             tone: outcome.tone,
             icon: outcome.icon,
-            spotlight: outcome.spotlight,
+            spotlight: false,
             title: outcome.title,
             headline: outcome.headline,
             message: "",
@@ -611,13 +696,22 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
         ]
       : [];
   const notices = [
-    ...(!roundClosed ? resultNotice : []),
+    ...(!roundClosed && !miniatures ? resultNotice : []),
     ...(seenReady && readReady
       ? [
           ...timeWarnings(s, seconds, lang),
           ...baseNotices
             .filter(
-              (n) => n.kind !== "news" && n.kind !== "round" && !roundClosed,
+              (n) =>
+                !(
+                  miniatures &&
+                  c &&
+                  (tab === "decisions" || tab === "diplomacy") &&
+                  (n.kind === "reply" || n.kind === "team")
+                ) &&
+                n.kind !== "news" &&
+                n.kind !== "round" &&
+                !roundClosed,
             )
             .map((n) => ({ ...n, spotlight: false })),
         ].filter((n) => !seen.includes(n.id) && !read.includes(n.id))
@@ -637,9 +731,14 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       ? L("Start first round", "最初のラウンドを開始")
       : L(`Start round ${s.round + 1}`, `ラウンド${s.round + 1}を開始`);
   if (projection) {
+    const publicView = forProjector(view),
+      publicState = publicView.state;
     return (
       <main
-        className="command-room projected"
+        className={
+          "command-room projected" +
+          (miniatures && open ? " atlas-projection" : "")
+        }
         lang={lang === "ja" ? "ja" : "en"}
       >
         <header className="command-header">
@@ -665,14 +764,14 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             </h2>
             <p>
               {L(
-                "One country per team. Leaders claim a country first. Everyone else joins with that team’s code.",
-                "各チームが1か国を担当します。リーダーが国を選び、ほかの人はチームコードで参加します。",
+                "Scan together. Enter your nickname and pick a country. The first to join leads.",
+                "全員同じQRから名前を入力して国を選びます。最初の人がリーダーです。",
               )}
             </p>
             <JoiningCode room={roomCode} lang={lang} showQr={!s.locked} />
             <p>
               {view.teams.length} {L("country teams joined", "か国が参加済み")}{" "}
-              · {view.devices?.length} {L("devices", "端末")}
+              · {publicView.studentCount} {L("students", "人")}
             </p>
             <p>
               {L(
@@ -703,6 +802,13 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 >
                   {clock}
                 </p>
+                {miniatures && (
+                  <b className="map-tension">
+                    <SymbolIcon id="tension" /> {L("Tension", "緊張度")}{" "}
+                    {s.tension}/10{" "}
+                    {s.generalWar && L("General war", "全面戦争")}
+                  </b>
+                )}
                 {s.phase === "PAUSED" && (
                   <p className="paused-label">{L("Paused", "一時停止中")}</p>
                 )}
@@ -717,13 +823,21 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 </h2>
                 {summary}
                 <WorldSituation state={s} lang={lang} standingsOnly />
+                {s.phase !== "BETWEEN_ROUNDS" && (
+                  <Honours state={s} lang={lang} />
+                )}
               </section>
             )}
-            {s.phase === "RUNNING" && (
-              <ProjectionSpotlight key={s.round} state={s} lang={lang} />
+            {(s.phase === "RUNNING" ||
+              (miniatures && s.phase === "PAUSED")) && (
+              <ProjectionSpotlight
+                key={s.round + ":" + restoreCount}
+                state={publicState}
+                lang={lang}
+              />
             )}
             <ProjectionBoard
-              view={view}
+              view={publicView}
               lang={lang}
               hideStandings={roundClosed}
             />
@@ -817,17 +931,45 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       onClearError={() => setError("")}
     />
   );
+  function choose(id: ActionId, partner?: string) {
+    setTarget(partner ?? "");
+    setAction(id);
+    requestAnimationFrame(() => {
+      const el = document.getElementById("action-review");
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "start" });
+    });
+  }
+  const empire = miniatures && !!c && open;
   const effect = c ? worldEventEffect(s, c.name, lang) : [];
   return (
-    <main className="command-room" lang={lang === "ja" ? "ja" : "en"}>
+    <main
+      data-language={lang}
+      className={"command-room" + (empire ? " empire" : "")}
+      lang={lang === "ja" ? "ja" : "en"}
+    >
       <header className="command-header">
         <div>
-          <h1>{view.title}</h1>
+          {empire && <h2 className="empire-room">{view.title}</h2>}
+          <h1>
+            {empire && c ? (
+              <>
+                <Crest name={c.name} />
+                {countryName(c.name, lang)}
+              </>
+            ) : (
+              view.title
+            )}
+          </h1>
           <p>
             {c
               ? countryName(c.name, lang)
               : L("Teacher workspace", "教員ワークスペース")}{" "}
-            · {L("Round", "ラウンド")} {s.round} / {s.totalRounds}
+            {s.round > 0 && (
+              <>
+                · {L("Round", "ラウンド")} {s.round} / {s.totalRounds}
+              </>
+            )}
             {/* While the clock runs it already says the round is on. */}
             {s.phase !== "RUNNING" && " · " + text(lang, PHASE_NAMES[s.phase])}
             {open && s.round >= s.totalRounds && (
@@ -878,7 +1020,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             )}
           </div>
           {s.phase !== "LOBBY" && (
-            <div data-tour="tension">
+            <div data-tour="tension" data-war={s.generalWar}>
               <TensionMeter
                 tension={s.tension}
                 generalWar={s.generalWar}
@@ -896,7 +1038,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           {L("Projection view", "投影表示")}
         </button>
       )}
-      {c && !["FINISHED", "ARCHIVED"].includes(s.phase) && (
+      {c && !empire && !["FINISHED", "ARCHIVED"].includes(s.phase) && (
         <TeamRoles view={view} lang={lang} refresh={refresh} />
       )}
       {!reviewing && alerts}
@@ -916,6 +1058,11 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           </button>
         </aside>
       )}
+      {busy && c && (
+        <p className="em-sending" role="status">
+          {L("Sending…", "送信中…")}
+        </p>
+      )}
       {s.phase === "PAUSED" && (
         <aside className="paused-banner" role="status">
           <strong>
@@ -927,12 +1074,12 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           )}
         </aside>
       )}
-      {s.phase === "LOBBY" && (
+      {view.teacher && s.phase === "LOBBY" && (
         <aside className="phase-banner">
           <strong>
             {L(
-              "Gather your team and read your country card.",
-              "チームで集まり、国のカードを読みましょう。",
+              "Open the student roster to check practice progress.",
+              "名簿で練習の進み具合を確認してください。",
             )}
           </strong>
           <p>
@@ -982,7 +1129,8 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
               )}
             </h2>
           </div>
-          <div>
+          <details open={!empire}>
+            <summary>{L("Effects", "効果")}</summary>
             <p className="event-desc">{worldEvent}</p>
             {c && (
               <p className="event-effect">
@@ -992,18 +1140,20 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                   : L("no change", "変化なし")}
               </p>
             )}
-          </div>
+          </details>
         </section>
       )}
       <nav
         ref={nav}
-        className="room-navigation"
+        className={
+          "room-navigation" + (c && s.phase === "LOBBY" ? " practice-nav" : "")
+        }
         aria-label={L("Classroom navigation", "教室のナビゲーション")}
       >
         {c && open && (
           <div className="status-rail" data-tour="clock">
             <span>
-              {c.name} · {s.round}/{s.totalRounds}
+              {L("Round", "回")} {s.round}/{s.totalRounds}
             </span>
             <strong
               aria-label={L("Time remaining", "残り時間")}
@@ -1014,11 +1164,22 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             <span>
               {viewer ? L("Teammate", "メンバー") : L("Leader", "リーダー")}
             </span>
-            <span>
-              {L("Actions", "行動")}{" "}
-              {Math.max(0, ORDERS_PER_ROUND - c.used - heldActions(s, c.name))}/
-              {ORDERS_PER_ROUND}
-            </span>
+            {empire ? (
+              <ActionCounter
+                used={c.used}
+                held={heldActions(s, c.name)}
+                lang={lang}
+              />
+            ) : (
+              <span>
+                {L("Actions", "行動")}{" "}
+                {Math.max(
+                  0,
+                  ORDERS_PER_ROUND - c.used - heldActions(s, c.name),
+                )}
+                /{ORDERS_PER_ROUND}
+              </span>
+            )}
           </div>
         )}
         {[
@@ -1056,6 +1217,23 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           </button>
         ))}
       </nav>
+      {c && s.phase === "LOBBY" && tab === "decisions" && !needsBriefing && (
+        <PracticeTutorial
+          key={"practice:" + preferenceKey}
+          inline
+          country={c.name}
+          lang={lang}
+          done={view.devices?.find((d) => d.id === view.deviceId)?.practiceDone}
+          onFinish={async () => {
+            await api({
+              op: "practice",
+              room: roomCode,
+              assignment: view.assignment,
+            });
+            await refresh();
+          }}
+        />
+      )}
       {practice && (
         <PracticeTutorial
           lang={lang}
@@ -1090,43 +1268,105 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           )}
         </div>
       ) : (
-        <div className="command-layout no-dossier">
+        <div className="command-layout no-dossier" key={preferenceKey}>
           <section id="main-workspace" tabIndex={-1} className="main-workspace">
+            {open &&
+              c &&
+              ((!empire && tab === "decisions") || tab === "diplomacy") && (
+                <DecisionResult state={s} country={c.name} lang={lang} />
+              )}
             {roundClosed && tab === "decisions" && (
               <>
+                {c &&
+                  miniatures &&
+                  s.proposals.some(
+                    (p) =>
+                      p.round === s.round &&
+                      p.status === "EXPIRED" &&
+                      (p.from === c.name || p.to === c.name),
+                  ) && (
+                    <p className="em-expired">
+                      {L("Expired", "期限切れ")} ·{" "}
+                      {s.proposals
+                        .filter(
+                          (p) =>
+                            p.round === s.round &&
+                            p.status === "EXPIRED" &&
+                            (p.from === c.name || p.to === c.name),
+                        )
+                        .map((p) =>
+                          countryName(p.from === c.name ? p.to : p.from, lang),
+                        )
+                        .join(" · ")}
+                    </p>
+                  )}
                 {c && <RoundRecap state={s} country={c.name} lang={lang} />}
                 <WorldSituation state={s} lang={lang} standingsOnly />
+                {s.phase !== "BETWEEN_ROUNDS" && (
+                  <Honours state={s} lang={lang} />
+                )}
               </>
             )}
             {c && !roundClosed && (
               <div hidden={tab !== "decisions"} key={s.round}>
-                <div className="team-at-a-glance">
-                  <h2>{L("Your decisions", "今回の行動")}</h2>
-                  <p>
-                    {c.master
-                      ? L(
-                          "Rebuild, work towards independence, or offer a trade.",
-                          "復興、独立に向けた行動、または貿易の提案ができます。",
-                        )
-                      : text(lang, goals(c).primary)}
-                  </p>
-                  {open && (
-                    <p className="point-preview">
-                      {L("Estimate", "予想")}: +{projectedRoundScore(c, s)}{" "}
-                      {projectedPeace(c, s) > 0 && (
-                        <span>
-                          ({L("incl. peace", "平和分")} +{projectedPeace(c, s)})
-                        </span>
-                      )}{" "}
-                      · {c.vp} {L("total", "点")}
+                {empire ? (
+                  <>
+                    <div className="empire-scene">
+                      <Capital
+                        key={"city:" + restoreCount}
+                        country={c}
+                        state={s}
+                        lang={lang}
+                      />
+                      <Explore
+                        key={"map:" + restoreCount}
+                        state={s}
+                        lang={lang}
+                        country={c}
+                        choose={choose}
+                        offers={() => navigate("diplomacy")}
+                        disabled={
+                          busy ||
+                          !!pending ||
+                          !connected ||
+                          (s.phase === "RUNNING" && seconds === 0)
+                        }
+                      />
+                    </div>
+                    {tab === "decisions" && (
+                      <DecisionResult state={s} country={c.name} lang={lang} />
+                    )}
+                  </>
+                ) : (
+                  <div className="team-at-a-glance">
+                    <h2>{L("Your decisions", "今回の行動")}</h2>
+                    <p>
+                      {c.master
+                        ? L(
+                            "Rebuild, work towards independence, or offer a trade.",
+                            "復興、独立に向けた行動、または貿易の提案ができます。",
+                          )
+                        : text(lang, goals(c).primary)}
                     </p>
-                  )}
-                  <ResourceDisplay
-                    country={c}
-                    lang={lang}
-                    showVictoryPoints={false}
-                  />
-                </div>
+                    {open && (
+                      <p className="point-preview">
+                        {L("Estimate", "予想")}: +{projectedRoundScore(c, s)}{" "}
+                        {projectedPeace(c, s) > 0 && (
+                          <span>
+                            ({L("incl. peace", "平和分")} +
+                            {projectedPeace(c, s)})
+                          </span>
+                        )}{" "}
+                        · {c.vp} {L("total", "点")}
+                      </p>
+                    )}
+                    <ResourceDisplay
+                      country={c}
+                      lang={lang}
+                      showVictoryPoints={false}
+                    />
+                  </div>
+                )}
                 {s.phase === "LOBBY" ? (
                   <button onClick={openBriefing}>
                     {L("Read the full country briefing", "国の概要を読む")}
@@ -1140,6 +1380,11 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                         lang={lang}
                         action={action}
                         viewer={viewer}
+                        leader={
+                          view.devices?.find(
+                            (d) => d.country === c.name && d.leader,
+                          )?.nickname ?? undefined
+                        }
                         target={target}
                         onTarget={setTarget}
                         onClose={() => setAction(null)}
@@ -1154,6 +1399,14 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                     )}
                     {reviewing && alerts}
                     <ActionCards
+                      onOffer={(id) => {
+                        rememberDecision("diplomacy");
+                        setSelectedOffer(id);
+                        setTab("diplomacy");
+                        requestAnimationFrame(() =>
+                          document.getElementById("dispatch-" + id)?.focus(),
+                        );
+                      }}
                       state={s}
                       country={c}
                       lang={lang}
@@ -1163,13 +1416,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                         !connected ||
                         (s.phase === "RUNNING" && seconds === 0)
                       }
-                      onChoose={(id, partner) => {
-                        setTarget(partner ?? "");
-                        setAction(id);
-                        requestAnimationFrame(() =>
-                          document.getElementById("action-review")?.focus(),
-                        );
-                      }}
+                      onChoose={choose}
                     />
                   </>
                 )}
@@ -1177,6 +1424,12 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                   <details className="team-briefing">
                     <summary>{L("Last round", "前のラウンド")}</summary>
                     <RoundRecap state={s} country={c.name} lang={lang} />
+                  </details>
+                )}
+                {open && (
+                  <details className="team-briefing">
+                    <summary>{L("Class medals", "クラスのメダル")}</summary>
+                    <Honours state={s} lang={lang} />
                   </details>
                 )}
                 <details className="team-briefing">
@@ -1256,6 +1509,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           </section>
         </div>
       )}
+      {empire && <TeamRoles view={view} lang={lang} refresh={refresh} />}
       {showTour && (
         <ScreenTour
           lang={lang}

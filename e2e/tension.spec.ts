@@ -7,7 +7,8 @@ import {
 import { signInTeacher } from "./auth";
 import { dismissAlerts } from "./alerts";
 
-const origin = "http://localhost:3000";
+const origin =
+  "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 test.use({ actionTimeout: 15000 });
 
 test("world tension shows to everyone and falls when rival groups agree a trade", async ({

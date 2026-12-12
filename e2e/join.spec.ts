@@ -1,7 +1,8 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { signInTeacher } from "./auth";
 
-const origin = "http://localhost:3000";
+const origin =
+  "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 
 test("the join form shows who is already taken and whether the room is open", async ({
   page,
@@ -42,7 +43,7 @@ test("the join form shows who is already taken and whether the room is open", as
 
   try {
     // Anyone with the code can ask; nothing is claimed yet.
-    expect(await roster()).toEqual({ open: true, claimed: [] });
+    expect(await roster()).toMatchObject({ open: true, claimed: [] });
     expect(
       (await call(stranger, { op: "roster", room: "NOSUCHROOM" })).error,
     ).toMatch(/Room not found/);
@@ -51,29 +52,20 @@ test("the join form shows who is already taken and whether the room is open", as
       (await call(germany, { op: "join", room, country: "Germany", name: "G" }))
         .error,
     ).toBeUndefined();
-    expect(await roster()).toEqual({ open: true, claimed: ["Germany"] });
+    expect(await roster()).toMatchObject({ open: true, claimed: ["Germany"] });
 
-    // In the browser the claimed country is greyed out and not preselected.
-    await page.goto(`/?room=${room}`);
+    await page.goto("/?room=" + room);
     const join = page.locator("#join-classroom");
-    // The rejoin form further down has its own country list; ignore it.
-    const country = join.locator("select[name='country']").first();
-    const taken = country.locator("option[value='Germany']");
-    await expect(taken).toBeDisabled();
-    await expect(taken).toContainText(/Taken/);
-    await expect(country).not.toHaveValue("Germany");
-    await expect(
-      join.getByRole("button", { name: /Claim country/ }),
-    ).toBeEnabled();
-
+    await join.getByLabel(/nickname/i).fill("Mai");
+    await expect(join.locator('[data-country="Germany"]')).toContainText("1/3");
+    await expect(join.locator('[data-country="Germany"] button')).toBeEnabled();
+    await expect(join.locator(".illustrated")).toHaveCount(14);
     // Closing the lobby disables joining and says why; reopening restores it.
     await command("LOCK");
-    expect(await roster()).toEqual({ open: false, claimed: ["Germany"] });
+    expect(await roster()).toMatchObject({ open: false, claimed: ["Germany"] });
     await page.reload();
-    await expect(join.getByText(/closed to new teams/)).toBeVisible();
-    await expect(
-      join.getByRole("button", { name: /Claim country/ }),
-    ).toBeDisabled();
+    await expect(join.getByText(/closed to new students/)).toBeVisible();
+    await expect(join.locator(".illustrated")).toHaveCount(0);
     await command("LOCK");
     expect((await roster()).open).toBe(true);
 

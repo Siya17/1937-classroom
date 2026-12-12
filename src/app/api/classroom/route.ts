@@ -18,7 +18,7 @@ import {
   type Command,
 } from "@/lib/classroom";
 import { slimFor, unchangedReply } from "@/lib/sync";
-import type { RoomView } from "@/lib/view";
+import { forProjector, type RoomView } from "@/lib/view";
 import type { Prisma } from "@/generated/classroom/client";
 export const runtime = "nodejs";
 const json = (v: unknown) =>
@@ -27,6 +27,12 @@ const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const code = () => randomBytes(9).toString("base64url").toUpperCase();
 const requestSchema = z.object({
   op: z.enum([
+    "enroll",
+    "practice",
+    "capacity",
+    "move",
+    "replacement",
+    "restore",
     "me",
     "list",
     "create",
@@ -54,11 +60,19 @@ const requestSchema = z.object({
   code: z.string().max(40).optional(),
   rounds: z.number().int().min(1).max(12).optional(),
   automatic: z.boolean().optional(),
+  projection: z.boolean().optional(),
+  assignment: z.number().int().nonnegative().optional(),
+  swapId: z.string().uuid().optional(),
+  swapAssignment: z.number().int().nonnegative().optional(),
+  destination: z.string().max(50).optional(),
+  capacity: z.number().int().min(3).max(25).optional(),
+  seatKey: z.string().uuid().optional(),
   deviceId: z.string().uuid().optional(),
   duration: z.number().int().min(60).max(900).optional(),
   requestId: z.string().uuid().optional(),
   since: z
     .object({
+      assignment: z.number().int().nonnegative().optional(),
       gameId: z.string().max(64),
       version: z.number().int().min(0),
       events: z.number().int().min(0),
@@ -150,6 +164,7 @@ async function findDevice(client: Pick<Tx, "deviceSession">, token?: string) {
     where: { tokenHash: hash(token) },
     select: {
       id: true,
+      assignment: true,
       expiresAt: true,
       team: { select: { country: true, gameId: true } },
     },
@@ -166,10 +181,19 @@ function activeTeam(
     ? device.team.country
     : null;
 }
-const activeSessions = { select: { id: true, expiresAt: true } };
+const activeSessions = {
+  select: {
+    id: true,
+    expiresAt: true,
+    nickname: true,
+    practiceDone: true,
+    assignment: true,
+  },
+};
 const teamFields = {
   country: true,
   name: true,
+  capacity: true,
   leaderSessionId: true,
   sessions: activeSessions,
 } as const;
@@ -182,7 +206,14 @@ function roomView(
       country: string;
       name: string;
       leaderSessionId: string | null;
-      sessions: { id: string; expiresAt: Date }[];
+      capacity: number;
+      sessions: {
+        id: string;
+        expiresAt: Date;
+        nickname: string | null;
+        practiceDone: boolean;
+        assignment: number;
+      }[];
     }[];
   },
   room: string,
@@ -192,7 +223,17 @@ function roomView(
   isTeacher: boolean,
   deviceId?: string,
 ): RoomView {
+  const seat = isTeacher
+    ? undefined
+    : game.teams
+        .find((t) => t.country === actor)
+        ?.sessions.find(
+          (d) => d.id === deviceId && d.expiresAt.getTime() > Date.now(),
+        );
+  if (!isTeacher && !seat)
+    throw new Error("Assignment changed. Refreshing… / 配属を更新中です");
   return {
+    assignment: seat?.assignment,
     room,
     gameId: game.id,
     title: game.title,
@@ -210,10 +251,17 @@ function roomView(
           .map((d) => ({
             country: t.country,
             id: d.id,
+            nickname: d.nickname,
+            practiceDone: d.practiceDone,
+            assignment: d.assignment,
             leader: t.leaderSessionId === d.id,
           })),
       ),
-    teams: game.teams.map((t) => ({ country: t.country, name: t.name })),
+    teams: game.teams.map((t) => ({
+      country: t.country,
+      name: t.name,
+      capacity: t.capacity,
+    })),
   };
 }
 async function save(tx: Tx, id: string, previous: State, s: State) {
@@ -273,6 +321,7 @@ export async function POST(req: NextRequest) {
         { status: 403 },
       );
     const data = requestSchema.parse(await req.json());
+    const present = data.projection ? forProjector : (view: RoomView) => view;
     const jar = await cookies();
     const login = await auth.api.getSession({ headers: req.headers });
     const teacherId = login?.user.id;
@@ -331,7 +380,7 @@ export async function POST(req: NextRequest) {
     if (!data.room)
       throw new Error("Room code required / ルームコードを入力してください");
     const room = data.room;
-    if (["join", "recover", "roster"].includes(data.op)) {
+    if (["join", "enroll", "restore", "recover", "roster"].includes(data.op)) {
       const roster = data.op === "roster";
       const rateKey = hash(
         (roster ? "roster:" : "join:") +
@@ -348,7 +397,7 @@ export async function POST(req: NextRequest) {
         create: { id: key, key, count: 1, lastRequest: BigInt(Date.now()) },
         update: { count: { increment: 1 } },
       });
-      if (attempts.count > (roster ? 60 : 15))
+      if (attempts.count > (roster ? 600 : data.op === "enroll" ? 60 : 15))
         return NextResponse.json(
           {
             error:
@@ -361,17 +410,32 @@ export async function POST(req: NextRequest) {
       // Which countries are taken and whether joining is open, so the join form
       // can say so before anyone submits. Only country names are returned,
       // never team names or codes.
-      const [head, teams] = await Promise.all([
+      const [head, teams, current] = await Promise.all([
         peek(room),
         db.team.findMany({
           where: { game: { roomCode: room } },
-          select: { country: true },
+          select: {
+            country: true,
+            capacity: true,
+            _count: {
+              select: {
+                sessions: { where: { expiresAt: { gt: new Date() } } },
+              },
+            },
+          },
         }),
+        findDevice(db, jar.get("team_" + room)?.value),
       ]);
       if (!head) throw new Error("Room not found / ルームが見つかりません");
       return NextResponse.json(
         {
           open: head.phase === "LOBBY" && !head.locked,
+          returning: !!activeTeam(current, head.id),
+          seats: teams.map((t) => ({
+            country: t.country,
+            count: t._count.sessions,
+            capacity: t.capacity,
+          })),
           claimed: teams.map((t) => t.country),
         },
         { headers: { "Cache-Control": "no-store" } },
@@ -397,7 +461,8 @@ export async function POST(req: NextRequest) {
         // whole game state is never read from the database for them.
         if (
           data.since?.gameId === head.id &&
-          data.since.version === head.version
+          data.since.version === head.version &&
+          data.since.assignment === (isTeacher ? undefined : device?.assignment)
         )
           return NextResponse.json(unchangedReply(head.version, Date.now()), {
             headers: { "Cache-Control": "no-store" },
@@ -417,14 +482,16 @@ export async function POST(req: NextRequest) {
         const current = upgradeState(game.state as unknown as State);
         return NextResponse.json(
           slimFor(
-            roomView(
-              game,
-              room,
-              current,
-              game.version,
-              actor,
-              isTeacher,
-              device?.id,
+            present(
+              roomView(
+                game,
+                room,
+                current,
+                game.version,
+                actor,
+                isTeacher,
+                device?.id,
+              ),
             ),
             data.since,
           ),
@@ -445,35 +512,95 @@ export async function POST(req: NextRequest) {
         });
         const original = game.state as unknown as State;
         const isTeacher = game.teacherId === teacherId;
-        if (data.op === "join" || data.op === "recover") {
-          let team = game.teams.find((t) => t.country === data.country);
-          let recoveryCode: string | undefined;
-          if (data.op === "join") {
-            if (original.locked || original.phase !== "LOBBY")
+        const device = await findDevice(tx, jar.get("team_" + room)?.value);
+        const active = (d: { expiresAt: Date }) =>
+          d.expiresAt.getTime() > Date.now();
+        const bump = () =>
+          tx.game.update({
+            where: { id: game.id },
+            data: { version: { increment: 1 } },
+          });
+        const issue = (token: string, expires: Date) => ({
+          room,
+          setCookie: { name: "team_" + room, value: token, expires },
+        });
+        const createTeam = (country: string, name = country, key = code()) =>
+          tx.team.create({
+            include: { sessions: activeSessions },
+            data: { gameId: game.id, country, name, codeHash: hash(key) },
+          });
+        if (["join", "recover", "enroll", "restore"].includes(data.op)) {
+          if (activeTeam(device, game.id)) {
+            if (data.op === "enroll" || data.country === device?.team.country)
+              return { room };
+            throw new Error(
+              "Already assigned. Ask your teacher to move you. / 移動は先生に相談してください",
+            );
+          }
+          if (data.op === "restore") {
+            if (!data.code || original.phase === "ARCHIVED")
               throw new Error(
-                "Room is closed to new teams / このルームは新規参加を締め切りました",
+                "Check with your teacher / 先生に確認してください",
               );
-            if (!original.countries.some((c) => c.name === data.country))
-              throw new Error("Invalid country / 国を選び直してください");
-            if (team)
-              throw new Error(
-                "Country already claimed. Use its team rejoin code. / この国はすでに参加済みです。チーム再参加コードを使ってください。",
-              );
-            recoveryCode = code();
-            team = await tx.team.create({
-              include: { sessions: activeSessions },
-              data: {
-                gameId: game.id,
-                country: data.country!,
-                name: data.name ?? data.country!,
-                codeHash: hash(recoveryCode),
+            const student = await tx.deviceSession.findFirst({
+              where: {
+                team: { gameId: game.id },
+                replacementHash: hash(data.code.trim()),
+                replacementUntil: { gt: new Date() },
+                expiresAt: { gt: new Date() },
               },
             });
-            await tx.game.update({
-              where: { id: game.id },
-              data: { version: { increment: 1 } },
+            if (!student)
+              throw new Error(
+                "Ask for a new recovery PIN / 再発行を依頼してください",
+              );
+            const token = randomBytes(32).toString("hex");
+            await tx.deviceSession.update({
+              where: { id: student.id },
+              data: {
+                tokenHash: hash(token),
+                assignment: { increment: 1 },
+                replacementHash: null,
+                replacementUntil: null,
+              },
             });
-          } else {
+            await bump();
+            return issue(token, student.expiresAt);
+          }
+          const enrolling = data.op === "enroll";
+          const token =
+            enrolling && data.seatKey
+              ? hash(game.id + ":" + data.seatKey)
+              : randomBytes(32).toString("hex");
+          if (enrolling) {
+            const existing = await findDevice(tx, token);
+            if (existing && activeTeam(existing, game.id))
+              return issue(token, existing.expiresAt);
+            if (
+              !data.name ||
+              data.name.length > 24 ||
+              /[\p{Cc}\p{Cf}]/u.test(data.name)
+            )
+              throw new Error(
+                "Use a short nickname / 短い名前を入力してください",
+              );
+            if (
+              game.teams.some((t) =>
+                t.sessions.some(
+                  (d) =>
+                    active(d) &&
+                    d.nickname?.normalize("NFKC").toLowerCase() ===
+                      data.name!.normalize("NFKC").toLowerCase(),
+                ),
+              )
+            )
+              throw new Error(
+                "That nickname is in use. Add an initial. / 同じ名前があります。頭文字を加えてください",
+              );
+          }
+          let team = game.teams.find((t) => t.country === data.country);
+          let recoveryCode: string | undefined;
+          if (data.op === "recover") {
             if (
               !team ||
               !data.code ||
@@ -482,59 +609,177 @@ export async function POST(req: NextRequest) {
               throw new Error("Incorrect team code / チームコードが違います");
             if (original.phase === "ARCHIVED")
               throw new Error("Game archived / このゲームはアーカイブ済みです");
+          } else {
+            if (original.locked || original.phase !== "LOBBY")
+              throw new Error(
+                "Room is closed to new teams / このルームは新規参加を締め切りました",
+              );
+            if (
+              !data.country ||
+              !original.countries.some((c) => c.name === data.country)
+            )
+              throw new Error("Invalid country / 国を選び直してください");
+            if (!enrolling) {
+              if (team)
+                throw new Error("Country already claimed / 参加済みです");
+              recoveryCode = code();
+            }
+            team ??= await createTeam(
+              data.country,
+              enrolling ? data.country : data.name,
+              recoveryCode,
+            );
           }
-          const currentDevice = await findDevice(
-            tx,
-            jar.get("team_" + room)?.value,
-          );
-          if (
-            data.op === "recover" &&
-            activeTeam(currentDevice, game.id) === team!.country
-          )
-            return { room };
-          const token = randomBytes(32).toString("hex");
+          const members = team.sessions.filter(active);
+          if (members.length >= team.capacity)
+            throw new Error(
+              "Full. Choose another country or ask the teacher. / 満員です。他の国を選ぶか先生に相談してください",
+            );
           const expiresAt = new Date(Date.now() + 14 * 86400000);
           const joined = await tx.deviceSession.create({
-            data: { teamId: team!.id, tokenHash: hash(token), expiresAt },
+            data: {
+              teamId: team.id,
+              nickname: enrolling ? data.name : null,
+              tokenHash: hash(token),
+              expiresAt,
+            },
           });
-          // The first device leads. A recovery never replaces a live leader.
-          if (
-            !team!.leaderSessionId ||
-            !game.teams
-              .find((t) => t.id === team!.id)
-              ?.sessions.some(
-                (d) =>
-                  d.id === team!.leaderSessionId &&
-                  d.expiresAt.getTime() > Date.now(),
-              )
-          ) {
+          if (!members.some((m) => m.id === team.leaderSessionId))
             await tx.team.update({
-              where: { id: team!.id },
+              where: { id: team.id },
               data: { leaderSessionId: joined.id },
             });
-          }
-          if (data.op === "recover")
-            await tx.game.update({
-              where: { id: game.id },
-              data: { version: { increment: 1 } },
-            });
-          return {
-            setCookie: {
-              name: "team_" + room,
-              value: token,
-              expires: expiresAt,
-            },
-            room,
-            code: recoveryCode,
-          };
+          await bump();
+          return { ...issue(token, expiresAt), code: recoveryCode };
         }
-        const device = await findDevice(tx, jar.get("team_" + room)?.value);
+        if (["move", "capacity", "replacement"].includes(data.op)) {
+          if (!isTeacher)
+            throw new Error("Teacher access required / 教員権限が必要です");
+          const source = game.teams.find((t) => t.country === data.country);
+          if (!source)
+            throw new Error("Check the roster / 名簿を確認してください");
+          const members = source.sessions.filter(active);
+          const student = members.find(
+            (m) => m.id === data.deviceId && m.assignment === data.assignment,
+          );
+          if (data.op === "replacement" && student) {
+            const pin = String(randomInt(10000000, 100000000));
+            await tx.deviceSession.update({
+              where: { id: student.id },
+              data: {
+                replacementHash: hash(pin),
+                replacementUntil: new Date(Date.now() + 300000),
+              },
+            });
+            return { pin };
+          }
+          const lobby = original.phase === "LOBBY";
+          if (
+            !lobby &&
+            original.phase !== "PAUSED" &&
+            !(original.phase === "BETWEEN_ROUNDS" && original.deadline === null)
+          )
+            throw new Error("Pause first / 一時停止してください");
+          if (data.op === "capacity") {
+            if (!data.capacity || data.capacity < members.length)
+              throw new Error("Move a student first / 先に移動してください");
+            await tx.team.update({
+              where: { id: source.id },
+              data: { capacity: data.capacity },
+            });
+          } else {
+            const dest = data.destination;
+            if (
+              !student ||
+              !dest ||
+              dest === source.country ||
+              !original.countries.some((c) => c.name === dest)
+            )
+              throw new Error("Check the roster / 名簿を確認してください");
+            let target = game.teams.find((t) => t.country === dest);
+            if (!target && lobby) target = await createTeam(dest);
+            if (!target)
+              throw new Error(
+                "Check the destination / 移動先を確認してください",
+              );
+            const others = target.sessions.filter(active);
+            const swap = others.find(
+              (m) =>
+                m.id === data.swapId && m.assignment === data.swapAssignment,
+            );
+            if (
+              !swap &&
+              (data.swapId ||
+                (!lobby && members.length === 1) ||
+                others.length >= target.capacity)
+            )
+              throw new Error(
+                "Choose a student to swap / 交換する生徒を選んでください",
+              );
+            const move = (id: string, teamId: string) =>
+              tx.deviceSession.update({
+                where: { id },
+                data: {
+                  teamId,
+                  assignment: { increment: 1 },
+                  practiceDone: false,
+                  replacementHash: null,
+                  replacementUntil: null,
+                },
+              });
+            await move(student.id, target.id);
+            if (swap) await move(swap.id, source.id);
+            const updateLeader = async (
+              team: typeof source,
+              removed?: string,
+              added?: string,
+            ) => {
+              const staying = team.sessions.filter(
+                (d) => active(d) && d.id !== removed,
+              );
+              const leaderSessionId =
+                staying.find((m) => m.id === team.leaderSessionId)?.id ??
+                staying[0]?.id ??
+                added;
+              if (!leaderSessionId)
+                await tx.team.delete({ where: { id: team.id } });
+              else
+                await tx.team.update({
+                  where: { id: team.id },
+                  data: { leaderSessionId },
+                });
+            };
+            await updateLeader(source, student.id, swap?.id);
+            await updateLeader(target, swap?.id, student.id);
+          }
+          await bump();
+          return { success: true };
+        }
         const actor = isTeacher ? null : activeTeam(device, game.id);
         const isLeader =
           !!actor &&
           game.teams.some(
             (t) => t.country === actor && t.leaderSessionId === device?.id,
           );
+        if (
+          !isTeacher &&
+          actor &&
+          ["command", "transfer", "practice"].includes(data.op) &&
+          (data.assignment ?? 0) !== device?.assignment
+        )
+          throw new Error(
+            "Assignment changed. Refresh before trying again. / 配属が変わりました。再読み込みしてください",
+          );
+        if (data.op === "practice" && device && actor) {
+          if (original.phase === "LOBBY") {
+            await tx.deviceSession.update({
+              where: { id: device.id },
+              data: { practiceDone: true },
+            });
+            await bump();
+          }
+          return { success: true };
+        }
         if (data.op === "transfer") {
           const team = game.teams.find((t) => t.country === data.country);
           if (!team || (!isTeacher && (!isLeader || actor !== team.country)))
@@ -649,16 +894,19 @@ export async function POST(req: NextRequest) {
               throw new Error("Request ID already used for another command");
             if (changed()) await save(tx, game.id, original, state);
             return {
-              ...roomView(
-                game,
-                room,
-                state,
-                game.version + (changed() ? 1 : 0),
-                actor,
-                isTeacher,
-                device?.id,
+              ...present(
+                roomView(
+                  game,
+                  room,
+                  state,
+                  game.version + (changed() ? 1 : 0),
+                  actor,
+                  isTeacher,
+                  device?.id,
+                ),
               ),
               ...(previous.result as object),
+              ...(isTeacher && data.projection ? { events: [] } : {}),
               version: game.version + (changed() ? 1 : 0),
             };
           }
@@ -672,7 +920,9 @@ export async function POST(req: NextRequest) {
               state = {
                 ...state,
                 countries: state.countries.filter((c) =>
-                  game.teams.some((t) => t.country === c.name),
+                  game.teams.some(
+                    (t) => t.country === c.name && t.sessions.some(active),
+                  ),
                 ),
               };
             state = execute(
@@ -711,19 +961,23 @@ export async function POST(req: NextRequest) {
           });
         }
         if (changed()) await save(tx, game.id, original, state);
-        const view = roomView(
-          game,
-          room,
-          state,
-          game.version + (changed() ? 1 : 0),
-          actor,
-          isTeacher,
-          device?.id,
+        const view = present(
+          roomView(
+            game,
+            room,
+            state,
+            game.version + (changed() ? 1 : 0),
+            actor,
+            isTeacher,
+            device?.id,
+          ),
         );
         return {
           // a poll that settled an expired round is still answered with a delta
           ...(data.op === "state" ? slimFor(view, data.since) : view),
-          ...(data.op === "command" ? { events: commandEvents } : {}),
+          ...(data.op === "command"
+            ? { events: isTeacher && data.projection ? [] : commandEvents }
+            : {}),
           ...(error ? { error, errorCode, errorParams } : {}),
         };
       },
