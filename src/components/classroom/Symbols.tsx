@@ -1,10 +1,12 @@
+"use client";
+import { useState, type ReactNode } from "react";
 import { atlas } from "@/lib/empire";
 import {
+  RESOURCE_INFO,
   copy,
   text,
   type Lang,
   type ActionId,
-  type Resource,
 } from "@/lib/presentation";
 
 export const verbs: Record<ActionId, ReturnType<typeof copy>> = {
@@ -21,69 +23,119 @@ export const verbs: Record<ActionId, ReturnType<typeof copy>> = {
   REBUILD: copy("Rebuild", "復興"),
   RESIST: copy("Resist", "抵抗"),
 };
-const paths = {
-  econ: "M2 21V10l6 3V9l6 4V9l3 2 1-8h3l1 18ZM6 17h1m4 0h1m4 0h1",
-  mil: "M12 2l9 4v6q0 6-9 10-9-4-9-10V6ZM12 6v11",
-  pol: "M2 8l10-6 10 6H2ZM5 11v7m5-7v7m4-7v7m5-7v7M2 21h20",
-  dip: "M6 3h13q3 0 3 5h-5m2-5q-3 0-3 6v9q0 3-3 3H5q-3 0-3-5h10q0 5 3 4M5 16V5q0-2 2-2M8 8h5m-5 4h4",
-  vp: "M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z",
-  tension: "M2 18a10 10 0 1 1 20 0ZM12 17l5-8M5 10l2 1m5-6v3",
-  TRADE: "M3 7h18l-5-5m5 15H3l5 5M3 7l2-2m16 12-2 2",
-  ALLIANCE: "M13 16a6 6 0 1 1 0-8M11 8a6 6 0 1 1 0 8M7 12h10",
-  BREAK: "M7 5a7 7 0 0 0 0 14m10-14a7 7 0 0 1 0 14M14 2l-5 10h6l-5 10",
-  SPY: "M2 12Q12-3 22 12 12 27 2 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
-  WAR: "M3 21 20 4M9 4h11v11M4 10l6 1 1 6",
-  SPECIAL:
-    "M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3ZM3 3l2 2m14 14 2 2M3 21l2-2M19 5l2-2",
-  REBUILD: "M3 12a9 9 0 1 1 3 7M3 4v8h7M12 8v8m-4-4h8",
-  RESIST: "M5 22V2m0 2c6-5 7 5 15 0v10c-8 5-9-5-15 0",
-  lock: "M5 10h14v11H5ZM8 10V6a4 4 0 0 1 8 0v4M12 14v3",
-  map: "M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17",
-  medal: "M10 11 4 2h5l5 9m0-4 3-5h4l-5 10m2 4a6 6 0 1 1-12 0 6 6 0 1 1 12 0",
-};
-const all = {
-  ...paths,
-  BUILD_ECON: paths.econ,
-  BUILD_MIL: paths.mil,
-  BUILD_POL: paths.pol,
-  BUILD_DIP: paths.dip,
-};
-export function SymbolIcon({
-  id,
-}: {
-  id: ActionId | Resource | "tension" | "lock" | "map" | "medal";
-}) {
+// Each sheet has three columns and two rows, in reading order.
+const sheets = {
+  resources: ["econ", "dip", "tension", "mil", "pol", "vp"],
+  actions: ["TRADE", "ALLIANCE", "BREAK", "SPY", "WAR", "SPECIAL"],
+  tools: ["REBUILD", "RESIST", "map", "medal", "offers", "lock"],
+  guide: ["help", "leader", "timer", "peace", "world", "goal"],
+} as const;
+type Item = (typeof sheets)[keyof typeof sheets][number];
+const builds = {
+  BUILD_ECON: "econ",
+  BUILD_MIL: "mil",
+  BUILD_POL: "pol",
+  BUILD_DIP: "dip",
+} as const;
+export type SymbolId = Item | keyof typeof builds;
+const sprites = Object.fromEntries(
+  Object.entries(sheets).flatMap(([sheet, items]) =>
+    items.map((id, index) => [
+      id,
+      {
+        backgroundImage: `url(/cities/${sheet}.webp)`,
+        backgroundPosition: `${(index % 3) * 50}% ${index < 3 ? 0 : 100}%`,
+      },
+    ]),
+  ),
+);
+
+export function SymbolIcon({ id }: { id: SymbolId }) {
+  const item = id in builds ? builds[id as keyof typeof builds] : id;
   return (
-    <svg
+    <i
       aria-hidden="true"
-      className={"em-icon em-" + id}
-      viewBox="0 0 24 24"
-      width="24"
-      height="24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.85"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={all[id]} />
-    </svg>
+      className={`em-icon item-${item}`}
+      style={sprites[item]}
+    />
   );
 }
+
+export const metricInfo = {
+  ...RESOURCE_INFO,
+  tension: {
+    ...copy("World tension", "世界の緊張度"),
+    meaning: copy("At 10, general war begins.", "10で全面戦争が始まります。"),
+  },
+};
+export type Metric = keyof typeof metricInfo;
+/** Lower world tension is beneficial. All other metrics reward an increase. */
+export function changeTone(id: Metric, change: number) {
+  const direction = id === "tension" ? -change : change;
+  return direction > 0 ? "gain" : direction < 0 ? "loss" : "same";
+}
+export function ResourceItem({ id }: { id: Metric }) {
+  return (
+    <i
+      className={"resource-item item-" + id}
+      style={sprites[id]}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** Compact values reveal their translated name on tap, including on touch screens. */
+export function ItemValue({
+  id,
+  lang,
+  children,
+  change,
+  display = "toggle",
+}: {
+  id: Metric;
+  lang: Lang;
+  children?: ReactNode;
+  change?: number;
+  display?: "toggle" | "label" | "icon";
+}) {
+  const [shown, setShown] = useState(false);
+  const name = text(lang, metricInfo[id]);
+  const tone = change === undefined ? undefined : changeTone(id, change);
+  const value = (
+    <>
+      <SymbolIcon id={id} />
+      <span className={display === "icon" ? "em-sr" : undefined}>{name}</span>
+      {children}
+    </>
+  );
+  return display !== "toggle" ? (
+    <span className="item-value" data-change={tone}>
+      {value}
+    </span>
+  ) : (
+    <button
+      type="button"
+      className="item-value"
+      data-change={tone}
+      title={name}
+      aria-expanded={shown}
+      onClick={() => setShown(!shown)}
+    >
+      {value}
+      {shown && (
+        <span className="resource-definition">
+          {text(lang, metricInfo[id].meaning)}
+        </span>
+      )}
+    </button>
+  );
+}
+
 export function Verb({ id, lang }: { id: ActionId; lang: Lang }) {
   return (
     <>
       <SymbolIcon id={id} />
-      <span>
-        {lang === "dual" ? (
-          <>
-            {verbs[id].en}
-            <small lang="ja">{verbs[id].ja}</small>
-          </>
-        ) : (
-          text(lang, verbs[id])
-        )}
-      </span>
+      <span>{text(lang, verbs[id])}</span>
     </>
   );
 }

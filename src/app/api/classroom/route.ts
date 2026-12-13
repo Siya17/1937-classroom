@@ -97,6 +97,7 @@ const requestSchema = z.object({
         "CANCEL",
       ]),
       action: z.string().max(30).optional(),
+      confirmNoGain: z.boolean().optional(),
       target: z.string().max(40).optional(),
       proposalId: z.string().max(100).optional(),
       resource: z.string().max(10).optional(),

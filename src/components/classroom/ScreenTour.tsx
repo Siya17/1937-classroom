@@ -34,8 +34,8 @@ const STOPS: { id: string; title: Copy; body: Copy }[] = [
     id: "cards",
     title: copy("Your decisions", "行動の選択"),
     body: copy(
-      "Try a suggestion or open All actions. Review the cost and possible results before deciding.",
-      "おすすめを選ぶか、すべての行動を開きます。消費と結果を確認してから決めましょう。",
+      "Try a suggestion or open All actions. Compare costs and odds. A guaranteed result needs no roll.",
+      "おすすめを選ぶか、すべての行動を開きます。費用と確率を比べましょう。結果が確定しているときはサイコロを使いません。",
     ),
   },
   {

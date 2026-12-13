@@ -49,7 +49,8 @@ test("nine rounds give 50 minutes of play and eight recaps, including late and d
       rolls++;
       return 1;
     });
-    assert.equal(rolls, 1);
+    assert.equal(rolls, s.event === "OIL" ? 2 : 1);
+    assert.equal(new Set(s.usedEvents).size, round + 1);
     assert.deepEqual(
       settleClock(s, start + 1400, () => assert.fail()),
       s,

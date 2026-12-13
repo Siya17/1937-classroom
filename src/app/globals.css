@@ -47,7 +47,6 @@ button:hover,
   background: #29475c;
 }
 button:disabled {
-  opacity: 0.45;
   cursor: not-allowed;
 }
 :focus-visible {
@@ -1841,12 +1840,6 @@ table {
   padding: 6px 10px;
   border-radius: 6px;
   background: #0e1a2466;
-}
-.recap-resources .gain strong {
-  color: #8fdcb2;
-}
-.recap-resources .loss strong {
-  color: #ff8f84;
 }
 .recap-events {
   padding-left: 1.2rem;

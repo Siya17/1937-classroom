@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Verb } from "./Symbols";
+import MoveCard, { moveFamily } from "./MoveCard";
+import { SymbolIcon } from "./Symbols";
 import { miniatures } from "@/lib/portrait";
 import Image from "next/image";
 import {
@@ -128,7 +129,7 @@ export default function ActionCards({
                         " " +
                         RESOURCE_INFO[build.cost].en.toLowerCase() +
                         ". Gain " +
-                        (c[build.gain] === 14 ? "1" : "1–2") +
+                        (c[build.gain] === 14 ? "1" : "1~2") +
                         " " +
                         RESOURCE_INFO[build.gain].en.toLowerCase() +
                         ".",
@@ -137,7 +138,7 @@ export default function ActionCards({
                         "を消費。" +
                         RESOURCE_INFO[build.gain].ja +
                         "が" +
-                        (c[build.gain] === 14 ? "1" : "1〜2") +
+                        (c[build.gain] === 14 ? "1" : "1~2") +
                         "上昇。",
                     )
                   : a.result;
@@ -161,72 +162,57 @@ export default function ActionCards({
                       (id === "TRADE" ? "と貿易" : "と同盟"),
                   )
                 : a.title;
+              if (miniatures)
+                return (
+                  <MoveCard
+                    key={id + (partner?.name ?? "")}
+                    className="suggestion"
+                    action={a}
+                    state={s}
+                    country={c}
+                    lang={lang}
+                    partner={partner}
+                    advice={text(lang, reason)}
+                    disabled={disabled}
+                    onClick={() =>
+                      offer ? onOffer(offer) : onChoose(id, partner?.name)
+                    }
+                  />
+                );
               return (
                 <button
+                  className="suggestion classic-suggestion"
                   key={id + (partner?.name ?? "")}
-                  className="suggestion"
-                  style={
-                    miniatures
-                      ? {
-                          backgroundImage:
-                            "linear-gradient(95deg,#041526de,#081a2cb0),url(/cities/" +
-                            (id === "TRADE"
-                              ? "port"
-                              : id === "ALLIANCE" || id === "BUILD_DIP"
-                                ? "globe"
-                                : c.name) +
-                            ".webp)",
-                        }
-                      : undefined
-                  }
+                  data-move={moveFamily[id]}
                   disabled={disabled}
                   onClick={() =>
                     offer ? onOffer(offer) : onChoose(id, partner?.name)
                   }
                 >
-                  {miniatures ? (
-                    <>
-                      <span className="suggestion-icon">
-                        <Verb id={id} lang={lang} />
-                      </span>
-                      <span className="suggestion-target">
-                        {partner && countryName(partner.name, lang)}
-                        <small>{text(lang, reason)}</small>
-                      </span>
-                      <span className="em-sr">
-                        {text(lang, title)} {text(lang, hint)}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Image
-                        src={"/art/" + a.art + ".webp"}
-                        alt=""
-                        width={240}
-                        height={240}
-                        sizes="(max-width:760px) 90px, 130px"
-                      />
-                      <span>
-                        <small>{text(lang, reason)}</small>
-                        {lang !== "ja" && <b lang="en">{title.en}</b>}
-                        {lang !== "en" && <b lang="ja">{title.ja}</b>}
-                        {lang !== "ja" && <span lang="en">{hint.en}</span>}
-                        {lang !== "en" && <span lang="ja">{hint.ja}</span>}
-                        <em>
-                          {L("Round estimate", "予想点")} +{low}
-                          {low !== high ? "–" + high : ""}
-                          {tension !== s.tension &&
-                            " · " +
-                              L("Tension", "緊張度") +
-                              " " +
-                              s.tension +
-                              " → " +
-                              tension}
-                        </em>
-                      </span>
-                      <i aria-hidden="true">›</i>
-                    </>
-                  )}
+                  <Image
+                    src={"/art/" + a.art + ".webp"}
+                    alt=""
+                    width={240}
+                    height={240}
+                    sizes="(max-width:760px) 90px, 130px"
+                  />
+                  <span>
+                    <small>{text(lang, reason)}</small>
+                    <b>{text(lang, title)}</b>
+                    <span>{text(lang, hint)}</span>
+                    <em>
+                      {L("Round estimate", "予想点")} +{low}
+                      {low !== high ? "~" + high : ""}
+                      {tension !== s.tension &&
+                        " · " +
+                          L("Tension", "緊張度") +
+                          " " +
+                          s.tension +
+                          " → " +
+                          tension}
+                    </em>
+                  </span>
+                  <i aria-hidden="true">›</i>
                 </button>
               );
             },
@@ -238,7 +224,9 @@ export default function ActionCards({
         className="action-menu"
         open={!choices.length && !spent}
       >
-        <summary>{L("All actions", "すべての行動")}</summary>
+        <summary>
+          <SymbolIcon id="goal" /> {L("All actions", "すべての行動")}
+        </summary>
         <nav
           className="decision-categories"
           aria-label={text(lang, copy("Decision categories", "行動の種類"))}
@@ -264,54 +252,58 @@ export default function ActionCards({
                       reason = unavailable(s, c, a.id, lang);
                     return (
                       <article
+                        data-move={moveFamily[a.id]}
                         className={
                           "decision-card " + (reason ? "unavailable" : "")
                         }
                         key={a.id}
                       >
-                        {!miniatures && (
-                          <Image
-                            src={"/art/" + (theme?.art ?? a.art) + ".webp"}
-                            alt=""
-                            width={480}
-                            height={240}
-                            sizes="(max-width: 760px) 100vw, 480px"
-                            loading={cardIndex === 0 ? "eager" : undefined}
+                        {miniatures ? (
+                          <MoveCard
+                            className="decision-title"
+                            action={a}
+                            state={s}
+                            country={c}
+                            lang={lang}
+                            disabled={disabled || !!reason}
+                            onClick={() => onChoose(a.id)}
                           />
+                        ) : (
+                          <>
+                            <Image
+                              src={"/art/" + (theme?.art ?? a.art) + ".webp"}
+                              alt=""
+                              width={480}
+                              height={240}
+                              sizes="(max-width: 760px) 100vw, 480px"
+                              loading={cardIndex === 0 ? "eager" : undefined}
+                            />
+                            <div className="decision-content">
+                              <h3>
+                                <button
+                                  className="decision-title"
+                                  disabled={disabled || !!reason}
+                                  onClick={() => onChoose(a.id)}
+                                >
+                                  {text(lang, a.title)}{" "}
+                                  <span aria-hidden="true">→</span>
+                                </button>
+                              </h3>
+                              {theme && (
+                                <p className="card-category">
+                                  {text(lang, theme.title)}
+                                </p>
+                              )}
+                              <p className="card-cost">
+                                {costText(a.id, c, lang)}{" "}
+                                <span className="card-result">
+                                  {text(lang, a.result)}
+                                </span>
+                              </p>
+                            </div>
+                          </>
                         )}
-                        <div className="decision-content">
-                          <h3>
-                            <button
-                              className="decision-title"
-                              disabled={disabled || !!reason}
-                              onClick={() => onChoose(a.id)}
-                            >
-                              {miniatures ? (
-                                <>
-                                  <Verb id={a.id} lang={lang} />
-                                  <span className="em-sr">
-                                    {text(lang, a.title)}
-                                  </span>
-                                </>
-                              ) : (
-                                text(lang, a.title)
-                              )}{" "}
-                              <span aria-hidden="true">→</span>
-                            </button>
-                          </h3>
-                          {!miniatures && theme && (
-                            <p className="card-category">
-                              {text(lang, theme.title)}
-                            </p>
-                          )}
-                          <p className={miniatures ? "em-sr" : "card-cost"}>
-                            {costText(a.id, c, lang)}{" "}
-                            <span className="card-result">
-                              {text(lang, a.result)}
-                            </span>
-                          </p>
-                          {reason && <p className="availability">{reason}</p>}
-                        </div>
+                        {reason && <p className="availability">{reason}</p>}
                       </article>
                     );
                   })}

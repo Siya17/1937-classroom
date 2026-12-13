@@ -1,4 +1,5 @@
 "use client";
+import { SymbolIcon } from "./Symbols";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { initialState } from "@/lib/classroom";
@@ -77,9 +78,9 @@ export default function HowToPlay({
       body: (
         <>
           <ul className="howto-resources">
-            {(["econ", "mil", "pol", "dip"] as Resource[]).map((r) => (
+            {(["econ", "mil", "pol", "dip", "vp"] as Resource[]).map((r) => (
               <li key={r}>
-                <span aria-hidden="true">{RESOURCE_INFO[r].icon}</span>{" "}
+                <SymbolIcon id={r} />{" "}
                 <strong>{text(lang, RESOURCE_INFO[r])}</strong> —{" "}
                 {text(lang, RESOURCE_INFO[r].meaning)}
               </li>
@@ -175,7 +176,7 @@ export default function HowToPlay({
           <p>
             {L(
               `At the end: tension ${CALM_MAX} or less gives every independent country +${peaceBonus(0, false)}; ${CALM_MAX + 1} to ${RISING_MAX} gives +${peaceBonus(CALM_MAX + 1, false)}; higher gives nothing. At ${TENSION.max}, general war breaks out.`,
-              `最後に緊張度が${CALM_MAX}以下なら独立国すべてに+${peaceBonus(0, false)}、${CALM_MAX + 1}〜${RISING_MAX}なら+${peaceBonus(CALM_MAX + 1, false)}、それ以上は0。${TENSION.max}で全面戦争。`,
+              `最後に緊張度が${CALM_MAX}以下なら独立国すべてに+${peaceBonus(0, false)}、${CALM_MAX + 1}~${RISING_MAX}なら+${peaceBonus(CALM_MAX + 1, false)}、それ以上は0。${TENSION.max}で全面戦争。`,
             )}
           </p>
         </>

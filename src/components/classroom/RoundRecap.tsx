@@ -1,8 +1,8 @@
+import { SymbolIcon, ItemValue } from "./Symbols";
 import { useId } from "react";
 import type { State } from "@/lib/classroom";
 import { roundRecap } from "@/lib/recap";
 import {
-  RESOURCE_INFO,
   copy,
   countryName,
   eventTitle,
@@ -86,7 +86,9 @@ export default function RoundRecap({
           </div>
           <div className="recap-total">
             <dt>{L("Total", "合計")}</dt>
-            <dd>{recap.total}</dd>
+            <dd>
+              <SymbolIcon id="vp" /> {recap.total}
+            </dd>
             <small>
               {L(
                 `Place ${recap.place} of ${recap.of}`,
@@ -101,12 +103,10 @@ export default function RoundRecap({
             const from = recap.start[r],
               to = recap.end[r];
             return (
-              <li
-                key={r}
-                className={to > from ? "gain" : to < from ? "loss" : ""}
-              >
-                <span aria-hidden="true">{RESOURCE_INFO[r].icon}</span>{" "}
-                {text(lang, RESOURCE_INFO[r])}: {from} → <strong>{to}</strong>
+              <li key={r}>
+                <ItemValue lang={lang} id={r} change={to - from}>
+                  {from} → <strong>{to}</strong>
+                </ItemValue>
               </li>
             );
           })}

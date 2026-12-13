@@ -48,7 +48,7 @@ test("a student joins, practises, and sees the same public deal on the projector
     await expect(phone.locator(".illustrated")).toHaveCount(14);
     for (const width of [320, 390]) {
       await phone.setViewportSize({ width, height: 844 });
-      for (const name of ["English", "日本語", "EN / 日本語"]) {
+      for (const name of ["日本語", "English"]) {
         await phone.getByRole("button", { name, exact: true }).click();
         await phone.evaluate(async () => {
           await document.fonts.ready;

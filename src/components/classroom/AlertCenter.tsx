@@ -1,4 +1,5 @@
 "use client";
+import { SymbolIcon, type SymbolId } from "./Symbols";
 import { useEffect, useRef } from "react";
 import type { Notice } from "@/lib/notifications";
 import { chime, unlockAudio } from "@/lib/chime";
@@ -26,6 +27,25 @@ export function actionLabel(notice: Notice, lang: Lang) {
   }
 }
 
+function NoticeIcon({ notice }: { notice: Notice }) {
+  const items: Record<string, SymbolId> = {
+    "✉": "offers",
+    "⏱": "timer",
+    "◉": "world",
+    "⚔": "WAR",
+    "◎": "SPY",
+    "✦": "vp",
+    "★": "medal",
+    "▲": "tension",
+    "✎": "dip",
+  };
+  const id =
+    notice.kind === "offer" || notice.kind === "reply"
+      ? "offers"
+      : items[notice.icon];
+  return id ? <SymbolIcon id={id} /> : notice.icon;
+}
+
 /** One corner card. Also used, without buttons, inside the practice. */
 export function NoticeCard({
   notice,
@@ -46,7 +66,7 @@ export function NoticeCard({
     >
       <div className="notice-head">
         <span className="notice-icon" aria-hidden="true">
-          {notice.icon}
+          <NoticeIcon notice={notice} />
         </span>
         <strong>{notice.title}</strong>
       </div>
@@ -199,7 +219,7 @@ export default function AlertCenter({
         {current && (
           <div className="spotlight-body" key={current.id}>
             <span className="spotlight-icon" aria-hidden="true">
-              {current.icon}
+              <NoticeIcon notice={current} />
             </span>
             <p className="eyebrow">{current.title}</p>
             <h2 id="spotlight-headline">

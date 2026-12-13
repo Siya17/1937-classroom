@@ -1,14 +1,20 @@
-import { SymbolIcon } from "./Symbols";
+import { noBenefit, fixedGains } from "@/lib/decision";
+import {
+  DevelopmentOdds,
+  UpgradePreview,
+  NoGainWarning,
+} from "./DecisionPreview";
+import { moveFamily, MoveArt } from "./MoveCard";
+import TreatyPreview from "./TreatyPreview";
+import { ItemValue, SymbolIcon, verbs } from "./Symbols";
 import {
   ACTIONS,
   text,
   copy,
-  costText,
   costs,
   unavailable,
   themeFor,
   countryName,
-  RESOURCE_INFO,
   type Lang,
   type ActionId,
   type Resource,
@@ -30,7 +36,6 @@ import {
   WAR_COST,
   WAR_RESULT,
   allianceCost,
-  crossBloc,
   warOdds,
 } from "@/lib/rules";
 export default function ActionReview({
@@ -109,15 +114,7 @@ export default function ActionReview({
           `If your agents are caught, world tension rises by ${TENSION.spyCaught}.`,
           `工作員が摘発されると、世界の緊張度が${TENSION.spyCaught}上がります。`,
         );
-      if (
-        ["TRADE", "ALLIANCE"].includes(action) &&
-        t &&
-        crossBloc(c.name, t.name)
-      )
-        return copy(
-          "These countries are in different groups, so if they agree, world tension falls by 1.",
-          "この2か国は異なるグループなので、合意すると世界の緊張度が1下がります。",
-        );
+
       return null;
     })(),
     // Diplomatic influence this decision would leave too low for an offer of
@@ -133,15 +130,17 @@ export default function ActionReview({
   return (
     <section
       id={practice ? "practice-review" : "action-review"}
-      className="review-panel panel"
+      className="review-panel panel move-panel"
+      data-move={moveFamily[action]}
       aria-label={L("Review your decision", "行動の確認")}
       tabIndex={-1}
     >
+      <MoveArt action={a} country={c} round={s.round} />
       <div className="panel-body">
         <div className="section-heading">
           <h2>
-            <SymbolIcon id={action} /> {L("Preview", "予想")} ·{" "}
-            {text(lang, a.title)}
+            <SymbolIcon id={action} /> {text(lang, verbs[action])}
+            <span className="em-sr"> {text(lang, a.title)}</span>
           </h2>
           {onClose && (
             <button onClick={onClose}>
@@ -179,61 +178,72 @@ export default function ActionReview({
           </label>
         )}
         <div className="outcome-box">
-          {t && (action === "TRADE" || action === "ALLIANCE") && (
-            <div className="preview-gains">
-              <span>{L("If agreed", "成立時")}</span>
-              <span>
-                <SymbolIcon id="dip" /> −
-                {action === "TRADE" ? TRADE_COST : allianceCost(c.name, t.name)}
-              </span>
-              <span>
-                <SymbolIcon id={action === "TRADE" ? "econ" : "pol"} /> +
-                {Math.min(
-                  action === "TRADE" && !c.master
-                    ? 1 + activeEffects(s, c.name, "STRAIT").length
-                    : 1,
-                  15 - c[action === "TRADE" ? "econ" : "pol"],
-                )}
-              </span>
-              {crossBloc(c.name, t.name) && (
-                <span>
-                  <SymbolIcon id="tension" /> {s.tension} →{" "}
-                  {Math.max(
-                    0,
-                    s.tension +
-                      (action === "TRADE"
-                        ? TENSION.tradeAcrossGroups
-                        : TENSION.allianceAcrossGroups),
+          {action === "TRADE" || action === "ALLIANCE" ? (
+            t ? (
+              <>
+                <TreatyPreview
+                  kind={action}
+                  state={s}
+                  from={c}
+                  to={t}
+                  lang={lang}
+                />
+                <p>
+                  <SymbolIcon id="lock" />{" "}
+                  {L(
+                    "Sending holds one action. It returns if declined, cancelled or expired.",
+                    "送信で1行動を確保。拒否・取消・期限切れで戻ります。",
                   )}
-                </span>
+                </p>
+              </>
+            ) : (
+              <p>{text(lang, a.result)}</p>
+            )
+          ) : (
+            <>
+              <strong>{L("Your team · 1 action", "自国 · 1行動")}</strong>
+              {build || fixedGains(c, action) ? (
+                <>
+                  <UpgradePreview lang={lang} action={action} country={c} />
+                  <DevelopmentOdds lang={lang} action={action} country={c} />
+                </>
+              ) : (
+                <>
+                  <div className="preview-gains">
+                    {Object.entries(costs(action, c, t)).map(([key, n]) => (
+                      <ItemValue
+                        display="label"
+                        key={key}
+                        id={key as Resource}
+                        lang={lang}
+                        change={-n}
+                      >
+                        −{n}
+                      </ItemValue>
+                    ))}
+                  </div>
+                  <p>
+                    {action === "SPECIAL"
+                      ? text(
+                          lang,
+                          copy(
+                            INITIAL_COUNTRIES.find((d) => d.name_en === c.name)!
+                              .special_desc_en,
+                            INITIAL_COUNTRIES.find((d) => d.name_en === c.name)!
+                              .special_desc_ja,
+                          ),
+                        )
+                      : text(lang, a.result)}
+                  </p>
+                </>
               )}
-            </div>
+            </>
           )}
-          <h3>{L("Cost", "消費")}</h3>
-          <p>{costText(action, c, lang, t)}</p>
-          <h3>{L("Effect", "効果")}</h3>
-          <p>
-            {action === "SPECIAL"
-              ? text(
-                  lang,
-                  copy(
-                    INITIAL_COUNTRIES.find((d) => d.name_en === c.name)!
-                      .special_desc_en,
-                    INITIAL_COUNTRIES.find((d) => d.name_en === c.name)!
-                      .special_desc_ja,
-                  ),
-                )
-              : text(lang, a.result)}
-          </p>
-          {build && (
+          {tensionNote && (
             <p>
-              {L(
-                `${(11 - build.threshold) * 10}% chance to gain 2; otherwise gain 1.`,
-                `${(11 - build.threshold) * 10}%で2獲得。それ以外は1獲得。`,
-              )}
+              <SymbolIcon id="tension" /> {text(lang, tensionNote)}
             </p>
           )}
-          {tensionNote && <p>{text(lang, tensionNote)}</p>}
           {odds && (
             <div className="odds">
               <h3>{L("Your chance to win", "勝利の確率")}</h3>
@@ -280,14 +290,7 @@ export default function ActionReview({
               )}
             </div>
           )}
-          {["TRADE", "ALLIANCE"].includes(action) && (
-            <p>
-              {L(
-                "Sending holds 1 of your team actions until they answer. Both teams need enough diplomatic influence when the other team accepts.",
-                "送信すると返答まで1行動が確保されます。承認時に双方とも十分な外交力が必要です。",
-              )}
-            </p>
-          )}
+
           {shortOffer && !["TRADE", "ALLIANCE"].includes(action) && (
             <p className="availability">
               {L(
@@ -315,12 +318,14 @@ export default function ActionReview({
           </details>
         )}
         {t && (
-          <p>
-            {countryName(t.name, lang)}:{" "}
-            {(["econ", "mil", "pol", "dip"] as Resource[])
-              .map((r) => text(lang, RESOURCE_INFO[r]) + " " + t[r])
-              .join(" · ")}
-          </p>
+          <div className="item-line">
+            {countryName(t.name, lang)}{" "}
+            {(["econ", "mil", "pol", "dip"] as const).map((r) => (
+              <ItemValue display="label" key={r} id={r} lang={lang}>
+                {t[r]}
+              </ItemValue>
+            ))}
+          </div>
         )}
         {reason && <p className="availability">{reason}</p>}
         {viewer ? (
@@ -331,6 +336,15 @@ export default function ActionReview({
               "この選択を確定できるのはリーダーだけです。",
             )}
           </p>
+        ) : !reason && noBenefit(c, action) ? (
+          <NoGainWarning
+            key={action}
+            lang={lang}
+            disabled={busy}
+            confirm={() =>
+              onSend({ type: "ORDER", action, confirmNoGain: true })
+            }
+          />
         ) : (
           <button
             className="primary"

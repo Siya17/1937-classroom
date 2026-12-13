@@ -1,3 +1,4 @@
+import { SymbolIcon } from "./Symbols";
 import { tensionZone, TENSION, CALM_MAX, RISING_MAX } from "@/lib/rules";
 import { copy, text, type Lang } from "@/lib/presentation";
 
@@ -43,7 +44,9 @@ export default function TensionMeter({
   return (
     <div className={"tension" + (large ? " tension-large" : "")}>
       <div className="tension-head">
-        <span>{name}</span>
+        <span>
+          <SymbolIcon id="tension" /> {name}
+        </span>
         <strong>
           {tension} / {TENSION.max}
         </strong>

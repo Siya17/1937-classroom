@@ -123,8 +123,31 @@ export function worldEventEffect(
         e.command?.type === "START" &&
         e.category === "EVENT",
     ),
-    change = started.at(-1)?.changes?.find((c) => c.country === country);
-  return change ? changeLines(change.before, change.after, lang) : [];
+    latest = started.at(-1);
+  if (!started.some((e) => e.worldDraw)) {
+    const change = latest?.changes?.find((c) => c.country === country);
+    return change ? changeLines(change.before, change.after, lang) : [];
+  }
+  return started.flatMap((e) => {
+    const change = e.changes?.find((c) => c.country === country);
+    const lines = change ? changeLines(change.before, change.after, lang) : [];
+    return e.ongoingPenalty
+      ? lines.map(
+          (line) => (lang === "ja" ? "全面戦争 · " : "General war · ") + line,
+        )
+      : lines;
+  });
+}
+export function worldTensionChange(s: State, lang: Lang) {
+  const t = s.events.find((e) => e.round === s.round && e.worldDraw)?.tension;
+  return t
+    ? [
+        (lang === "ja" ? "世界の緊張度 " : "World tension ") +
+          t.before +
+          " → " +
+          t.after,
+      ]
+    : [];
 }
 /** The round's world event, as it reached this country. */
 function roundStart(s: State, country: string, lang: Lang): Notice[] {
@@ -165,6 +188,7 @@ function roundStart(s: State, country: string, lang: Lang): Notice[] {
           `Your team has ${ORDERS_PER_ROUND} actions this round. Talk to other teams, then decide.`,
           `このラウンドのチームの行動は${ORDERS_PER_ROUND}回です。他のチームと話してから決めましょう。`,
         ),
+        ...worldTensionChange(s, lang),
         ...(final
           ? [
               s.generalWar
@@ -311,8 +335,12 @@ export function getNotices(s: State, country: string, lang: Lang): Notice[] {
           spotlight: false,
           title: L("Country update", "自国への連絡"),
           message: L(
-            "Your country was sabotaged. Nobody has been told who did it.",
-            "自国が破壊工作を受けました。誰の仕業かは公表されていません。",
+            lines.length
+              ? "Your country was sabotaged. Nobody has been told who did it."
+              : "Sabotage hit an empty resource. No loss.",
+            lines.length
+              ? "自国が破壊工作を受けました。誰の仕業かは公表されていません。"
+              : "対象の資源はすでに0で、損失はありません。",
           ),
           lines,
         },
@@ -791,7 +819,7 @@ export function projectorNotices(
     cards.push({ kind: "event", ...n, spotlight: true, sequence: e.sequence });
   for (const e of fresh) {
     // The round's world event: the start's first event without a kind. An oil
-    // find, logged just before it, has a kind of its own.
+    // find, logged separately, has a kind of its own.
     if (
       e.category === "EVENT" &&
       e.command?.type === "START" &&

@@ -1,4 +1,5 @@
 "use client";
+import { SymbolIcon } from "./Symbols";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Image from "next/image";
@@ -71,6 +72,7 @@ export default function TeacherControls({
   refresh: () => Promise<unknown>;
 }) {
   const router = useRouter();
+  const [resource, setResource] = useState<Resource>("econ");
   const [error, setError] = useState(""),
     [showQr, setShowQr] = useState(false),
     // A roster change or rematch is in flight; stops double clicks.
@@ -202,7 +204,9 @@ export default function TeacherControls({
   return (
     <section className="panel">
       <div className="panel-body">
-        <h2>{L("Teacher controls", "教員の操作")}</h2>
+        <h2>
+          <SymbolIcon id="leader" /> {L("Teacher controls", "教員の操作")}
+        </h2>
         {error && (
           <p role="alert" className="error">
             {error}
@@ -216,7 +220,10 @@ export default function TeacherControls({
             className="progress"
             aria-label={L("Round progress", "ラウンドの進み具合")}
           >
-            <h3>{L("Round progress", "ラウンドの進み具合")}</h3>
+            <h3>
+              <SymbolIcon id="timer" />{" "}
+              {L("Round progress", "ラウンドの進み具合")}
+            </h3>
             <p role="status">
               <strong>
                 {L(
@@ -434,7 +441,12 @@ export default function TeacherControls({
             </label>
             <label>
               {L("Resource or score", "資源または得点")}
-              <select name="resource">
+              <SymbolIcon id={resource} />
+              <select
+                name="resource"
+                value={resource}
+                onChange={(e) => setResource(e.target.value as Resource)}
+              >
                 {(Object.keys(RESOURCE_INFO) as Resource[]).map((r) => (
                   <option key={r} value={r}>
                     {text(lang, RESOURCE_INFO[r])}

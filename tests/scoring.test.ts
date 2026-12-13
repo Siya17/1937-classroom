@@ -46,7 +46,7 @@ test("every country special matches its definition and is bounded", () => {
     const c = s.countries.find((c) => c.name === base.name)!;
     const next = execute(
       s,
-      { type: "ORDER", action: "SPECIAL", round: 1 },
+      { type: "ORDER", action: "SPECIAL", round: 1, confirmNoGain: true },
       c.name,
       false,
       0,

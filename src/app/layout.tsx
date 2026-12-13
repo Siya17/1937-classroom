@@ -7,6 +7,7 @@ import "./globals.css";
 import "./command-room.css";
 import "./cabinet.css";
 import "./empire.css";
+import "./decisions.css";
 export const metadata: Metadata = {
   title: "Can 1937 Go Right?",
   description: "A bilingual classroom game of diplomacy and strategy.",

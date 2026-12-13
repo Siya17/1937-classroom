@@ -1,3 +1,4 @@
+import { SymbolIcon } from "./Symbols";
 import { useState, type CSSProperties } from "react";
 import {
   BLOCS,
@@ -404,7 +405,9 @@ export default function ProjectionBoard({
       </section>
       <section className="panel">
         <div className="panel-body">
-          <h2>{L("Latest developments", "最新の出来事")}</h2>
+          <h2>
+            <SymbolIcon id="world" /> {L("Latest developments", "最新の出来事")}
+          </h2>
           {headlines.length ? (
             <ul className="headlines">
               {headlines.map((e) => (
@@ -433,7 +436,9 @@ export default function ProjectionBoard({
           {!hideStandings && (
             <section className="panel">
               <div className="panel-body">
-                <h2>{L("Standings", "順位")}</h2>
+                <h2>
+                  <SymbolIcon id="vp" /> {L("Standings", "順位")}
+                </h2>
                 <p className="board-sub">
                   {L("Victory points so far", "ここまでの勝利点")}
                 </p>

@@ -296,6 +296,5 @@ test("bilingual server messages follow the chosen language", () => {
   const message = "Incorrect team code / チームコードが違います";
   assert.equal(localizeError(message, "en"), "Incorrect team code");
   assert.equal(localizeError(message, "ja"), "チームコードが違います");
-  assert.equal(localizeError(message, "dual"), message);
   assert.equal(localizeError("Request failed", "ja"), "Request failed");
 });

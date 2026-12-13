@@ -70,10 +70,14 @@ test("lost projection reply, safe retry, bilingual phone layout and a leader han
     const phone = await first.newPage();
     await phone.goto("/dashboard/" + room);
     await expect(phone.locator(".suggestion").first()).toBeVisible();
-    for (const language of ["English", "日本語", "English / 日本語"]) {
+    for (const language of ["日本語", "English"]) {
       const settings = phone.locator(".room-settings");
       if (!(await settings.evaluate((e) => e.hasAttribute("open"))))
         await settings.locator("summary").first().click();
+      await expect(settings.locator("nav button")).toHaveText([
+        "English",
+        "日本語",
+      ]);
       await settings
         .getByRole("button", { name: language, exact: true })
         .click();

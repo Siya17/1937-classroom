@@ -1,4 +1,16 @@
-import { SymbolIcon, verbs } from "./Symbols";
+"use client";
+import { development, fixedGains } from "@/lib/decision";
+import { RollReveal } from "./RollReveal";
+import { moveFamily } from "./MoveCard";
+import { useState } from "react";
+import {
+  changeTone,
+  metricInfo,
+  type Metric,
+  ResourceItem,
+  SymbolIcon,
+  verbs,
+} from "./Symbols";
 import { miniatures } from "@/lib/portrait";
 import { awards, medalTypes } from "@/lib/bulletins";
 import { netChange, tensionLine } from "@/lib/outcome";
@@ -13,6 +25,130 @@ import {
   type Lang,
 } from "@/lib/presentation";
 import type { State } from "@/lib/classroom";
+
+function ResultItems({
+  net,
+  action,
+  tension,
+  estimate,
+  lang,
+  practice,
+  country,
+}: {
+  net: ReturnType<typeof netChange>;
+  action?: string;
+  tension?: { before: number; after: number };
+  estimate?: [number, number];
+  lang: Lang;
+  practice: boolean;
+  country: string;
+}) {
+  const [selected, setSelected] = useState<Metric>();
+  const L = (en: string, ja: string) => text(lang, copy(en, ja));
+  const goal = goals({ name: country });
+  const metrics: { key: Metric; before: number; after: number }[] = [];
+  if (net) {
+    const build = action && development(net.before, action);
+    const gains = action && fixedGains(net.before, action);
+    const order: (keyof typeof RESOURCE_INFO)[] = build
+      ? [build.cost, build.gain]
+      : ["dip", "econ", "mil", "pol", "vp"];
+    for (const key of order) {
+      const before = net.before[key],
+        after = net.after[key];
+      if (
+        before !== after ||
+        build ||
+        (gains && gains.some((g) => g.resource === key)) ||
+        (practice && (key === "econ" || key === "dip"))
+      )
+        metrics.push({ key, before, after });
+    }
+  }
+  if (tension) metrics.push({ key: "tension", ...tension });
+  const title = (key: Metric) => text(lang, metricInfo[key]);
+  return (
+    <>
+      {metrics.length > 0 && (
+        <div className="delta-row">
+          {metrics.map(({ key, before, after }) => {
+            const change = after - before;
+            const tone = changeTone(key, change);
+            return (
+              <button
+                key={key}
+                data-change={tone}
+                type="button"
+                aria-label={title(key) + " " + before + " → " + after}
+                aria-expanded={selected === key}
+                title={title(key)}
+                onClick={() => setSelected(selected === key ? undefined : key)}
+              >
+                <ResourceItem id={key} />
+                <span className="delta-title">{title(key)}</span>
+                <b>
+                  {before} → {after}
+                </b>
+                <small className={tone}>
+                  {change > 0
+                    ? "+" + change
+                    : change < 0
+                      ? "−" + Math.abs(change)
+                      : "±0"}
+                </small>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {selected && (
+        <p className="item-help">
+          <b>{title(selected)}</b> · {text(lang, metricInfo[selected].meaning)}
+        </p>
+      )}
+      {estimate && net && (
+        <details className="estimate-line">
+          <summary>
+            <span>
+              <ResourceItem id={goal.resource} />
+              <span>
+                {title(goal.resource)} {net.after[goal.resource]}
+              </span>
+              <span>
+                · {L("Goal", "目標")} {goal.target}
+              </span>
+              {goal.target === 8 && (
+                <>
+                  <ResourceItem id="mil" />
+                  <span>{title("mil")}</span>
+                  {net.after.mil}/5
+                </>
+              )}
+            </span>
+            <span>
+              <ResourceItem id="vp" />
+              {L("Estimated round points", "ラウンド予想点")}{" "}
+              <b>
+                {estimate[0]} → {estimate[1]}
+              </b>
+            </span>
+          </summary>
+          <p>
+            {L(
+              practice
+                ? "Practice awards no points."
+                : "These points are awarded at round close.",
+              practice
+                ? "練習では得点が加算されません。"
+                : "得点はラウンド終了時に確定します。",
+            )}{" "}
+            {text(lang, goal.primary)}
+          </p>
+        </details>
+      )}
+    </>
+  );
+}
 
 export default function DecisionResult({
   state: s,
@@ -100,18 +236,26 @@ export default function DecisionResult({
     estimate = e.changes?.find(
       (change) => change.country === country,
     )?.estimate;
-  const goal = goals({ name: country });
+
   const detail = (
     <div>
-      <strong>
-        {practice
-          ? L("Practice result", "練習結果")
-          : L("Latest result", "直近の結果")}
-      </strong>
-      <h3>{name}</h3>
+      {practice && action ? (
+        <header className="practice-outcome">
+          <h3>
+            <SymbolIcon id={action.id} /> {text(lang, verbs[action.id])}
+            {partner && " · " + countryName(partner, lang)}
+          </h3>
+          <strong>{L("Practice", "練習")}</strong>
+        </header>
+      ) : (
+        <h3>
+          {action && <SymbolIcon id={action.id} />} {name}
+        </h3>
+      )}
+      <RollReveal event={e} lang={lang} />
       {won.map((m) => (
         <strong key={m.medal}>
-          {L("Medal earned", "メダル獲得")} ·{" "}
+          <SymbolIcon id="medal" /> {L("Medal earned", "メダル獲得")} ·{" "}
           {text(lang, medalTypes[m.medal][0])}
         </strong>
       ))}
@@ -123,70 +267,32 @@ export default function DecisionResult({
           )}
         </p>
       ) : (
-        <>
-          <div className="delta-row">
-            {net &&
-              (["econ", "dip", "mil", "pol", "vp"] as const).map(
-                (r) =>
-                  (net.before[r] !== net.after[r] ||
-                    (practice && (r === "econ" || r === "dip"))) && (
-                    <span key={r}>
-                      {text(lang, RESOURCE_INFO[r])}
-                      <b>
-                        {net.before[r]} → {net.after[r]}
-                      </b>
-                    </span>
-                  ),
-              )}
-            {(tension || practice) && (
-              <span>
-                {L("World tension", "世界の緊張度")}
-                <b>
-                  {e.tension?.before ?? s.tension} →{" "}
-                  {e.tension?.after ?? s.tension}
-                </b>
-              </span>
-            )}
-          </div>
-          {estimate && net && (
-            <>
-              <p>
-                {text(lang, RESOURCE_INFO[goal.resource])}{" "}
-                {net.after[goal.resource]} / {goal.target} ·{" "}
-                {L("Round estimate", "予想点")}{" "}
-                <b>
-                  {estimate[0]} → {estimate[1]}
-                </b>
-              </p>
-              <p>
-                {estimate[1] > estimate[0]
-                  ? L(
-                      "Keep this position until scoring to gain " +
-                        (estimate[1] - estimate[0]) +
-                        " more.",
-                      "得点計算までこの状態を保てば" +
-                        (estimate[1] - estimate[0]) +
-                        "点増えます。",
-                    )
-                  : estimate[1] < estimate[0]
-                    ? L(
-                        "Your estimated round score fell. Check your goal before the next move.",
-                        "予想点が下がりました。次の行動前に目標を確認しましょう。",
-                      )
-                    : L(
-                        "Your estimated round score stayed the same.",
-                        "今回の予想点は変わりません。",
-                      )}
-              </p>
-            </>
-          )}
-        </>
+        <ResultItems
+          lang={lang}
+          practice={practice}
+          country={country}
+          net={net}
+          action={action?.id}
+          estimate={estimate}
+          tension={
+            tension
+              ? e.tension
+              : practice
+                ? { before: s.tension, after: s.tension }
+                : undefined
+          }
+        />
       )}
     </div>
   );
   if (practice || !miniatures)
     return (
-      <section className="decision-result" role="status" key={e.sequence}>
+      <section
+        data-move={action && moveFamily[action.id]}
+        className="decision-result"
+        role="status"
+        key={e.sequence}
+      >
         {detail}
       </section>
     );
@@ -205,7 +311,11 @@ export default function DecisionResult({
       : status ||
         (e.battle ? name : action ? text(lang, verbs[action.id]) : name);
   return (
-    <details key={e.sequence} className="decision-result result-strip">
+    <details
+      key={e.sequence}
+      data-move={action && moveFamily[action.id]}
+      className="decision-result result-strip"
+    >
       <summary>
         <span role="status">
           {e.round !== s.round && (
@@ -214,7 +324,7 @@ export default function DecisionResult({
             </small>
           )}
           <b>
-            {label}
+            {action && <SymbolIcon id={action.id} />} {label}
             {!e.battle && partner && " · " + countryName(partner, lang)}
           </b>
           {pending && !ended && (
@@ -229,7 +339,7 @@ export default function DecisionResult({
               return delta ? (
                 <span key={r} className={delta > 0 ? "rise" : "fall"}>
                   <SymbolIcon id={r} />
-                  <span className="em-sr">{text(lang, RESOURCE_INFO[r])}</span>
+                  <span>{text(lang, RESOURCE_INFO[r])}</span>
                   {delta > 0 ? "+" : ""}
                   {delta}
                 </span>
@@ -238,6 +348,7 @@ export default function DecisionResult({
           {e.tension && (
             <span>
               <SymbolIcon id="tension" />
+              <span>{L("World tension", "世界の緊張度")}</span>
               {e.tension.before} → {e.tension.after}
             </span>
           )}

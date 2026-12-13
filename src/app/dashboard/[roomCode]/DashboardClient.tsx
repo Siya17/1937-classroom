@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api, ServerError } from "@/lib/client";
 import { useLanguage, usePreference } from "@/lib/preferences";
+import LanguagePicker from "@/components/classroom/LanguagePicker";
 import {
   PHASE_NAMES,
   heldActions,
@@ -21,6 +22,7 @@ import {
   friendlyError,
   goals,
   readable,
+  type Copy,
   type Lang,
   type ActionId,
 } from "@/lib/presentation";
@@ -29,6 +31,7 @@ import {
   getTeacherNotices,
   timeWarnings,
   worldEventEffect,
+  worldTensionChange,
   type Notice,
 } from "@/lib/notifications";
 import { describeOutcome } from "@/lib/outcome";
@@ -47,6 +50,7 @@ import ProjectionSpotlight from "@/components/classroom/ProjectionSpotlight";
 import HowToPlay from "@/components/classroom/HowToPlay";
 import TensionMeter from "@/components/classroom/TensionMeter";
 import { roundProgress } from "@/lib/progress";
+import { RollReveal, actionRoll } from "@/components/classroom/RollReveal";
 import DecisionResult from "@/components/classroom/DecisionResult";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
 import TeacherControls, {
@@ -145,7 +149,7 @@ function ActionDots({
 }
 export default function DashboardClient({ roomCode }: { roomCode: string }) {
   const [view, setView] = useState<RoomView | null>(null),
-    [error, setError] = useState(""),
+    [errorMessage, setError] = useState<string | Copy>(""),
     [connected, setConnected] = useState(false),
     [now, setNow] = useState(0),
     [offset, setOffset] = useState(0),
@@ -162,6 +166,11 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     [howTo, setHowTo] = useState(false),
     [tourAgain, setTourAgain] = useState(false),
     [tourOnScreen, setTourOnScreen] = useState(false);
+  const [rollQueue, setRollQueue] = useState<Event[]>([]);
+  const dismissRoll = useCallback(
+    () => setRollQueue((queue) => queue.slice(1)),
+    [],
+  );
   const sending = useRef(false);
   const projecting = useRef(false);
   const [restoreCount, setRestoreCount] = useState(0);
@@ -224,6 +233,8 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
   }, [seen]);
   // The view on screen, readable from async code without re-creating callbacks.
   const viewRef = useRef<RoomView | null>(null);
+  const error =
+    typeof errorMessage === "string" ? errorMessage : text(lang, errorMessage);
   const L = (en: string, ja: string) => text(lang, copy(en, ja));
   // Projection view survives a reload of the teacher's browser tab.
   useEffect(() => {
@@ -277,11 +288,17 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
         leads(held) !== leads(next)
       )
         setError(
-          "Leader changed. Review your choice again. / リーダーが交代しました。行動をもう一度確認してください。",
+          copy(
+            "Leader changed. Review your choice again.",
+            "リーダーが交代しました。行動をもう一度確認してください。",
+          ),
         );
       if (!moved && actionRef.current && held.state.round !== next.state.round)
         setError(
-          "A new round started. Review your choices again. / 新しいラウンドです。行動を確認してください。",
+          copy(
+            "A new round started. Review your choices again.",
+            "新しいラウンドです。行動を確認してください。",
+          ),
         );
       setAction(null);
       setTarget("");
@@ -298,6 +315,29 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
         held.state.phase !== next.state.phase
       )
         requestAnimationFrame(() => window.scrollTo(0, 0));
+    }
+    // Only animate new, visible decisions for this team. A restored history
+    // (including a retried command) must not replay an old roll.
+    if (
+      !held ||
+      moved ||
+      held.gameId !== next.gameId ||
+      held.state.round !== next.state.round ||
+      next.state.phase !== "RUNNING"
+    ) {
+      setRollQueue([]);
+    } else if (next.country) {
+      const last = held.state.events.at(-1)?.sequence ?? 0;
+      const fresh = next.state.events.filter(
+        (e) =>
+          e.sequence > last &&
+          actionRoll(e) &&
+          (e.actor === next.country ||
+            e.battle?.defender === next.country ||
+            (e.kind === "SPY_CAUGHT" &&
+              e.changes?.some((change) => change.country === next.country))),
+      );
+      if (fresh.length) setRollQueue((q) => q.concat(fresh));
     }
     viewRef.current = next;
     setView(next);
@@ -433,7 +473,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
   async function send(command: Command, retryId?: string) {
     if (practice) {
       setError(
-        L(
+        copy(
           "Close practice before making a real decision.",
           "本番の行動をするには練習を閉じてください。",
         ),
@@ -442,7 +482,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     }
     if (pending && !retryId) {
       setError(
-        L(
+        copy(
           "Resolve your pending request first.",
           "保留中の操作を先に確認してください。",
         ),
@@ -739,7 +779,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           "command-room projected" +
           (miniatures && open ? " atlas-projection" : "")
         }
-        lang={lang === "ja" ? "ja" : "en"}
+        lang={lang}
       >
         <header className="command-header">
           <div>
@@ -800,7 +840,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                   className={timerClass}
                   aria-label={L("Time remaining", "残り時間")}
                 >
-                  {clock}
+                  <SymbolIcon id="timer" /> {clock}
                 </p>
                 {miniatures && (
                   <b className="map-tension">
@@ -946,8 +986,19 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     <main
       data-language={lang}
       className={"command-room" + (empire ? " empire" : "")}
-      lang={lang === "ja" ? "ja" : "en"}
+      lang={lang}
     >
+      {c && rollQueue[0] && (
+        <aside className="live-roll">
+          <RollReveal
+            key={rollQueue[0].sequence}
+            event={rollQueue[0]}
+            animate
+            lang={lang}
+            onClose={dismissRoll}
+          />
+        </aside>
+      )}
       <header className="command-header">
         <div>
           {empire && <h2 className="empire-room">{view.title}</h2>}
@@ -987,7 +1038,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 className={timerClass}
                 aria-label={L("Time remaining", "残り時間")}
               >
-                {clock}
+                <SymbolIcon id="timer" /> {clock}
               </div>
             )}
             {c && open ? (
@@ -1117,21 +1168,27 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
         >
           <div>
             <span className="eyebrow">
-              {L("World event", "世界の出来事")} · {L("Round", "ラウンド")}{" "}
-              {s.round}
+              <SymbolIcon id="world" /> {L("World event", "世界の出来事")} ·{" "}
+              {L("Round", "ラウンド")} {s.round}
             </span>
-            <h2 className="event-name">
-              {lang !== "ja" && <span lang="en">{event.name_en}</span>}
-              {lang !== "en" && (
-                <span className="translation" lang="ja">
-                  {event.name_ja}
-                </span>
-              )}
-            </h2>
+            <h2 className="event-name">{L(event.name_en, event.name_ja)}</h2>
           </div>
           <details open={!empire}>
             <summary>{L("Effects", "効果")}</summary>
             <p className="event-desc">{worldEvent}</p>
+            {s.usedEvents && (
+              <p>
+                {L(
+                  "One shared event per round. All 10 appear before the deck resets.",
+                  "毎回、全チーム共通の出来事を1枚引きます。全10枚が出るまで重複しません。",
+                )}
+              </p>
+            )}
+            {worldTensionChange(s, lang).map((line) => (
+              <p key={line}>
+                <SymbolIcon id="tension" /> {line}
+              </p>
+            ))}
             {c && (
               <p className="event-effect">
                 <strong>{L("Your country", "自国")}:</strong>{" "}
@@ -1162,6 +1219,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
               {s.phase === "PAUSED" ? L("Paused", "一時停止") : clock}
             </strong>
             <span>
+              {!viewer && <SymbolIcon id="leader" />}{" "}
               {viewer ? L("Teammate", "メンバー") : L("Leader", "リーダー")}
             </span>
             {empire ? (
@@ -1182,35 +1240,34 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
             )}
           </div>
         )}
-        {[
-          ...(c
-            ? [
-                ["decisions", copy("Decisions", "行動")],
-                ["diplomacy", copy("Diplomacy", "外交")],
-              ]
-            : []),
-          ["world", copy("World", "情勢")],
-          ["help", copy("Help", "ヘルプ")],
-          ...(view.teacher
-            ? [["teacher", copy("Teacher controls", "教員の操作")]]
-            : []),
-        ].map(([key, label]) => (
+        {(
+          [
+            ...(c
+              ? [
+                  ["decisions", copy("Decisions", "行動"), "goal"] as const,
+                  ["diplomacy", copy("Diplomacy", "外交"), "offers"] as const,
+                ]
+              : []),
+            ["world", copy("World", "情勢"), "world"] as const,
+            ["help", copy("Help", "ヘルプ"), "help"] as const,
+            ...(view.teacher
+              ? [
+                  [
+                    "teacher",
+                    copy("Teacher controls", "教員の操作"),
+                    "leader",
+                  ] as const,
+                ]
+              : []),
+          ] as const
+        ).map(([key, label, icon]) => (
           <button
-            key={key as string}
+            key={key}
             aria-pressed={tab === key}
             data-tour={key === "diplomacy" ? "diplomacy" : undefined}
-            onClick={() => navigate(key as string)}
+            onClick={() => navigate(key)}
           >
-            {lang === "dual" ? (
-              <span>
-                {(label as { en: string }).en}
-                <span lang="ja" className="translation">
-                  {(label as { ja: string }).ja}
-                </span>
-              </span>
-            ) : (
-              text(lang, label as { en: string; ja: string })
-            )}
+            <SymbolIcon id={icon} /> {text(lang, label)}
             {key === "diplomacy" && offers.length > 0 && (
               <span className="badge">{offers.length}</span>
             )}
@@ -1422,22 +1479,24 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 )}
                 {open && lastSummary && (
                   <details className="team-briefing">
-                    <summary>{L("Last round", "前のラウンド")}</summary>
+                    <summary>
+                      <SymbolIcon id="vp" /> {L("Last round", "前のラウンド")}
+                    </summary>
                     <RoundRecap state={s} country={c.name} lang={lang} />
                   </details>
                 )}
                 {open && (
                   <details className="team-briefing">
-                    <summary>{L("Class medals", "クラスのメダル")}</summary>
+                    <summary>
+                      <SymbolIcon id="medal" /> {L("Medals", "メダル")}
+                    </summary>
                     <Honours state={s} lang={lang} />
                   </details>
                 )}
                 <details className="team-briefing">
                   <summary>
-                    {L(
-                      "Country briefing and special power",
-                      "国の概要・特殊能力",
-                    )}
+                    <SymbolIcon id="SPECIAL" />{" "}
+                    {L("Briefing & power", "国の概要・特殊能力")}
                   </summary>
                   <CountryDossier
                     country={c}
@@ -1522,21 +1581,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       <details className="room-settings">
         <summary>{L("Classroom settings", "教室の設定")}</summary>
         <div className="utility-bar">
-          <nav aria-label={L("Language", "言語")}>
-            {(["dual", "en", "ja"] as Lang[]).map((l) => (
-              <button
-                key={l}
-                aria-pressed={lang === l}
-                onClick={() => setLang(l)}
-              >
-                {l === "dual"
-                  ? "English / 日本語"
-                  : l === "en"
-                    ? "English"
-                    : "日本語"}
-              </button>
-            ))}
-          </nav>
+          <LanguagePicker lang={lang} onChange={setLang} />
           <span className={connected ? "connected" : "error"} role="status">
             {connected
               ? L("Connected to your classroom", "教室に接続済み")

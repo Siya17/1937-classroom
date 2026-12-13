@@ -43,7 +43,7 @@ A typical class plays about ten countries in a single room. Use that setup for t
 
 ## How to tell whether it improved
 
-- A new team can scan in, tell how many orders it has, and open a decision on a phone without going through the full briefing. Check English, Japanese, and bilingual views, including keyboard navigation.
+- A new team can scan in, tell how many orders it has, and open a decision on a phone without going through the full briefing. Check English and Japanese separately, including keyboard navigation.
 - A third team cannot see an unaccepted treaty in the world feed. When a treaty is unaffordable, its participants can tell why without guessing.
 - Students can explain the difference between points earned during play, the round-close award, and their total. The preview agrees with the closing calculation for the same game state.
 - In a room with roughly ten country teams, the teacher can move from joining through the round to discussion on the same projection screen. Students have time to find partners, read offers, and make decisions, and the standings stay readable for all teams. Check this with a teacher and first-time students.

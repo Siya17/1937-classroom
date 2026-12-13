@@ -56,7 +56,7 @@ test("development sites require an actual increase and keep their first unlock",
     const order = { type: "ORDER", action: "BUILD_" + key.toUpperCase() };
     const capped = structuredClone(s);
     get(capped, "UK")[key] = 15;
-    const held = act(capped, order, "UK");
+    const held = act(capped, { ...order, confirmNoGain: true }, "UK");
     assert.ok(!citySites(held, get(held, "UK")).has(key));
     s = act(s, order, "UK");
     const seq = citySites(s, get(s, "UK")).get(key);

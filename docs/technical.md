@@ -56,6 +56,8 @@ Occupied teams can rebuild, resist or trade. Every team earns survival VP; indep
 - **Distinct special powers.** France (Maginot) and Czech (Fortify) raise defence until the end of next round; China gets +3 defence and regains independence at once if occupied (the only special usable while occupied); Poland +3 Military for 1 Economy; Spain lifts every resource below 3 to 3; Italy +3 Political power; Japan's next attack this round ignores the defender's allied support; Turkey gains 1 Economy on every accepted trade for the rest of the round. Active effects are stored in `state.effects` and shown in the country dossier and in the attack odds.
 - **Secret sabotage.** A successful spy is not named: other teams see "UK suffered sabotage (−1 Economy)" and the spy's own resource changes are hidden from the event log; the target gets a notice. A failed spy is public ("Germany's agents were caught in UK") and raises tension by 1. Resource tables are public, so a careful student can still infer who paid for the action.
 - **Upgrade in place.** The saved state's `rulesVersion` became `classroom-v3`. Games saved under v2 are upgraded with defaults (tension 3, no effects) the next time they are read or changed, so they continue under the new rules from that moment. Finish or archive running games before deploying this version. No database migration is needed.
+- **Shared events.** New lobbies start with an empty `usedEvents` list. Under the room lock, each round start samples one unused code uniformly. After the tenth event, all codes become eligible again. Rooms already running without this field keep independent draws. The history stores the code and eligible count in `worldDraw`. Oil has a separate recipient entry. An ongoing penalty records only the changes after the event.
+- **Decision review.** `src/lib/decision.ts` supplies capped gains and payment rules to previews and resolution. A rejected `NO_GAIN` command leaves the room unchanged. A new request with `confirmNoGain` can proceed only if the full cost is still available. Only new visible action rolls animate. The history and skip control reuse the stored draws.
 - **Practice** runs one decision in an isolated non-final round with a simulated trade partner from another political group. Only a completion flag is saved.
 
 ## Persistence and trust boundary
@@ -116,7 +118,7 @@ Archive retains results. Permanent deletion requires typing the room code and re
 
 ## Learning interface and tutorial sources
 
-The UI uses locally bundled Source Serif 4, Source Sans 3, Noto Serif JP and Noto Sans JP. English, Japanese and bilingual displays are selectable. Language, sound and notice preferences are stored in the browser.
+The UI uses locally bundled Source Serif 4, Source Sans 3, Noto Serif JP and Noto Sans JP. Each device displays English or Japanese. English is the default, including for devices that previously displayed both languages. Language, sound and notice preferences are stored in the browser.
 
 - **Joining.** Illustrated cards show each country's strength, goal and remaining seats. Names are visible to teammates and the teacher.
 - **Short briefing.** "Your country in 30 seconds": who you are, how you score (with a progress bar) and your special power, on three cards. The longer explanations fold underneath.

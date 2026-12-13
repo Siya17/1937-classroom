@@ -1,3 +1,5 @@
+import { actionRoll, RollReveal } from "./RollReveal";
+import { SymbolIcon, ItemValue } from "./Symbols";
 import { useState } from "react";
 import { allies, type State } from "@/lib/classroom";
 import { isNoise } from "@/lib/board";
@@ -62,6 +64,7 @@ export default function WorldSituation({
   standingsOnly?: boolean;
 }) {
   const [limit, setLimit] = useState(12);
+  const [legend, setLegend] = useState<Resource>();
   const [filter, setFilter] = useState("ALL"),
     L = (en: string, ja: string) => text(lang, copy(en, ja)),
     sorted = [...s.countries].sort((a, b) => b.vp - a.vp);
@@ -88,6 +91,7 @@ export default function WorldSituation({
       <section className="panel">
         <div className="panel-body tablewrap">
           <h2>
+            <SymbolIcon id={standingsOnly ? "vp" : "world"} />{" "}
             {standingsOnly
               ? L("Standings", "順位表")
               : L("World situation", "世界の状況")}
@@ -99,10 +103,27 @@ export default function WorldSituation({
               lang={lang}
             />
           )}
-          <table className={standingsOnly ? "scores-table" : undefined}>
+          <table className={standingsOnly ? "scores-table" : "world-table"}>
+            {!standingsOnly && legend && (
+              <caption>
+                <SymbolIcon id={legend} />{" "}
+                <strong>{text(lang, RESOURCE_INFO[legend])}</strong>
+                {" · "}
+                {text(lang, RESOURCE_INFO[legend].meaning)}
+              </caption>
+            )}
             <thead>
               <tr>
-                <th>{L("Place", "順位")}</th>
+                <th>
+                  {standingsOnly ? (
+                    L("Place", "順位")
+                  ) : (
+                    <>
+                      <span aria-hidden="true">#</span>
+                      <span className="em-sr">{L("Place", "順位")}</span>
+                    </>
+                  )}
+                </th>
                 <th>{L("Country", "国")}</th>
                 {standingsOnly && summary && (
                   <th>
@@ -114,9 +135,25 @@ export default function WorldSituation({
                 )}
                 {columns.map((r) => (
                   <th key={r}>
-                    {standingsOnly
-                      ? L("Total", "合計")
-                      : text(lang, RESOURCE_INFO[r])}
+                    {standingsOnly ? (
+                      <>
+                        <SymbolIcon id="vp" /> {L("Total", "合計")}
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="item-value"
+                        title={text(lang, RESOURCE_INFO[r])}
+                        aria-label={text(lang, RESOURCE_INFO[r])}
+                        aria-pressed={legend === r}
+                        onClick={() => setLegend(legend === r ? undefined : r)}
+                      >
+                        <SymbolIcon id={r} />
+                        <span className="world-label">
+                          {text(lang, RESOURCE_INFO[r])}
+                        </span>
+                      </button>
+                    )}
                   </th>
                 ))}
               </tr>
@@ -162,7 +199,10 @@ export default function WorldSituation({
       {!standingsOnly && (
         <section className="panel">
           <div className="panel-body">
-            <h2>{L("Dispatch history", "これまでの連絡")}</h2>
+            <h2>
+              <SymbolIcon id="offers" />{" "}
+              {L("Dispatch history", "これまでの連絡")}
+            </h2>
             <label>
               {L("Show developments", "表示する出来事")}
               <select
@@ -191,16 +231,20 @@ export default function WorldSituation({
                       {countryName(change.country, lang)}:{" "}
                       {(Object.keys(RESOURCE_INFO) as Resource[])
                         .filter((r) => change.before[r] !== change.after[r])
-                        .map(
-                          (r) =>
-                            text(lang, RESOURCE_INFO[r]) +
-                            " " +
-                            (change.after[r] - change.before[r] > 0
-                              ? "+"
-                              : "") +
-                            (change.after[r] - change.before[r]),
-                        )
-                        .join(" · ")}
+                        .map((r) => {
+                          const delta = change.after[r] - change.before[r];
+                          return (
+                            <ItemValue
+                              id={r}
+                              lang={lang}
+                              key={r}
+                              change={delta}
+                            >
+                              {delta > 0 ? "+" : ""}
+                              {delta}
+                            </ItemValue>
+                          );
+                        })}
                       {change.before.master !== change.after.master
                         ? " · " +
                           (change.after.master
@@ -211,16 +255,24 @@ export default function WorldSituation({
                   ))}
                   {e.tension && (
                     <p>
+                      <SymbolIcon id="tension" />{" "}
                       {L("World tension", "世界の緊張度")}: {e.tension.before} →{" "}
                       {e.tension.after}
                     </p>
                   )}
-                  {e.draws.length > 0 && (
+                  {e.worldDraw && (
+                    <p>
+                      <SymbolIcon id="world" />{" "}
+                      {L("Chance at draw", "抽選時の確率")} 1 /{" "}
+                      {e.worldDraw.choices}
+                    </p>
+                  )}
+                  {actionRoll(e) && (
                     <details>
                       <summary>
                         {L("See die results", "サイコロの結果を見る")}
                       </summary>
-                      <p>{e.draws.join(" · ")}</p>
+                      <RollReveal event={e} lang={lang} />
                     </details>
                   )}
                 </article>

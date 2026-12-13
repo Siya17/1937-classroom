@@ -1,3 +1,4 @@
+import { SymbolIcon } from "./Symbols";
 import { useState } from "react";
 import { api } from "@/lib/client";
 import type { RoomView } from "@/lib/view";
@@ -68,6 +69,7 @@ export default function TeamRoles({
             : "")
         ) : (
           <>
+            {leads(view) && <SymbolIcon id="leader" />}{" "}
             {leads(view) ? L("Leader", "リーダー") : L("Teammate", "メンバー")}{" "}
             · {students.filter((d) => d.id === view.deviceId).map(label)} ·{" "}
             {canAssign ? L("Transfer", "交代") : L("Team", "チーム")}
@@ -150,7 +152,12 @@ export default function TeamRoles({
                 return (
                   <div className="seat-row" key={d.id}>
                     <span>
-                      {label(d)} {d.leader && L("· Leader", "・リーダー")}{" "}
+                      {label(d)}{" "}
+                      {d.leader && (
+                        <>
+                          <SymbolIcon id="leader" /> {L("Leader", "リーダー")}
+                        </>
+                      )}{" "}
                       {lobby && d.practiceDone && L("✓ Ready", "✓ 練習済み")}
                     </span>
                     {canAssign && !d.leader && (

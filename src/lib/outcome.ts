@@ -1,3 +1,4 @@
+import { fixedGains } from "./decision";
 import type { Command, Country, Event, Proposal } from "./classroom";
 import { INITIAL_COUNTRIES } from "./gameEngine";
 import { BUILD_RULES, WAR_RESULT } from "./rules";
@@ -291,7 +292,12 @@ export function describeOutcome(
               ": " +
               changeLines(lost.before, lost.after, lang).join(" · "),
           ]
-        : []),
+        : [
+            L(
+              "The selected resource was already at zero. No loss.",
+              "対象の資源はすでに0で、損失はありません。",
+            ),
+          ]),
       L(
         "The class sees what happened to the target, but not who did it.",
         "クラスには被害だけが伝わり、誰の仕業かは伝わりません。",
@@ -310,7 +316,9 @@ export function describeOutcome(
         `特殊能力を使用：${d?.special_title_ja ?? ""}`,
       ),
       [
-        ...(d ? [text(lang, copy(d.special_desc_en, d.special_desc_ja))] : []),
+        ...(d && mine && !fixedGains(mine.before, "SPECIAL")
+          ? [text(lang, copy(d.special_desc_en, d.special_desc_ja))]
+          : []),
         ...myLines,
       ],
     );

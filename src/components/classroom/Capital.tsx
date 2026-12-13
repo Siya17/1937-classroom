@@ -11,7 +11,7 @@ import {
   type Resource,
 } from "@/lib/presentation";
 import { portrait } from "@/lib/portrait";
-import { SymbolIcon } from "./Symbols";
+import { metricInfo, type Metric, ResourceItem, SymbolIcon } from "./Symbols";
 
 const lots: Record<Site, [number, string, string]> = {
   econ: [3, "Factory", "工場"],
@@ -25,43 +25,37 @@ const lots: Record<Site, [number, string, string]> = {
 export function Stats({
   country: c,
   lang,
-  practice = false,
+  tensionValue,
 }: {
   country: Country;
   lang: Lang;
-  practice?: boolean;
+  tensionValue?: number;
 }) {
-  const [tip, setTip] = useState<Resource>();
+  const [tip, setTip] = useState<Metric>();
+  const withTension = tensionValue !== undefined;
+  const keys: Metric[] = Object.keys(RESOURCE_INFO) as Resource[];
+  if (withTension) keys.push("tension");
   return (
-    <div className={"empire-stats" + (practice ? " learning" : "")}>
-      {(Object.keys(RESOURCE_INFO) as Resource[]).map((k) => (
-        <button
-          key={k}
-          aria-label={text(lang, RESOURCE_INFO[k]) + " " + c[k]}
-          aria-expanded={tip === k}
-          onClick={() => setTip(tip === k ? undefined : k)}
-        >
-          <SymbolIcon id={k} />
-          <b>{c[k]}</b>
-          {practice && (
-            <small>
-              {lang === "dual" ? (
-                <>
-                  {RESOURCE_INFO[k].en}
-                  <br />
-                  {RESOURCE_INFO[k].ja}
-                </>
-              ) : (
-                text(lang, RESOURCE_INFO[k])
-              )}
-            </small>
-          )}
-        </button>
-      ))}
+    <div className={"empire-stats" + (withTension ? " learning" : "")}>
+      {keys.map((k) => {
+        const value = k === "tension" ? tensionValue : c[k];
+        return (
+          <button
+            key={k}
+            aria-label={text(lang, metricInfo[k]) + " " + value}
+            aria-expanded={tip === k}
+            onClick={() => setTip(tip === k ? undefined : k)}
+          >
+            <ResourceItem id={k} />
+            <b>{value}</b>
+            <small>{text(lang, metricInfo[k])}</small>
+          </button>
+        );
+      })}
       {tip && (
         <aside>
-          <strong>{text(lang, RESOURCE_INFO[tip])}</strong> ·{" "}
-          {text(lang, RESOURCE_INFO[tip].meaning)}
+          <strong>{text(lang, metricInfo[tip])}</strong> ·{" "}
+          {text(lang, metricInfo[tip].meaning)}
         </aside>
       )}
     </div>
@@ -89,7 +83,7 @@ export default function Capital({
       <button
         type="button"
         className="skyline"
-        style={{ ...portrait(c.name), backgroundSize: "100% 100%" }}
+        style={portrait(c.name)}
         data-life={c.econ >= 9 ? "busy" : c.econ >= 8 ? "steady" : "quiet"}
         aria-label={L("City", "都市") + " · " + desc}
         aria-expanded={info}
@@ -123,7 +117,7 @@ export default function Capital({
           )}
         </aside>
       )}
-      <Stats country={c} lang={lang} />
+      <Stats country={c} lang={lang} tensionValue={s.tension} />
       <details className="em-goal">
         <summary>
           <span>
@@ -137,7 +131,7 @@ export default function Capital({
             )}
           </span>
           <span>
-            {L("Estimate", "予想")} +{projectedRoundScore(c, s)}{" "}
+            {L("Round estimate", "ラウンド予想")} +{projectedRoundScore(c, s)}{" "}
             <SymbolIcon id="vp" />
           </span>
         </summary>

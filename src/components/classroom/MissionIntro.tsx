@@ -1,3 +1,4 @@
+import { SymbolIcon } from "./Symbols";
 import Image from "next/image";
 import { text, copy, type Lang } from "@/lib/presentation";
 export default function MissionIntro({
@@ -24,13 +25,9 @@ export default function MissionIntro({
       <div className="mission-copy">
         <p className="eyebrow">1937 · {L("Your mission", "あなたの任務")}</p>
         <h1>
-          {lang !== "ja" && (
-            <span lang="en">Lead your country. Shape the next round.</span>
-          )}
-          {lang !== "en" && (
-            <span className="translation" lang="ja">
-              国を導き、次のラウンドを動かす。
-            </span>
+          {L(
+            "Lead your country. Shape the next round.",
+            "国を導き、次のラウンドを動かす。",
           )}
         </h1>
         <p>
@@ -41,27 +38,31 @@ export default function MissionIntro({
         </p>
         <ol className="mission-steps">
           <li>
+            <SymbolIcon id="goal" />{" "}
             {L(
-              "Read your country’s goals. Different countries earn bonus points in different ways.",
-              "国の目標を読む。国によって追加点の条件が異なります。",
+              "Reach your country’s goals for bonus points.",
+              "国の目標を達成して追加点を獲得。",
             )}
           </li>
           <li>
+            <SymbolIcon id="ALLIANCE" />{" "}
             {L(
-              "Negotiate face to face. Trade and alliances need both teams to agree.",
-              "対面で交渉する。貿易と同盟には双方の合意が必要です。",
+              "Talk face to face. Both teams must agree to trade or ally.",
+              "対面で交渉。貿易と同盟には双方の合意が必要です。",
             )}
           </li>
           <li>
+            <SymbolIcon id="leader" />{" "}
             {L(
-              "Choose two actions as a team. Only your leader confirms.",
-              "各ラウンドで2行動まで選べます。リーダーが確定します。",
+              "Choose up to two actions per round. Your leader confirms.",
+              "毎ラウンド2行動まで選び、リーダーが確定します。",
             )}
           </li>
           <li>
+            <SymbolIcon id="peace" />{" "}
             {L(
-              "Score the most points for your country. As a class, prevent general war.",
-              "自国の勝利点で首位を目指し、クラス全体で全面戦争を防ぎましょう。",
+              "Win on points. Together, keep tension below 10.",
+              "得点で首位を狙い、全員で緊張度を10未満に保とう。",
             )}
           </li>
         </ol>

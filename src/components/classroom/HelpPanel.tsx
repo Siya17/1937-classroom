@@ -1,4 +1,5 @@
 import { text, copy, type Lang } from "@/lib/presentation";
+import { SymbolIcon } from "./Symbols";
 import RoundTimeline from "./RoundTimeline";
 import {
   ATTACKS_PER_ROUND,
@@ -44,6 +45,30 @@ export default function HelpPanel({
         </div>
         <h3>{L("How a round works", "ラウンドの流れ")}</h3>
         <RoundTimeline lang={lang} />
+        <details>
+          <summary>
+            <SymbolIcon id="world" />{" "}
+            {L("World events and chance", "世界の出来事と確率")}
+          </summary>
+          <p>
+            {L(
+              "Each new game uses a deck of 10 shared events. Each remaining event is equally likely. The deck resets only after all 10 appear. Practice skips the draw.",
+              "新しいゲームでは、全チーム共通の出来事を残りのカードから同じ確率で1枚引きます。10枚すべてが出たら引き直します。練習では引きません。",
+            )}
+          </p>
+          <p>
+            {L(
+              "Develop gives +2 economy on a roll of 4–10 (70%) or +1 on 1–3 (30%). Skipping the animation keeps the roll. Resources stop at 15. If only one gain is possible, the card shows that amount.",
+              "発展は出目4〜10（70％）で経済力＋2、1〜3（30％）で＋1です。スキップしても出目は変わりません。資源の上限は15です。結果が1通りなら、その値を表示します。",
+            )}
+          </p>
+          <p>
+            {L(
+              "You need the full cost even if the gain is zero. Choose Go back to keep your resources or Spend anyway to pay. Round estimates can change before scoring.",
+              "増加が0でも全額が必要です。「戻る」なら消費しません。「それでも実行」で費用を支払います。予想点はラウンド終了まで変わることがあります。",
+            )}
+          </p>
+        </details>
         <h3>
           {L("What should I do each round?", "各ラウンドでは何をすればよい？")}
         </h3>
@@ -114,13 +139,13 @@ export default function HelpPanel({
           <p>
             {L(
               `Every team shares one world tension number, from 0 to ${TENSION.max}. It starts at ${TENSION.start}. A won attack raises it by ${TENSION.warWon}, a lost attack by ${TENSION.warLost}, and a conquest by ${TENSION.conquest} more. A caught spy raises it by ${TENSION.spyCaught}, and so does leaving an alliance. A trade or alliance between countries of different groups lowers it by 1, and so does the Peace Treaty event.`,
-              `全チームが0〜${TENSION.max}の「世界の緊張度」を共有します。最初は${TENSION.start}。攻撃に勝つと${TENSION.warWon}、負けると${TENSION.warLost}上がり、占領でさらに${TENSION.conquest}上がります。摘発された工作員と同盟の解消は${TENSION.spyCaught}上がります。異なるグループ間の貿易・同盟と平和条約イベントは1下がります。`,
+              `全チームが0~${TENSION.max}の「世界の緊張度」を共有します。最初は${TENSION.start}。攻撃に勝つと${TENSION.warWon}、負けると${TENSION.warLost}上がり、占領でさらに${TENSION.conquest}上がります。摘発された工作員と同盟の解消は${TENSION.spyCaught}上がります。異なるグループ間の貿易・同盟と平和条約イベントは1下がります。`,
             )}
           </p>
           <p>
             {L(
               `When the last round closes, every independent country earns ${calmPoints} victory points if tension is ${CALM_MAX} or less, ${risingPoints} if it is ${CALM_MAX + 1} to ${RISING_MAX}, and none if it is ${RISING_MAX + 1} or more. If tension reaches ${TENSION.max}, general war breaks out: the bonus is lost for good, and every independent country loses ${TENSION.generalWarEconomyLoss} economy at the start of each later round.`,
-              `最終ラウンド終了時、緊張度が${CALM_MAX}以下なら独立国すべてに勝利点${calmPoints}、${CALM_MAX + 1}〜${RISING_MAX}なら${risingPoints}、${RISING_MAX + 1}以上なら0です。緊張度が${TENSION.max}に達すると全面戦争が勃発し、平和ボーナスは失われ、以後の各ラウンド開始時に独立国は経済力${TENSION.generalWarEconomyLoss}を失います。`,
+              `最終ラウンド終了時、緊張度が${CALM_MAX}以下なら独立国すべてに勝利点${calmPoints}、${CALM_MAX + 1}~${RISING_MAX}なら${risingPoints}、${RISING_MAX + 1}以上なら0です。緊張度が${TENSION.max}に達すると全面戦争が勃発し、平和ボーナスは失われ、以後の各ラウンド開始時に独立国は経済力${TENSION.generalWarEconomyLoss}を失います。`,
             )}
           </p>
         </details>

@@ -1,6 +1,14 @@
 import {
+  development,
+  fixedGains,
+  mobilizationCost,
+  noBenefit,
+  emptyTrade,
+  SPY_THRESHOLD,
+  RESIST_THRESHOLD,
+} from "./decision";
+import {
   ATTACKS_PER_ROUND,
-  BUILD_RULES,
   TENSION,
   TRADE_COST,
   ORDERS_PER_ROUND,
@@ -64,6 +72,8 @@ export type Event = {
   category: string;
   message: Localized;
   draws: number[];
+  worldDraw?: { code: string; choices: number };
+  ongoingPenalty?: boolean;
   command?: Command;
   changes?: {
     country: string;
@@ -132,6 +142,8 @@ export type State = {
   events: Event[];
   summaries: Summary[];
   event: string | null;
+  /** Missing on rooms already running before the deck was introduced. */
+  usedEvents?: string[];
   /** 0 to 10, shared by every team. */
   tension: number;
   /** Set once tension has reached the top; it stays set. */
@@ -140,6 +152,7 @@ export type State = {
 };
 export type Command = {
   type: string;
+  confirmNoGain?: boolean;
   action?: string;
   target?: string;
   proposalId?: string;
@@ -170,7 +183,7 @@ export const ORDERS = [
     "ALLIANCE",
     "Propose alliance",
     "同盟提案",
-    "Mutual acceptance: 1 order + 1–2 Dip each → +1 Pol each · max 3 allies",
+    "Mutual acceptance: 1 order + 1~2 Dip each → +1 Pol each · max 3 allies",
   ],
   ["BREAK", "Break alliance", "同盟破棄", "1 order + 2 Pol · guaranteed"],
   [
@@ -234,6 +247,7 @@ export function initialState(totalRounds = 9, duration = 420): State {
     events: [],
     summaries: [],
     event: null,
+    usedEvents: [],
     tension: TENSION.start,
     generalWar: false,
     effects: [],
@@ -258,6 +272,7 @@ const TEAM_COMMANDS = ["ORDER", "PROPOSE", "ACCEPT", "DECLINE", "CANCEL"];
  */
 export function upgradeState(s: State): State {
   s.rulesVersion = "classroom-v4";
+  if (s.phase === "LOBBY") s.usedEvents ??= [];
   s.tension ??= TENSION.start;
   s.generalWar ??= false;
   s.effects ??= [];
@@ -707,7 +722,8 @@ export function execute(
   // Games saved before Rules v3 lack the attack count; treat it as none.
   const shape = (c: Country) =>
     JSON.stringify({ ...c, attacks: c.attacks ?? 0 });
-  const tensionBefore = state.tension ?? TENSION.start;
+  let tensionBefore = state.tension ?? TENSION.start;
+  let previousCountries = state.countries;
   /**
    * Adds an event. `extra` narrows what it reveals: a public event can leave
    * out the command and dice, and list changes for chosen countries only.
@@ -720,6 +736,8 @@ export function execute(
     extra: {
       command?: false;
       draws?: false;
+      worldDraw?: Event["worldDraw"];
+      ongoingPenalty?: boolean;
       changesFor?: string[];
       kind?: Event["kind"];
       target?: string;
@@ -734,7 +752,7 @@ export function execute(
       message: { en, ja },
       ...(extra.command === false ? {} : { command: cmd }),
       changes: s.countries.flatMap((c) => {
-        const before = state.countries.find((b) => b.name === c.name);
+        const before = previousCountries.find((b) => b.name === c.name);
         if (extra.changesFor && !extra.changesFor.includes(c.name)) return [];
         return before && shape(before) !== shape(c)
           ? [
@@ -754,6 +772,8 @@ export function execute(
             ]
           : [];
       }),
+      ...(extra.worldDraw ? { worldDraw: extra.worldDraw } : {}),
+      ...(extra.ongoingPenalty ? { ongoingPenalty: true } : {}),
       draws: extra.draws === false ? [] : [...draws],
       ...(only ? { visibleTo: only } : {}),
       ...(extra.kind ? { kind: extra.kind } : {}),
@@ -869,7 +889,13 @@ export function execute(
         c.used = 0;
         c.attacks = 0;
       });
-      const event = EVENT_DECK[roll(EVENT_DECK.length) - 1];
+      // Sample without replacement. Do not store a future order in the shared view.
+      const used = s.usedEvents;
+      if (used && used.length >= EVENT_DECK.length) used.length = 0;
+      const choices = EVENT_DECK.filter((e) => !used?.includes(e.code));
+      const event = choices[roll(choices.length) - 1];
+      used?.push(event.code);
+      const worldDraw = { code: event.code, choices: choices.length };
       s.event = event.code;
       for (const c of s.countries.filter((c) => !c.master)) {
         const ideology = INITIAL_COUNTRIES.find(
@@ -892,6 +918,15 @@ export function execute(
       }
       if (event.code === "PEACE") raise(TENSION.peaceEvent);
       const active = s.countries.filter((c) => !c.master);
+      // Keep the event, recipient and standing penalty as disjoint changes.
+      log(
+        event.name_en + ": " + event.desc_en,
+        event.name_ja + ": " + event.desc_ja,
+        "EVENT",
+        undefined,
+        { worldDraw },
+      );
+      tensionBefore = s.tension;
       if (event.code === "OIL" && active.length) {
         const lucky = active[roll(active.length) - 1];
         mod(lucky, "econ", 2);
@@ -902,23 +937,24 @@ export function execute(
           undefined,
           {
             kind: "OIL",
+            draws: false,
             target: lucky.name,
           },
         );
       }
-      log(
-        event.name_en + ": " + event.desc_en,
-        event.name_ja + ": " + event.desc_ja,
-        "EVENT",
-      );
       if (s.generalWar) {
+        previousCountries = structuredClone(s.countries);
         for (const c of active) mod(c, "econ", -TENSION.generalWarEconomyLoss);
         log(
           `General war: every independent country loses ${TENSION.generalWarEconomyLoss} economy.`,
           `全面戦争：独立国はすべて経済力${TENSION.generalWarEconomyLoss}を失います。`,
           "EVENT",
+          undefined,
+          { ongoingPenalty: true, draws: false },
         );
       }
+      previousCountries = [];
+      draws.length = 0;
     }
     log(
       `Teacher: ${cmd.type}${cmd.reason ? " — " + cmd.reason : ""}`,
@@ -978,6 +1014,8 @@ export function execute(
       const from = s.countries.find((c) => c.name === p.from)!;
       const problem = treatyAcceptanceError(s, from, c, p.kind);
       if (problem) throw problem;
+      if (p.kind === "TRADE" && emptyTrade(s, from, c) && !cmd.confirmNoGain)
+        throw new RuleError("Confirm trade with no gain", "NO_GAIN");
       // The proposer's held action is now spent; the one accepting spends one.
       from.used++;
       order(s, c);
@@ -1020,6 +1058,7 @@ export function execute(
         "Occupied teams may rebuild, resist or trade / 占領中は復興・抵抗・貿易のみ可能です",
       );
       requireRule(!c.special, "Special power already used", "SPECIAL_USED");
+      if (mobilizationCost(c)) cost(c, "econ", mobilizationCost(c));
       c.special = true;
       const code = INITIAL_COUNTRIES.find(
         (d) => d.name_en === c.name,
@@ -1032,24 +1071,15 @@ export function execute(
           amount,
           untilRound: s.round + 1,
         });
-      if (["GER_REARM", "USSR_ARMY"].includes(code)) mod(c, "mil", 2);
-      else if (["USA_AID", "IRN_OIL"].includes(code)) mod(c, "econ", 3);
-      else if (["UK_BLOCKADE", "AUT_DIPLOMACY"].includes(code))
-        mod(c, "dip", 2);
-      else if (code === "FRA_MAGINOT") fortify(3);
+      for (const { resource, amount } of fixedGains(c, "SPECIAL") ?? [])
+        mod(c, resource, amount);
+      if (code === "FRA_MAGINOT") fortify(3);
       else if (code === "CZE_FORTIFY") {
-        mod(c, "mil", 2);
         fortify(2);
       } else if (code === "CHN_GUERRILLA") {
         if (c.master) free(c);
         fortify(3);
-      } else if (code === "POL_MOBILIZE") {
-        mod(c, "mil", 3);
-        mod(c, "econ", -1);
-      } else if (code === "ESP_REBUILD")
-        for (const r of RESOURCES) mod(c, r, Math.max(0, 3 - c[r]));
-      else if (code === "ITA_RALLY") mod(c, "pol", 3);
-      else if (code === "JPN_EXPAND")
+      } else if (code === "JPN_EXPAND")
         s.effects.push({
           country: c.name,
           kind: "IGNORE_SUPPORT",
@@ -1065,21 +1095,29 @@ export function execute(
         });
     } else if (c.master) {
       if (cmd.action === "REBUILD") {
-        mod(c, "econ", 2);
-        mod(c, "pol", 1);
+        for (const { resource, amount } of fixedGains(c, "REBUILD")!)
+          mod(c, resource, amount);
       } else {
         requireRule(
           cmd.action === "RESIST",
           "Occupied teams may rebuild, resist or trade / 占領中は復興・抵抗・貿易のみ可能です",
         );
         cost(c, "pol", 2);
-        if (roll(10) >= 6) free(c);
+        if (roll(10) >= RESIST_THRESHOLD) free(c);
       }
     } else if (cmd.action?.startsWith("BUILD_")) {
-      const rule = BUILD_RULES[cmd.action];
+      const rule = development(c, cmd.action);
       requireRule(rule, "Invalid development");
       cost(c, rule.cost, rule.amount);
-      mod(c, rule.gain, roll(10) >= rule.threshold ? 2 : 1);
+      mod(
+        c,
+        rule.gain,
+        rule.high === rule.low
+          ? rule.low
+          : roll(10) >= rule.threshold
+            ? rule.high
+            : rule.low,
+      );
     } else {
       requireRule(
         target && target !== c,
@@ -1095,10 +1133,11 @@ export function execute(
         raise(TENSION.allianceBroken);
       } else if (cmd.action === "SPY") {
         cost(c, "dip", 2);
-        if (roll(10) >= 7) {
+        if (roll(10) >= SPY_THRESHOLD) {
           const resource = RESOURCES[roll(4) - 1],
             name = RESOURCE_NAMES[resource];
-          mod(target, resource, -1);
+          const loss = target[resource] > 0 ? 1 : 0;
+          mod(target, resource, -loss);
           // Only the spy (and the teacher) learn who did it. Everyone else, the
           // target included, sees what happened to the target and nothing more.
           log(
@@ -1108,8 +1147,8 @@ export function execute(
             [c.name],
           );
           log(
-            `${target.name} suffered sabotage (−1 ${name.en})`,
-            `${target.name}が破壊工作を受けました（${name.ja}−1）`,
+            `${target.name} suffered sabotage (${loss ? "−1" : "0"} ${name.en})`,
+            `${target.name}が破壊工作を受けました（${name.ja}${loss ? "−1" : "±0"}）`,
             "ACTION",
             undefined,
             {
@@ -1207,6 +1246,18 @@ export function execute(
       }
     }
   }
+  // execute works on a clone. Reject after affordability/eligibility checks
+  // without committing any resource, action or power when confirmation is missing.
+  if (
+    cmd.type === "ORDER" &&
+    cmd.action &&
+    !cmd.confirmNoGain &&
+    noBenefit(
+      state.countries.find((d) => d.name === c.name)!,
+      cmd.action,
+    )
+  )
+    throw new RuleError("Confirm action with no gain", "NO_GAIN");
   const label = ORDERS.find((a) => a[0] === cmd.action);
   if (cmd.action !== "WAR" && cmd.action !== "SPY")
     log(

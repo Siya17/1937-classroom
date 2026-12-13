@@ -1,3 +1,4 @@
+import { SymbolIcon } from "./Symbols";
 import { ORDERS_PER_ROUND } from "@/lib/rules";
 import { copy, text, type Lang } from "@/lib/presentation";
 
@@ -5,7 +6,7 @@ import { copy, text, type Lang } from "@/lib/presentation";
 export default function RoundTimeline({ lang }: { lang: Lang }) {
   const steps = [
     {
-      icon: "◉",
+      icon: "world",
       title: copy("World event", "世界の出来事"),
       body: copy(
         "When the round starts, a random event changes some countries' resources.",
@@ -13,7 +14,7 @@ export default function RoundTimeline({ lang }: { lang: Lang }) {
       ),
     },
     {
-      icon: "✉",
+      icon: "offers",
       title: copy("Talk", "話し合う"),
       body: copy(
         "Negotiate face to face with other teams: trades, alliances, threats.",
@@ -21,7 +22,7 @@ export default function RoundTimeline({ lang }: { lang: Lang }) {
       ),
     },
     {
-      icon: "◆",
+      icon: "leader",
       title: copy("Decide", "決める"),
       body: copy(
         `Your leader submits up to ${ORDERS_PER_ROUND} team actions. An offer you send holds one until it is answered.`,
@@ -29,7 +30,7 @@ export default function RoundTimeline({ lang }: { lang: Lang }) {
       ),
     },
     {
-      icon: "✦",
+      icon: "timer",
       title: copy("Round closes", "ラウンド終了"),
       body: copy(
         "Every country scores: 1 point for taking part, plus bonuses for reaching its goals.",
@@ -37,14 +38,14 @@ export default function RoundTimeline({ lang }: { lang: Lang }) {
       ),
     },
     {
-      icon: "?",
+      icon: "vp",
       title: copy("Results", "結果"),
       body: copy(
         "Check your points and the world tension. Watch for the next countdown.",
         "得点と世界の緊張度を確認し、次のカウントダウンを見ましょう。",
       ),
     },
-  ];
+  ] as const;
   return (
     <ol
       className="round-timeline"
@@ -53,7 +54,7 @@ export default function RoundTimeline({ lang }: { lang: Lang }) {
       {steps.map((step, i) => (
         <li key={i}>
           <span className="timeline-icon" aria-hidden="true">
-            {step.icon}
+            <SymbolIcon id={step.icon} />
           </span>
           <strong>{text(lang, step.title)}</strong>
           <span>{text(lang, step.body)}</span>

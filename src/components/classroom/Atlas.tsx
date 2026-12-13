@@ -1,4 +1,5 @@
 "use client";
+import MoveCard, { moveFamily } from "./MoveCard";
 import { useState, useRef, type CSSProperties } from "react";
 import type { State, Country } from "@/lib/classroom";
 import { atlas, mapRoutes } from "@/lib/empire";
@@ -11,7 +12,7 @@ import {
   type Lang,
   type ActionId,
 } from "@/lib/presentation";
-import { Crest, SymbolIcon, Verb } from "./Symbols";
+import { Crest, SymbolIcon } from "./Symbols";
 
 type Props = { state: State; lang: Lang };
 const anchor = (name: string) => {
@@ -127,18 +128,7 @@ export function Atlas({
           content = (
             <>
               <Crest name={name} />
-              <span>
-                {lang === "dual" ? (
-                  <>
-                    {display}
-                    <small lang="ja">{countryName(name, "ja")}</small>
-                  </>
-                ) : lang === "en" ? (
-                  display
-                ) : (
-                  label
-                )}
-              </span>
+              <span>{lang === "en" ? display : label}</span>
             </>
           );
         return select && viewer !== name ? (
@@ -255,6 +245,8 @@ export function Explore({
               <div className="atlas-choices">
                 {pending && (
                   <button
+                    className="move-shortcut"
+                    data-move={moveFamily[pending.kind]}
                     onClick={() => {
                       dialog.current?.close();
                       offers();
@@ -266,16 +258,19 @@ export function Explore({
                   </button>
                 )}
                 {choices.map((a) => (
-                  <button
+                  <MoveCard
                     key={a.id}
+                    action={a}
+                    country={c}
+                    state={s}
+                    lang={lang}
+                    partner={t}
                     disabled={disabled}
                     onClick={() => {
                       dialog.current?.close();
                       choose(a.id, t.name);
                     }}
-                  >
-                    <Verb id={a.id} lang={lang} />
-                  </button>
+                  />
                 ))}
               </div>
               {!choices.length && (

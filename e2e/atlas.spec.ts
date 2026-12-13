@@ -1,3 +1,4 @@
+import { checkContrast } from "./contrast";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { signInTeacher } from "./auth";
 import { atlas } from "../src/lib/empire";
@@ -75,6 +76,52 @@ test("a map turn holds an action privately, then reveals the route and restores 
     await expect(phone.locator(".atlas-world > .atlas-map button")).toHaveCount(
       13,
     );
+    const menu = phone.locator(".action-menu");
+    await menu.locator("summary").click();
+    const groups = [
+      ["develop", "military", "politics", "diplomacy"],
+      ["trade", "diplomacy"],
+      ["diplomacy", "special", "military"],
+      ["special"],
+    ];
+    for (const [i, expected] of groups.entries()) {
+      await menu.locator(".decision-categories button").nth(i).click();
+      const cards = menu.locator(".move-card");
+      await expect(cards).toHaveCount(expected.length);
+      expect(
+        await cards.evaluateAll((nodes) =>
+          nodes.map((el) => el.getAttribute("data-move")),
+        ),
+      ).toEqual(expected);
+      expect(
+        await cards.evaluateAll((nodes) =>
+          nodes.every((el) => el.clientWidth >= el.scrollWidth),
+        ),
+      ).toBe(true);
+      if (i === 1) await expect(cards.last()).toContainText("−1~2");
+      await checkContrast(
+        menu.locator(".move-card :is(.move-label, .item-value)"),
+      );
+      await menu
+        .locator(".decision-grid")
+        .screenshot({ path: info.outputPath("actions-" + i + ".png") });
+      if (i === 0) {
+        const colours = await cards.evaluateAll((nodes) =>
+          nodes.map(
+            (el) =>
+              getComputedStyle(el.querySelector(".move-label")!)
+                .backgroundColor,
+          ),
+        );
+        expect(new Set(colours).size).toBe(4);
+        await phone.setViewportSize({ width: 1280, height: 900 });
+        await menu
+          .locator(".decision-grid")
+          .screenshot({ path: info.outputPath("desktop-actions.png") });
+        await phone.setViewportSize({ width: 390, height: 844 });
+      }
+    }
+    await menu.locator("summary").click();
     await phone
       .locator(".atlas-world > .atlas-map")
       .getByRole("button", { name: /Japan/ })
@@ -91,6 +138,28 @@ test("a map turn holds an action privately, then reveals the route and restores 
       .getByRole("button", { name: /Trade/ })
       .click();
     await expect(phone.locator("#action-review select")).toHaveValue("Japan");
+    await expect(phone.locator("#action-review")).toHaveAttribute(
+      "data-move",
+      "trade",
+    );
+    const terms = phone.locator("#action-review .preview-gains");
+    const cost = terms.getByRole("button", { name: /Diplomatic influence/ });
+    await expect(cost).toContainText("−1");
+    await cost.click();
+    await expect(cost).toHaveAttribute("aria-expanded", "true");
+    await cost.click();
+    await expect(terms.locator(".item-econ")).toBeVisible();
+    await expect(terms.locator(".item-tension")).toBeVisible();
+    await checkContrast(
+      phone.locator(
+        "#action-review :is(h2, summary, label, select, button, p, .preview-gains > span, .item-line)",
+      ),
+    );
+    const displayedTerms = await terms.textContent();
+    await phone
+      .locator("#action-review")
+      .screenshot({ path: info.outputPath("trade-panel.png") });
+    await phone.screenshot({ path: info.outputPath("review-trade.png") });
     await expect(phone.locator(".route-held")).toHaveCount(0);
     await phone.locator("#action-review .primary").click();
     await expect(phone.locator(".route-held").first()).toBeAttached();
@@ -114,6 +183,16 @@ test("a map turn holds an action privately, then reveals the route and restores 
       { timeout: 12000 },
     );
     await partner.locator(".suggestion").first().click();
+    await expect(partner.locator(".dispatch.move-panel")).toHaveAttribute(
+      "data-move",
+      "trade",
+    );
+    await partner
+      .locator(".dispatch.move-panel")
+      .screenshot({ path: info.outputPath("incoming.png") });
+    await expect(partner.locator(".dispatch .preview-gains")).toHaveText(
+      displayedTerms!,
+    );
     await partner
       .getByRole("button", { name: /Accept this agreement/ })
       .click();
@@ -137,7 +216,7 @@ test("a map turn holds an action privately, then reveals the route and restores 
     await expect(phone.locator('[data-site="trade"]')).toBeVisible();
     await expect(phone.locator(".built,.route-flash")).toHaveCount(0);
     await expect(phone.locator(".result-strip")).toContainText("Agreed");
-    await phone.locator(".result-strip summary").click();
+    await phone.locator(".result-strip > summary").click();
     await expect(phone.locator(".result-strip .delta-row")).toBeVisible();
     await page.screenshot({ path: info.outputPath("trade-map.png") });
   } finally {

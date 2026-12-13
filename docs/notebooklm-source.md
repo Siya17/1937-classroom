@@ -1,6 +1,6 @@
 # 1937 — video source and storyboard
 
-Use this document with `tutorial-narration.md`. Intended audience: university students new to strategy games. Tone: direct, calm, adult. Keep English and Japanese as separate narration tracks. Use full resource names and explain visible changes. The app’s bilingual option displays both languages.
+Use this document with `tutorial-narration.md`. Write for university students new to strategy games in a direct, calm, adult voice. Keep English and Japanese as separate narration tracks. Use full resource names and explain visible changes. Select the matching language in the app for each recording.
 
 ## Scene plan
 

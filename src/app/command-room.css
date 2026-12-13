@@ -8,6 +8,12 @@
   --navy: #0d1d2b;
   --ink: #182633;
   --paper: #faf1dd;
+  --gain-ink: #064b38;
+  --gain-paper: #d4f3e2;
+  --loss-ink: #842219;
+  --loss-paper: #ffe1d6;
+  --same-ink: #203d58;
+  --same-paper: #e0ebf6;
 }
 body {
   background:
@@ -44,8 +50,8 @@ summary {
 }
 button,
 .button {
+  /* Swap the surface and text together when changing from navy to paper. */
   transition:
-    background-color 0.14s,
     border-color 0.14s,
     box-shadow 0.14s;
 }
@@ -80,9 +86,23 @@ td {
 }
 .primary,
 .button.primary {
-  background: #f1cb85;
-  color: #142737;
-  border-color: #f1cb85;
+  background: var(--gold);
+  color: #102132;
+  border-color: var(--gold);
+  font-weight: 700;
+}
+.primary small {
+  color: inherit;
+}
+button:disabled {
+  opacity: 1;
+  color: #c4d0da;
+  background: #283b49;
+  border-color: #536470;
+  box-shadow: none;
+}
+button:disabled .em-icon {
+  filter: grayscale(1);
 }
 .role-panel {
   padding: 8px 0;
@@ -151,6 +171,12 @@ td {
 .projected .board > section:first-child h2:first-child {
   padding: 14px 20px;
 }
+.command-room .round-event summary {
+  color: #553810;
+}
+.command-room .round-event summary:focus-visible {
+  outline-color: var(--ink);
+}
 .round-event .eyebrow {
   color: #883c24;
   border-bottom: 3px double #998566;
@@ -190,21 +216,13 @@ td {
   color: var(--gold);
   font-size: 1.45rem;
 }
-.translation {
-  display: block;
-  line-height: 1.4;
-}
-.resource dt span.translation {
-  font-size: 14px;
-  color: inherit;
-}
 .suggestions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 12px;
   margin: 14px 0;
 }
-.suggestion {
+.classic-suggestion {
   display: grid;
   grid-template-columns: clamp(74px, 19vw, 116px) minmax(0, 1fr) 16px;
   gap: 12px;
@@ -216,34 +234,34 @@ td {
   overflow: hidden;
   padding: 0 10px 0 0;
 }
-.suggestion img {
+.classic-suggestion img {
   width: 100%;
   height: 100%;
   min-height: 110px;
   object-fit: cover;
 }
-.suggestion > span {
+.classic-suggestion > span {
   padding: 12px 0;
 }
-.suggestion span span {
+.classic-suggestion span span {
   display: block;
   color: #d2dfe5;
   font-size: 16px;
   font-weight: 400;
   line-height: 1.4;
 }
-.suggestion b {
+.classic-suggestion b {
   display: block;
   font-size: 19px;
   font-weight: 680;
   line-height: 1.25;
   margin-bottom: 4px;
 }
-.suggestion i {
+.classic-suggestion > i {
   font: normal 26px var(--font-sans);
   color: var(--gold);
 }
-.suggestion:hover {
+.classic-suggestion:hover {
   border-color: var(--gold);
   background: #233e52;
 }
@@ -403,10 +421,10 @@ td {
   .panel-body {
     padding: 12px;
   }
-  .suggestion {
+  .classic-suggestion {
     gap: 10px;
   }
-  .suggestion span span {
+  .classic-suggestion span span {
     font-size: 16px;
   }
   .score-pair {
@@ -418,10 +436,10 @@ td {
   .decision-categories {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .suggestion {
+  .classic-suggestion {
     grid-template-columns: 60px minmax(0, 1fr) 10px;
   }
-  .suggestion b {
+  .classic-suggestion b {
     font-size: 17px;
   }
   .team-at-a-glance .resource dt {
@@ -483,9 +501,6 @@ td {
     display: grid;
     isolation: isolate;
   }
-  .room-navigation .translation {
-    font-size: 14px;
-  }
   .room-navigation button {
     position: relative;
     overflow-wrap: anywhere;
@@ -495,7 +510,7 @@ td {
     top: -6px;
     right: -4px;
   }
-  .command-room .suggestion img {
+  .command-room .classic-suggestion img {
     height: 100%;
     max-height: 155px;
     align-self: center;
@@ -546,11 +561,6 @@ td {
 .mission-copy h1 {
   line-height: 1.12;
   color: #fff8ea;
-}
-.mission-copy h1 .translation {
-  font-size: 0.74em;
-  color: #f1cb85;
-  margin-top: 8px;
 }
 .mission-steps {
   list-style: decimal;
@@ -626,9 +636,6 @@ td {
   .mission-copy h1 {
     font-size: 28px;
   }
-  .mission-copy h1 .translation {
-    font-size: 21px;
-  }
   .mission-copy {
     padding: 20px;
   }
@@ -649,7 +656,7 @@ td {
     transition: width 0.25s ease-out;
   }
 }
-.suggestion small {
+.classic-suggestion small {
   color: var(--gold);
   font-size: 14px;
   font-weight: 600;

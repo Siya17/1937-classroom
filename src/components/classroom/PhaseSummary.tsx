@@ -1,4 +1,4 @@
-import { Crest } from "./Symbols";
+import { SymbolIcon, Crest } from "./Symbols";
 import type { State } from "@/lib/classroom";
 import { portrait } from "@/lib/portrait";
 import { bulletins } from "@/lib/bulletins";
@@ -17,8 +17,7 @@ export default function PhaseSummary({
   clock: React.ReactNode;
   country?: string;
 }) {
-  const L = (en: string, ja: string) =>
-    lang === "dual" ? en + "\n" + ja : text(lang, copy(en, ja));
+  const L = (en: string, ja: string) => text(lang, copy(en, ja));
   const ranked = standings(s.countries),
     top = ranked.filter((c) => c.place === 1);
   const place = ranked.find((c) => c.name === country)?.place;
@@ -71,14 +70,18 @@ export default function PhaseSummary({
           </p>
         </article>
         <div>
-          <span>{L("World tension", "世界の緊張度")}</span>
+          <span>
+            <SymbolIcon id="tension" /> {L("World tension", "世界の緊張度")}
+          </span>
           <b>
             {start} → {s.tension} / 10{" "}
             {place && L(" · Rank " + place, "・" + place + "位")}
           </b>
         </div>
         <div>
-          <span>{L("Next round", "次のラウンド")}</span>
+          <span>
+            <SymbolIcon id="timer" /> {L("Next round", "次のラウンド")}
+          </span>
           <b>
             {s.automatic
               ? s.deadline === null
@@ -110,16 +113,20 @@ export default function PhaseSummary({
             top.map((c) => countryName(c.name, "ja")).join(" · "),
           )}
         </b>
-        {top[0]?.vp} {L("victory points", "勝利点")}
+        <SymbolIcon id="vp" /> {top[0]?.vp} {L("victory points", "勝利点")}
       </div>
       <div className={s.generalWar ? "failure" : "success"}>
-        <span>{L("Class result", "クラスの結果")}</span>
+        <span>
+          <SymbolIcon id={s.generalWar ? "WAR" : "peace"} />{" "}
+          {L("Class result", "クラスの結果")}
+        </span>
         <b>
           {s.generalWar
             ? L("General war broke out", "全面戦争が勃発")
             : L("General war avoided", "全面戦争を回避")}
         </b>
-        {L("Final tension", "最終緊張度")} {s.tension} / 10
+        <SymbolIcon id="tension" /> {L("Final tension", "最終緊張度")}{" "}
+        {s.tension} / 10
       </div>
     </div>
   );

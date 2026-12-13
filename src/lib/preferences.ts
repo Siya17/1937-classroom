@@ -49,9 +49,11 @@ export function usePreference<T>(
   ];
 }
 export function useLanguage() {
-  const [lang, setLang] = usePreference<Lang>("1937-language", "dual");
+  const [stored, setLang] = usePreference<Lang>("1937-language", "en");
+  // Older devices may still have the retired bilingual setting.
+  const lang: Lang = stored === "ja" ? "ja" : "en";
   useEffect(() => {
-    document.documentElement.lang = lang === "ja" ? "ja" : "en";
+    document.documentElement.lang = lang;
   }, [lang]);
   return [lang, setLang] as const;
 }

@@ -1,18 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
+import LanguagePicker from "@/components/classroom/LanguagePicker";
 import Enrollment from "@/components/classroom/Enrollment";
 import Link from "next/link";
 import { useLanguage } from "@/lib/preferences";
 import { useRouter } from "next/navigation";
 import MissionIntro from "@/components/classroom/MissionIntro";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
-import {
-  copy,
-  friendlyError,
-  localizeError,
-  text,
-  type Lang,
-} from "@/lib/presentation";
+import { copy, friendlyError, localizeError, text } from "@/lib/presentation";
 import { PHASE_NAMES } from "@/lib/classroom";
 
 import { api, ServerError } from "@/lib/client";
@@ -43,8 +38,7 @@ export default function Home() {
     [roomLink, setRoomLink] = useState(false),
     [practice, setPractice] = useState(false),
     [joinRoom, setJoinRoom] = useState("");
-  const L = (en: string, ja: string) =>
-    lang === "en" ? en : lang === "ja" ? ja : `${en} / ${ja}`;
+  const L = (en: string, ja: string) => (lang === "ja" ? ja : en);
   async function load() {
     const me = await api<{ teacher: unknown }>({ op: "me" });
     setTeacher(!!me.teacher);
@@ -134,22 +128,12 @@ export default function Home() {
     />
   );
   return (
-    <main className="shell" lang={lang === "ja" ? "ja" : "en"}>
+    <main className="shell" lang={lang}>
       <header className="mast">
         <Link href="/" className="brand">
           Can 1937 <span>Go Right?</span>
         </Link>
-        <nav aria-label="Language">
-          {["dual", "en", "ja"].map((l) => (
-            <button
-              key={l}
-              aria-pressed={lang === l}
-              onClick={() => setLang(l as Lang)}
-            >
-              {l === "dual" ? "EN / 日本語" : l === "en" ? "English" : "日本語"}
-            </button>
-          ))}
-        </nav>
+        <LanguagePicker lang={lang} onChange={setLang} />
       </header>
       {!roomLink && (
         <MissionIntro lang={lang} onPractice={() => setPractice(true)} />
@@ -190,7 +174,7 @@ export default function Home() {
                   <input
                     name="room"
                     pattern="[A-Za-z0-9-]{3,20}"
-                    placeholder="Auto-generated / 自動生成"
+                    placeholder={L("Auto-generated", "自動生成")}
                   />
                 </label>
                 <label>
@@ -213,8 +197,8 @@ export default function Home() {
                 {automatic && (
                   <p className="pace-note">
                     {L(
-                      "Use 8 teams for 16–24 students or 9 for 25. Allow 5–7 minutes to join and practise. Then 50 minutes of play + 2 minutes of recaps. Round 1 lasts 6 minutes, then 5 min 30 sec each. Pause anytime.",
-                      "16〜24人は8チーム、25人は9チームが目安。参加・練習5〜7分、プレイ50分＋結果表示2分。初回は6分、以降は各5分30秒。いつでも一時停止できます。",
+                      "Use 8 teams for 16~24 students or 9 for 25. Allow 5~7 minutes to join and practise. Then 50 minutes of play + 2 minutes of recaps. Round 1 lasts 6 minutes, then 5 min 30 sec each. Pause anytime.",
+                      "16~24人は8チーム、25人は9チームが目安。参加・練習5~7分、プレイ50分＋結果表示2分。初回は6分、以降は各5分30秒。いつでも一時停止できます。",
                     )}
                   </p>
                 )}

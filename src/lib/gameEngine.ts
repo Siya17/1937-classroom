@@ -346,8 +346,8 @@ export const EVENT_DECK: RandomEventDef[] = [
     code: "TECH",
     name_en: "Industrial Innovation",
     name_ja: "産業技術革新",
-    desc_en: "Nations with Economy ≥ 4 gain +1 Economy.",
-    desc_ja: "経済力が4以上の国は経済が+1。",
+    desc_en: "Independent countries with 4 or more economy gain 1 economy.",
+    desc_ja: "経済力が4以上の独立国は経済力を1獲得します。",
   },
   {
     code: "PANDEMIC",
@@ -361,37 +361,38 @@ export const EVENT_DECK: RandomEventDef[] = [
     name_en: "International Peace Treaty",
     name_ja: "国際平和軍縮機運",
     desc_en:
-      "Diplomatic goodwill: independent countries gain 1 diplomatic influence.",
-    desc_ja: "平和協調：独立国は外交力を1獲得します。",
+      "Independent countries gain 1 diplomatic influence. World tension falls by 1.",
+    desc_ja: "独立国は外交力を1獲得し、世界の緊張度が1下がります。",
   },
   {
     code: "WINTER",
     name_en: "Harsh Siberian Winter",
     name_ja: "歴史的厳冬の到来",
-    desc_en: "Freezing fronts: Fascist and Communist nations lose 1 Military.",
-    desc_ja: "極寒の冬: ファシストおよび共産主義国の軍事が-1。",
+    desc_en:
+      "Independent Fascist and Communist countries lose 1 military strength.",
+    desc_ja: "ファシズム・共産主義の独立国は軍事力を1失います。",
   },
   {
     code: "STRIKES",
     name_en: "General Labor Strikes",
     name_ja: "ゼネスト・労働争議",
-    desc_en: "Social discontent: Liberal Democracies lose 1 Politics.",
-    desc_ja: "自由主義民主主義国の政治が-1。",
+    desc_en: "Independent liberal democracies lose 1 political power.",
+    desc_ja: "自由民主主義の独立国は政治力を1失います。",
   },
   {
     code: "COUP",
     name_en: "Coup D'etat Waves",
     name_ja: "クーデターの激化",
     desc_en:
-      "Unstable states with Politics < 5 suffer political purges (-2 Politics).",
-    desc_ja: "政治力が5未満の政情不安定国は政治が-2。",
+      "Independent countries with less than 5 political power lose 2 political power.",
+    desc_ja: "政治力が5未満の独立国は政治力を2失います。",
   },
   {
     code: "OIL",
     name_en: "Great Petroleum Discovery",
     name_ja: "大油田の発見",
-    desc_en: "A random active nation discovers rich oil fields (+2 Economy).",
-    desc_ja: "ランダムな1国で大油田が発見され経済+2。",
+    desc_en: "One randomly chosen independent country gains 2 economy.",
+    desc_ja: "無作為に選ばれた独立国1か国が経済力を2獲得します。",
   },
   {
     code: "SCANDAL",
@@ -405,7 +406,8 @@ export const EVENT_DECK: RandomEventDef[] = [
     code: "ARMS",
     name_en: "Great Arms Race",
     name_ja: "軍拡競争の激化",
-    desc_en: "Heavily militarized states (Military > 5) gain +1 Military.",
-    desc_ja: "軍事力が5より高い軍事大国は軍事がさらに+1。",
+    desc_en:
+      "Independent countries with more than 5 military strength gain 1 military strength.",
+    desc_ja: "軍事力が5を超える独立国は軍事力を1獲得します。",
   },
 ];

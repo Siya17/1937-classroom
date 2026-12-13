@@ -1,3 +1,4 @@
+import { mobilizationCost } from "./decision";
 import { INITIAL_COUNTRIES, Ideology } from "./gameEngine";
 import {
   actionsLeft,
@@ -22,11 +23,11 @@ import {
   occupiedActions,
   scoringBreakdown,
 } from "./rules";
-export type Lang = "dual" | "en" | "ja";
+export type Lang = "en" | "ja";
 export type Copy = { en: string; ja: string };
 export const copy = (en: string, ja: string): Copy => ({ en, ja });
 export function text(lang: Lang, c: Copy) {
-  return lang === "en" ? c.en : lang === "ja" ? c.ja : c.en + " / " + c.ja;
+  return c[lang];
 }
 export const RESOURCE_INFO = {
   econ: {
@@ -195,8 +196,8 @@ export const ACTIONS: ActionPresentation[] = [
       "他国の資源を減らすことを試みます。",
     ),
     result: copy(
-      `40% chance: the target loses 1 random resource, and the class sees what happened to it but not who did it. Otherwise you lose 1 political power, your agents are named in public, and world tension rises by ${TENSION.spyCaught}.`,
-      `40%で相手の資源1種類が1減少。誰の仕業かは公表されません。失敗すると自国の政治力が1減少し、工作員が公になり、世界の緊張度が${TENSION.spyCaught}上がります。`,
+      `40% chance of success. A random resource loses 1 unless already at zero, and the class sees what happened to it but not who did it. On the other 60% you lose up to 1 political power, your agents are named in public, and world tension rises by ${TENSION.spyCaught}.`,
+      `40%で相手の資源1種類が1減少（下限0）。誰の仕業かは公表されません。残り60%では自国の政治力が最大1減少し、工作員が公になり、世界の緊張度が${TENSION.spyCaught}上がります。`,
     ),
     art: "army",
     group: 2,
@@ -428,6 +429,8 @@ export function costs(
   c: Country,
   target?: Country,
 ): Partial<Record<Resource, number>> {
+  if (id === "SPECIAL" && mobilizationCost(c))
+    return { econ: mobilizationCost(c) };
   if (BUILD_RULES[id])
     return { [BUILD_RULES[id].cost]: BUILD_RULES[id].amount };
   if (id === "TRADE") return { dip: TRADE_COST };
@@ -724,6 +727,14 @@ export function friendlyError(error: unknown, lang: Lang) {
   const country = e.params?.country;
   const prefix =
     typeof country === "string" ? countryName(country, lang) + " · " : "";
+  if (e.code === "NO_GAIN")
+    return text(
+      lang,
+      copy(
+        "This decision now gives no benefit. Review the cost and confirm again.",
+        "効果がなくなりました。費用を確認して再度確定してください。",
+      ),
+    );
   if (e.code === "INSUFFICIENT_RESOURCE") {
     const p = e.params ?? {},
       r = RESOURCE_INFO[p.resource as Resource];
@@ -833,12 +844,9 @@ export function readable(copy: Copy): Copy {
   };
 }
 
-/**
- * Server messages are written "English / 日本語". Show only the half the user
- * chose; dual mode keeps both.
- */
+/** Select one translation from a bilingual server message. */
 export function localizeError(message: string, lang: Lang) {
   const at = message.indexOf(" / ");
-  if (at < 0 || lang === "dual") return message;
+  if (at < 0) return message;
   return lang === "en" ? message.slice(0, at) : message.slice(at + 3);
 }

@@ -87,7 +87,11 @@ test("no medals for zero tension or capped development, no leaks of pending offe
   for (const r of [1, 2]) {
     s.round = r;
     get(s, "France").used = 0;
-    s = act(s, { type: "ORDER", action: "BUILD_ECON" }, "France");
+    s = act(
+      s,
+      { type: "ORDER", action: "BUILD_ECON", confirmNoGain: true },
+      "France",
+    );
   }
   assert.deepEqual(awards(s), []);
 });

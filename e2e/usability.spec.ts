@@ -11,6 +11,100 @@ async function rpc(client: APIRequestContext, body: Record<string, unknown>) {
     })
   ).json();
 }
+test("a leader sees one saved roll, then explicitly confirms a capped action", async ({
+  request,
+  page,
+  browser,
+}, info) => {
+  expect((await signInTeacher(request)).ok()).toBeTruthy();
+  const { room } = await rpc(request, {
+    op: "create",
+    title: "Decision checks",
+    rounds: 2,
+    duration: 300,
+  });
+  const partner = await browser.newContext({ baseURL: origin });
+  try {
+    await rpc(page.request, {
+      op: "join",
+      room,
+      country: "UK",
+      name: "UK team",
+    });
+    await rpc(partner.request, {
+      op: "join",
+      room,
+      country: "Japan",
+      name: "Japan team",
+    });
+    const control = (command: Record<string, unknown>) =>
+      rpc(request, {
+        op: "command",
+        room,
+        command,
+        requestId: crypto.randomUUID(),
+      });
+    await control({ type: "START", round: 0 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/dashboard/" + room);
+    await expect(page.locator(".suggestion").first()).toBeVisible();
+    await dismissAlerts(page);
+    const select = async () => {
+      const menu = page.locator(".action-menu");
+      if (!(await menu.evaluate((el) => el.hasAttribute("open"))))
+        await menu.locator("summary").click();
+      await page
+        .locator(".decision-card")
+        .getByRole("button", { name: /Grow your economy/ })
+        .click();
+    };
+    await select();
+    const review = page.locator("#action-review");
+    await expect(review).toContainText("70%");
+    await review.getByRole("button", { name: "Confirm this action" }).click();
+    const receipt = page.locator(".live-roll");
+    await expect(receipt.locator("strong")).toHaveText(/Roll (10|[1-9])$/);
+    const read = async () =>
+      (await rpc(page.request, { op: "state", room })).state;
+    const state = await read();
+    const rolled = state.events.findLast(
+      (e: { actor?: string }) => e.actor === "UK",
+    ).draws[0];
+    await expect(receipt.locator("strong")).toHaveText("Roll " + rolled);
+    await receipt.getByRole("button", { name: "Close" }).click();
+    await control({
+      type: "ADJUST",
+      target: "UK",
+      resource: "econ",
+      delta: 15,
+      reason: "Reach cap",
+      round: 1,
+    });
+    await page.reload();
+    await expect(page.locator(".suggestion").first()).toBeVisible();
+    await dismissAlerts(page);
+    await expect(receipt).toHaveCount(0);
+    await select();
+    await expect(review).toContainText("15 → 15");
+    await review.getByText("Review cost", { exact: true }).click();
+    await review.getByText("Go back", { exact: true }).click();
+    const uk = async () =>
+      (await read()).countries.find(
+        (country: { name: string }) => country.name === "UK",
+      );
+    const before = await uk();
+    expect(before.used).toBe(1);
+    await review.getByText("Review cost", { exact: true }).click();
+    await review.screenshot({ path: info.outputPath("warning.png") });
+    await review.getByText("Spend anyway", { exact: true }).click();
+    await expect
+      .poll(uk)
+      .toMatchObject({ used: 2, econ: 15, dip: before.dip - 2 });
+    await expect(receipt).toHaveCount(0);
+  } finally {
+    await partner.close();
+  }
+});
 test("mission and isolated practice work without real commands", async ({
   page,
 }) => {
@@ -74,7 +168,10 @@ test("briefing, decision draft, offer notification, device-local read state and 
   await expect(page.locator(".training .decision-result")).toContainText(
     "3 → 2",
   );
-  await expect(page.getByText(/Reach 9 economy/).first()).toBeVisible();
+  const estimate = page.locator(".training .estimate-line");
+  await expect(estimate.locator(".item-econ")).toBeVisible();
+  await estimate.locator("summary").click();
+  await expect(estimate.getByText(/Reach 9 economy/)).toBeVisible();
   await page.getByText(/Classroom settings/).click();
   await expect(page.getByRole("button", { name: /Sound off/ })).toHaveAttribute(
     "aria-pressed",
@@ -202,6 +299,14 @@ test("briefing, decision draft, offer notification, device-local read state and 
     ),
   ).toBeTruthy();
   const visible = await page.locator("body").innerText();
+  // Japanese headings load their font only when Japanese is displayed.
+  const settings = page.locator(".room-settings");
+  await settings.locator("summary").first().click();
+  await settings.getByRole("button", { name: "日本語", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+  await expect(page.locator(".round-event .event-name")).toContainText(
+    /[ぁ-んァ-ン一-龠]/,
+  );
   await page.evaluate(async () => {
     await document.fonts.ready;
   });

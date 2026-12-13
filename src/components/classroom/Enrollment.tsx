@@ -1,4 +1,4 @@
-import { Crest } from "./Symbols";
+import { ItemValue, Crest } from "./Symbols";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ServerError } from "@/lib/client";
@@ -6,7 +6,6 @@ import { INITIAL_COUNTRIES } from "@/lib/gameEngine";
 import {
   countryName,
   goals,
-  RESOURCE_INFO,
   text,
   copy,
   localizeError,
@@ -42,8 +41,7 @@ export default function Enrollment({
     [tick, reload] = useState(0),
     [selected, select] = useState("");
   const current = roster?.room === key ? roster : undefined;
-  const L = (en: string, ja: string) =>
-    lang === "dual" ? en + "\n" + ja : text(lang, copy(en, ja));
+  const L = (en: string, ja: string) => text(lang, copy(en, ja));
   useEffect(() => {
     if (!valid) return;
     let live = true;
@@ -216,27 +214,24 @@ export default function Enrollment({
                     {L(countryName(id, "en"), countryName(id, "ja"))}
                   </h3>
                   <strong>
-                    {L(
-                      RESOURCE_INFO[strongest].en + " " + c[strongest],
-                      RESOURCE_INFO[strongest].ja + " " + c[strongest],
-                    )}
+                    <ItemValue display="label" id={strongest} lang={lang}>
+                      {c[strongest]}
+                    </ItemValue>
                   </strong>
-                  <p>
-                    {goal.target === 8
-                      ? L(
-                          "Aim for 8 economy and 5 military.",
-                          "経済力8と軍事力5を目指そう。",
-                        )
-                      : L(
-                          "Aim for " +
-                            goal.target +
-                            " " +
-                            RESOURCE_INFO[goal.resource].en.toLowerCase() +
-                            ".",
-                          RESOURCE_INFO[goal.resource].ja +
-                            goal.target +
-                            "を目指そう。",
-                        )}
+                  <p className="item-line">
+                    {text(lang, copy("Goal", "目標"))}{" "}
+                    <ItemValue
+                      display={goal.resource === strongest ? "icon" : "label"}
+                      id={goal.resource}
+                      lang={lang}
+                    >
+                      {goal.target}
+                    </ItemValue>
+                    {goal.target === 8 && (
+                      <ItemValue display="label" id="mil" lang={lang}>
+                        5
+                      </ItemValue>
+                    )}
                   </p>
                   {selected === id && error && (
                     <p role="alert" className="error">

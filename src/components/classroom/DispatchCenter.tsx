@@ -1,8 +1,11 @@
+import { emptyTrade } from "@/lib/decision";
+import { NoGainWarning } from "./DecisionPreview";
+import { moveFamily } from "./MoveCard";
+import { SymbolIcon } from "./Symbols";
 import {
   text,
   copy,
   countryName,
-  costText,
   friendlyError,
   type Lang,
 } from "@/lib/presentation";
@@ -14,7 +17,7 @@ import {
   type Proposal,
 } from "@/lib/classroom";
 import { useState } from "react";
-import { crossBloc, TRADE_COST, allianceCost } from "@/lib/rules";
+import TreatyPreview from "./TreatyPreview";
 export default function DispatchCenter({
   state: s,
   country: c,
@@ -74,18 +77,23 @@ export default function DispatchCenter({
           id={"dispatch-" + p.id}
           key={p.id}
           className="settled"
+          data-move={moveFamily[p.kind]}
         >
-          {countryName(p.from, lang)} → {countryName(p.to, lang)} ·{" "}
+          <SymbolIcon id={p.kind} /> {countryName(p.from, lang)} →{" "}
+          {countryName(p.to, lang)} ·{" "}
           {p.kind === "TRADE" ? L("Trade", "貿易") : L("Alliance", "同盟")} ·{" "}
           {p.endedByOccupation
             ? L("Ended by occupation", "占領により終了")
             : text(lang, statuses[p.status])}
         </article>
       );
-    const price = p.kind === "TRADE" ? TRADE_COST : allianceCost(p.from, p.to);
+
     return (
       <article
-        className={"dispatch " + (selected === p.id ? "highlight" : "")}
+        data-move={moveFamily[p.kind]}
+        className={
+          "dispatch move-panel " + (selected === p.id ? "highlight" : "")
+        }
         tabIndex={-1}
         id={"dispatch-" + p.id}
         key={p.id}
@@ -102,39 +110,17 @@ export default function DispatchCenter({
             : ""}
         </span>
         <h4>
+          <SymbolIcon id={p.kind} />{" "}
+          {p.kind === "TRADE" ? L("Trade", "貿易") : L("Alliance", "同盟")} ·{" "}
           {countryName(p.from, lang)} → {countryName(p.to, lang)}
         </h4>
-        <p>
-          {p.kind === "TRADE"
-            ? L("Trade agreement", "貿易の合意")
-            : L("Alliance", "同盟")}
-        </p>
-        <p>
-          {isIncoming
-            ? L(
-                "Accepting costs each team 1 action and " +
-                  price +
-                  " influence.",
-                "承認すると双方が行動1回と外交力" + price + "を消費します。",
-              )
-            : costText(p.kind, from, lang, to)}
-        </p>
-        <p>
-          {p.kind === "TRADE"
-            ? L("Both gain 1 economy.", "双方が経済力1を獲得します。")
-            : L(
-                "Both gain 1 political power and become allies. Each ally adds 2 battle support, up to a total of 4.",
-                "双方が政治力1を獲得し、同盟国になります。同盟1国につき2、最大4の援軍を得られます。",
-              )}
-        </p>
-        {crossBloc(p.from, p.to) && (
-          <p>
-            {L(
-              "Different groups: accepting lowers world tension by 1.",
-              "異なるグループ間：承認すると世界の緊張度が1下がります。",
-            )}
-          </p>
-        )}
+        <TreatyPreview
+          state={s}
+          from={from}
+          to={to}
+          kind={p.kind}
+          lang={lang}
+        />
         {isIncoming && (
           <button onClick={() => onRead("offer:" + p.id)}>
             {read.includes("offer:" + p.id)
@@ -146,17 +132,32 @@ export default function DispatchCenter({
           <>
             {reason && <p className="availability">{reason}</p>}
             <div className="controls">
-              <button
-                className="primary"
-                aria-label={L("Accept this agreement", "この合意を承認")}
-                disabled={busy || !!reason}
-                onClick={() => {
-                  onRead("offer:" + p.id);
-                  onSend({ type: "ACCEPT", proposalId: p.id });
-                }}
-              >
-                {L("Accept", "承認")}
-              </button>
+              {!reason && p.kind === "TRADE" && emptyTrade(s, from, to) ? (
+                <NoGainWarning
+                  lang={lang}
+                  disabled={busy}
+                  confirm={() => {
+                    onRead("offer:" + p.id);
+                    onSend({
+                      type: "ACCEPT",
+                      proposalId: p.id,
+                      confirmNoGain: true,
+                    });
+                  }}
+                />
+              ) : (
+                <button
+                  className="primary"
+                  aria-label={L("Accept this agreement", "この合意を承認")}
+                  disabled={busy || !!reason}
+                  onClick={() => {
+                    onRead("offer:" + p.id);
+                    onSend({ type: "ACCEPT", proposalId: p.id });
+                  }}
+                >
+                  {L("Accept", "承認")}
+                </button>
+              )}
               <button
                 disabled={busy || s.phase !== "RUNNING"}
                 onClick={() => onSend({ type: "DECLINE", proposalId: p.id })}
@@ -188,7 +189,9 @@ export default function DispatchCenter({
   return (
     <section className="panel">
       <div className="panel-body">
-        <h2>{L("Diplomatic dispatches", "外交の連絡")}</h2>
+        <h2>
+          <SymbolIcon id="offers" /> {L("Diplomatic dispatches", "外交の連絡")}
+        </h2>
         <p>
           {L(
             "Check both teams’ costs before accepting.",
@@ -197,12 +200,21 @@ export default function DispatchCenter({
         </p>
         {onPropose && c && (
           <div className="controls propose-shortcuts">
-            <button onClick={() => onPropose("TRADE")}>
-              ✉ {L("Propose a trade", "貿易を提案")}
+            <button
+              className="move-shortcut"
+              data-move={moveFamily.TRADE}
+              onClick={() => onPropose("TRADE")}
+            >
+              <SymbolIcon id="TRADE" /> {L("Propose a trade", "貿易を提案")}
             </button>
             {!c.master && (
-              <button onClick={() => onPropose("ALLIANCE")}>
-                ✉ {L("Propose an alliance", "同盟を提案")}
+              <button
+                className="move-shortcut"
+                data-move={moveFamily.ALLIANCE}
+                onClick={() => onPropose("ALLIANCE")}
+              >
+                <SymbolIcon id="ALLIANCE" />{" "}
+                {L("Propose an alliance", "同盟を提案")}
               </button>
             )}
           </div>

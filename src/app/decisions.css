@@ -1,0 +1,466 @@
+/* The same artwork, resource names and order in practice and the live room. */
+.training .practice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+}
+.training .practice-grid .illustrated {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 16px 16px;
+  gap: 12px;
+  background: #fff9eb;
+  color: #132e42;
+  border: 1px solid #d5bd8a;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.training .practice-grid .engraving {
+  margin: 0 -16px;
+  min-height: 0;
+  height: clamp(74px, 12vh, 112px);
+  border-bottom: 2px solid #d3ab66;
+}
+.training .practice-grid .practice-effects {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 1;
+  gap: 0;
+  font: 500 17px/1.35 var(--font-sans);
+  text-align: left;
+  margin: 0;
+}
+.training .practice-grid .illustrated h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 4px 0 11px;
+  font-size: clamp(21px, 3vw, 25px);
+  color: #132e42;
+  text-align: left;
+}
+.training .practice-grid .illustrated h3 .em-icon {
+  width: 32px;
+  height: 32px;
+}
+.training .practice-grid .payer {
+  color: #75410c;
+  text-transform: uppercase;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+.training .practice-grid .primary {
+  background: #163d54;
+  color: white;
+  border-color: #163d54;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+}
+.training .practice-grid .primary:hover {
+  background: #215872;
+}
+.training .practice-grid .primary:focus-visible {
+  outline: 3px solid #96571a;
+  outline-offset: 2px;
+}
+.decision-values {
+  display: grid;
+  gap: 0;
+  font-variant-numeric: tabular-nums;
+}
+.decision-values .item-value,
+.practice-effects .decision-values .item-value {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 7px;
+  padding: 7px 0;
+  border: 0;
+  border-top: 1px solid #d7cbb2;
+  border-radius: 0;
+  background: transparent;
+  color: #122c40;
+  font-size: 17px;
+  white-space: normal;
+  min-height: 40px;
+  text-align: left;
+}
+.decision-values .item-value .em-icon {
+  height: 26px;
+  width: 26px;
+}
+.decision-values .item-value span:not(.em-sr) {
+  font-size: 16px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.decision-values b {
+  white-space: nowrap;
+  color: #142f42;
+}
+.practice-effects .trade-info {
+  padding-top: 10px;
+}
+.training .practice-grid .practice-effects :is(.payer, .trade-info strong) {
+  text-align: left;
+}
+.practice-effects .trade-info strong {
+  display: block;
+  color: #11593e;
+  margin-bottom: 3px;
+}
+.gain-chances {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  padding: 9px 0 2px;
+}
+.gain-chances .chance-title {
+  grid-column: 1/-1;
+  font-weight: 700;
+  color: #113850;
+}
+.move-card .chance-title {
+  display: none;
+}
+.move-card .gain-chances .chance-track {
+  grid-row: 2;
+}
+.gain-chances > span:nth-child(2) {
+  color: #105a42;
+}
+.gain-chances > span:last-child {
+  text-align: right;
+  color: #774307;
+}
+.gain-chances b {
+  margin-right: 0.25em;
+}
+.gain-chances .chance-track {
+  grid-area: 3 / 1 / 4 / 3;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #b67826;
+}
+.chance-track span {
+  display: block;
+  height: 100%;
+  background: #14694f;
+}
+.move-panel .decision-values,
+.move-panel .gain-chances,
+.move-panel .known-gain {
+  display: grid;
+  color: #132e42;
+  background: #fff9eb;
+  padding: 9px 13px;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+.move-panel .decision-values .item-value:first-child {
+  border: 0;
+}
+.move-panel .decision-values strong {
+  color: #105a42;
+}
+.move-panel .no-benefit {
+  background: #ffedc3;
+  padding: 13px;
+  border-radius: 9px;
+  margin: 10px 0;
+}
+.move-panel .no-benefit :is(strong, p) {
+  color: #583200;
+}
+.move-panel .no-benefit button:enabled {
+  background: #15374e;
+  color: white;
+}
+.move-panel .no-benefit button:focus-visible {
+  outline-color: #753c06;
+}
+.move-card .move-effects {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 8px;
+  gap: 6px;
+}
+.move-card .move-effects .item-value {
+  white-space: normal;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 4px;
+}
+.move-card .gain-chances {
+  font-size: 14px;
+  gap: 5px;
+  padding: 4px 0;
+  text-align: left;
+}
+.move-card .gain-chances b {
+  margin: 0;
+}
+.move-card .gain-chances .chance-track {
+  height: 5px;
+}
+.move-card .known-gain {
+  font-size: 14px;
+}
+.resource-definition {
+  flex-basis: 100%;
+  text-align: left;
+}
+.empire-stats aside,
+.training .empire-stats aside {
+  background: #fff6e4;
+  color: #132d41;
+}
+.empire-stats aside strong,
+.training .empire-stats aside strong {
+  color: #613509;
+}
+.empire-stats.learning button[aria-expanded="true"] {
+  background: #305770;
+  color: #fff;
+}
+.empire-stats.learning button {
+  align-content: center;
+  min-height: 80px;
+  padding: 7px 3px;
+}
+.empire-stats.learning small {
+  color: inherit;
+  font-weight: 600;
+}
+.capital {
+  container-type: inline-size;
+}
+@container (max-width:620px) {
+  .capital .learning {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.decision-result .delta-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.decision-result .delta-row button {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  justify-content: start;
+  gap: 7px;
+  text-align: left;
+  padding: 7px 3px;
+  color: #112c40;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-top: 1px solid #cebf9e;
+  border-radius: 0;
+  min-height: 44px;
+}
+.decision-result .delta-row button:is(:hover, [aria-expanded="true"]) {
+  background: #ffe5ad;
+}
+.decision-result .delta-title {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.decision-result .delta-row .resource-item {
+  width: 31px;
+  height: 31px;
+}
+.decision-result .delta-row b {
+  font-size: 19px;
+}
+.decision-result .delta-row small {
+  text-align: center;
+}
+.decision-result .estimate-line summary > span {
+  gap: 4px;
+}
+.roll-reveal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  flex-wrap: wrap;
+  border-radius: 10px;
+  background: #16354a;
+  color: #fff9eb;
+  margin: 8px 0;
+  font: 500 16px/1.35 var(--font-sans);
+}
+.roll-reveal > span {
+  flex: 1 1 125px;
+}
+.roll-reveal .roll-numbers {
+  display: flex;
+  gap: 6px;
+}
+.roll-reveal .roll-numbers b {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 50px;
+  background: #ffdb92;
+  color: #132e42;
+  font: 700 24px/1 var(--font-serif);
+  border-radius: 9px;
+}
+.roll-numbers b.ten {
+  clip-path: polygon(50% 0, 99% 31%, 85% 82%, 50% 100%, 15% 82%, 1% 31%);
+}
+.roll-reveal span strong,
+.decision-result .roll-reveal span strong {
+  color: #ffda91;
+}
+.roll-reveal button {
+  padding: 6px 12px;
+  min-height: 44px;
+  background: #254e68;
+  color: white;
+  border-color: #8cabbc;
+}
+.live-roll {
+  position: fixed;
+  inset: auto 12px max(12px, env(safe-area-inset-bottom));
+  margin: auto;
+  max-width: 540px;
+  z-index: 80;
+}
+.live-roll .roll-reveal {
+  box-shadow: 0 5px 28px #05162866;
+  border: 1px solid #ccaf7e;
+}
+
+.capital .learning {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+.capital .em-goal {
+  margin: 0;
+  padding: 0;
+}
+.capital .learning button {
+  padding: 4px 2px;
+  min-height: 62px;
+  gap: 3px;
+}
+.capital .learning button .resource-item {
+  height: 24px;
+  width: 24px;
+}
+.capital .learning button small {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 880px) {
+  .empire .capital .skyline {
+    max-height: clamp(94px, 14dvh, 145px);
+    background-size: cover;
+  }
+}
+.world-table .world-label {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.world-table .item-value {
+  justify-content: center;
+}
+@media (max-width: 720px) {
+  .world-label {
+    display: none;
+  }
+}
+.roll-numbers .rolling {
+  overflow: hidden;
+}
+.roll-numbers .die-faces {
+  height: 50px;
+}
+.roll-numbers .die-faces span {
+  display: grid;
+  place-items: center;
+  height: 50px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roll-numbers .die-faces {
+    animation: change-face 0.88s steps(5, end) forwards;
+  }
+  @keyframes change-face {
+    to {
+      transform: translateY(-250px);
+    }
+  }
+  .roll-numbers b.rolling {
+    animation: roll-die 0.92s ease-out both;
+  }
+  @keyframes roll-die {
+    0% {
+      transform: translateY(-9px) rotate(-470deg);
+    }
+    56% {
+      transform: translateY(4px) rotate(-106deg);
+    }
+    78% {
+      transform: translateY(-4px) rotate(14deg);
+    }
+    100% {
+      transform: none;
+    }
+  }
+}
+@container (max-width:310px) {
+  .decision-values .item-value span:not(.em-sr) {
+    font-size: 15px;
+  }
+  .decision-values .item-value b {
+    font-size: 15px;
+  }
+  .decision-result .delta-row button {
+    grid-template-columns: 26px 1fr auto;
+    gap: 5px;
+  }
+  .decision-result .delta-title {
+    grid-column: 2/4;
+  }
+  .decision-result .delta-row b {
+    grid-column: 2;
+  }
+  .decision-result .delta-row .resource-item {
+    grid-row: span 2;
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (max-width: 650px) {
+  .training .practice-grid {
+    grid-template-columns: 1fr;
+  }
+  .training .practice-grid .illustrated {
+    padding: 0 12px 12px;
+  }
+  .training .practice-grid .engraving {
+    margin: 0 -12px;
+    height: 72px;
+  }
+  .training .practice-grid .practice-effects {
+    font-size: 16px;
+  }
+  .training .empire-stats.learning {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

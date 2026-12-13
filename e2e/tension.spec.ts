@@ -103,9 +103,12 @@ test("world tension shows to everyone and falls when rival groups agree a trade"
       .getByRole("navigation", { name: /Classroom navigation/ })
       .getByRole("button", { name: /^Diplomacy/ })
       .click();
-    await expect(
-      germanyPage.getByText(/Different groups: accepting lowers world tension/),
-    ).toBeVisible();
+    const terms = germanyPage.locator(".dispatch .preview-gains");
+    await expect(terms.getByText(/Different groups/)).toBeVisible();
+    const change = terms.getByRole("button", { name: /World tension/ });
+    await expect(change).toContainText(`${start} → ${after}`);
+    await change.click();
+    await expect(change.getByText(/World tension/)).toBeVisible();
     await germanyPage
       .getByRole("button", { name: /Accept this agreement/ })
       .click();
@@ -136,6 +139,24 @@ test("world tension shows to everyone and falls when rival groups agree a trade"
       fullPage: true,
     });
     await ukPage.setViewportSize({ width: 390, height: 844 });
+    await ukPage.evaluate(() => scrollTo(0, 0));
+    const world = ukPage.locator(".world-table");
+    await expect(world.locator("thead button")).toHaveCount(5);
+    for (const width of [320, 390]) {
+      await ukPage.setViewportSize({ width, height: 844 });
+      const key = world.getByRole("button", { name: /Diplomatic influence/ });
+      await key.click();
+      await expect(world.locator("caption")).toContainText(
+        "Diplomatic influence",
+      );
+      expect(
+        await world.evaluate(
+          (el) =>
+            el.parentElement!.scrollWidth <= el.parentElement!.clientWidth,
+        ),
+      ).toBe(true);
+      await key.click();
+    }
     await ukPage.evaluate(() => scrollTo(0, 0));
     await ukPage.screenshot({
       path: "test-results/tension-mobile.png",

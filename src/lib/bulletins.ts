@@ -67,8 +67,7 @@ export function awards(s: State) {
 
 export function bulletins(s: State, lang: Lang, since = 0) {
   const won = awards(s),
-    L = (en: string, ja: string) =>
-      lang === "dual" ? en + "\n" + ja : text(lang, copy(en, ja));
+    L = (en: string, ja: string) => text(lang, copy(en, ja));
   const entries = s.events.filter(
     (e) =>
       e.sequence > since &&

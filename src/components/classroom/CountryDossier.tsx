@@ -1,3 +1,4 @@
+import { SymbolIcon } from "./Symbols";
 import { INITIAL_COUNTRIES } from "@/lib/gameEngine";
 import {
   activeEffects,
@@ -101,7 +102,8 @@ export default function CountryDossier({
           </ul>
         </details>
         <label className="goal-progress">
-          {text(lang, RESOURCE_INFO[g.resource])}: {c[g.resource]} / {g.target}
+          <SymbolIcon id={g.resource} /> {text(lang, RESOURCE_INFO[g.resource])}
+          : {c[g.resource]} / {g.target}
           <progress value={Math.min(c[g.resource], g.target)} max={g.target} />
         </label>
         <p className="score-line">
@@ -120,18 +122,23 @@ export default function CountryDossier({
             "見込まれる貢納を含みます。終了までの変化によって得点は変わります。",
           )}
         </small>
-        <h3>{L("World tension", "世界の緊張度")}</h3>
+        <h3>
+          <SymbolIcon id="tension" /> {L("World tension", "世界の緊張度")}
+        </h3>
         <p>
           {L(
             s.generalWar
               ? "General war ended the peace bonus for everyone."
-              : `Tension ${s.tension}/10. Independent countries earn 3 extra points at the end at 0–4, or 1 at 5–7. Reaching 10 permanently ends the bonus.`,
+              : `Tension ${s.tension}/10. Independent countries earn 3 extra points at the end at 0~4, or 1 at 5~7. Reaching 10 permanently ends the bonus.`,
             s.generalWar
               ? "全面戦争により全員の平和ボーナスがなくなりました。"
-              : `緊張度${s.tension}/10。終了時に0〜4なら独立国に3点、5〜7なら1点追加。一度でも10に達するとボーナスは消滅します。`,
+              : `緊張度${s.tension}/10。終了時に0~4なら独立国に3点、5~7なら1点追加。一度でも10に達するとボーナスは消滅します。`,
           )}
         </p>
-        <h3>{L("Your national advantage", "国の特殊能力")}</h3>
+        <h3>
+          <SymbolIcon id="SPECIAL" />{" "}
+          {L("Your national advantage", "国の特殊能力")}
+        </h3>
         <details>
           <summary>
             {c.special
@@ -251,9 +258,12 @@ function ShortBriefing({
             <span className="briefing-number" aria-hidden="true">
               2
             </span>
-            <h3>{L("How you score", "得点の取り方")}</h3>
+            <h3>
+              <SymbolIcon id="vp" /> {L("How you score", "得点の取り方")}
+            </h3>
             <p className="briefing-goal">{text(lang, g.primary)}</p>
             <label className="goal-progress">
+              <SymbolIcon id={g.resource} />{" "}
               {text(lang, RESOURCE_INFO[g.resource])}: {c[g.resource]} /{" "}
               {g.target}
               <progress
@@ -272,7 +282,10 @@ function ShortBriefing({
             <span className="briefing-number" aria-hidden="true">
               3
             </span>
-            <h3>{L("Your special power", "国の特殊能力")}</h3>
+            <h3>
+              <SymbolIcon id="SPECIAL" />{" "}
+              {L("Your special power", "国の特殊能力")}
+            </h3>
             <p>
               <strong>
                 {text(lang, copy(d.special_title_en, d.special_title_ja))}
@@ -318,15 +331,17 @@ function ShortBriefing({
               {L(points === 1 ? "victory point" : "victory points", "勝利点")}
             </strong>
           </p>
-          <h3>{L("World tension", "世界の緊張度")}</h3>
+          <h3>
+            <SymbolIcon id="tension" /> {L("World tension", "世界の緊張度")}
+          </h3>
           <p>
             {L(
               s.generalWar
                 ? "General war ended the peace bonus for everyone."
-                : `Tension ${s.tension}/10. Independent countries earn 3 extra points at the end at 0–4, or 1 at 5–7. Reaching 10 permanently ends the bonus.`,
+                : `Tension ${s.tension}/10. Independent countries earn 3 extra points at the end at 0~4, or 1 at 5~7. Reaching 10 permanently ends the bonus.`,
               s.generalWar
                 ? "全面戦争により全員の平和ボーナスがなくなりました。"
-                : `緊張度${s.tension}/10。終了時に0〜4なら独立国に3点、5〜7なら1点追加。一度でも10に達するとボーナスは消滅します。`,
+                : `緊張度${s.tension}/10。終了時に0~4なら独立国に3点、5~7なら1点追加。一度でも10に達するとボーナスは消滅します。`,
             )}
           </p>
           <p className="advice">
