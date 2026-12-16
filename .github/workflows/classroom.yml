@@ -28,5 +28,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Load production routes without CommonJS support for ES modules
+        run: |
+          node --no-experimental-require-module -e '
+            for (const route of ["health", "classroom", "auth/[...all]"]) {
+              require("./.next/server/app/api/" + route + "/route.js");
+            }
+          '
       - run: npx playwright install --with-deps chromium
       - run: npx --yes firebase-tools@15.23.0 emulators:exec --only auth,firestore --project demo-classroom "npm run teacher:setup && npm run test:e2e"

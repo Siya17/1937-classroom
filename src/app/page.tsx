@@ -75,12 +75,28 @@ export default function Home() {
           body: JSON.stringify(values),
         });
         if (!response.ok) {
-          setError(
-            L(
-              "Incorrect email or password.",
-              "メールアドレスまたはパスワードが正しくありません。",
-            ),
-          );
+          if (response.status === 401) {
+            setError(
+              L(
+                "Check your email and password and make sure you have a teacher account.",
+                "メールアドレスとパスワードが正しいか、教員用アカウントかを確認してください。",
+              ),
+            );
+          } else if (response.status === 429) {
+            setError(
+              L(
+                "Too many attempts. Wait 10 seconds and try again.",
+                "試行回数が多すぎます。10秒待ってからもう一度お試しください。",
+              ),
+            );
+          } else {
+            setError(
+              L(
+                "Teacher sign-in is unavailable. Please try again later.",
+                "現在、教員ログインを利用できません。しばらくしてからもう一度お試しください。",
+              ),
+            );
+          }
           return;
         }
         await load();
