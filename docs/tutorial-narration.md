@@ -1,6 +1,13 @@
 # 1937 — short introduction narration
 
-The UK example follows one optional practice decision. Practice uses the selected country and the same rules as live play. It saves only completion.
+The voice-over script for the tutorial video, in English and Japanese. It runs about 2½ minutes per language.
+
+## How to use it
+
+- **Two separate recordings.** Read the English and Japanese scripts as two separate tracks; do not mix languages in one video. Set the app to the same language before recording its screens.
+- **What to show while reading.** Follow the scene plan in [notebooklm-source.md](notebooklm-source.md#scene-plan), which says what should be on screen at each moment.
+- **The example.** The script follows the United Kingdom through one optional practice decision. Practice uses the same rules as the real game but never changes it; it only records that the student finished. To film it, join a room as the UK and open practice.
+- **Keep the numbers exact.** Every number below matches the game (Rules v4). If you reword anything, check it against [Exact mechanics to preserve](notebooklm-source.md#exact-mechanics-to-preserve).
 
 ## English narration
 

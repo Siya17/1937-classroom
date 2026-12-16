@@ -1,5 +1,12 @@
 # Make Can 1937 Go Right? easier to play
 
+> **Status: completed (December 2026). Kept as a record; do not follow it as current instructions.** The changes below were made, and the results are recorded in [VERIFICATION.md](../VERIFICATION.md). Two things have changed since it was written:
+>
+> - **Offers now hold an action.** The plan says sending an offer "reserves nothing". Under Rules v4 an offer holds one of the sender's actions until it is answered. See [What changed in v4](technical.md#what-changed-in-v4).
+> - **Code links point to line numbers from December 2026** and may no longer land on the right line.
+>
+> For how the game works today, read the [README](../README.md) and the [technical notes](technical.md).
+
 Help students join quickly, understand what a choice will cost, and explain what happened at the end of a round. Give the teacher an obvious next step at each stage of the game.
 
 ## In scope
