@@ -14,7 +14,7 @@ export type Since = {
   version: number;
   /** Highest event sequence held (sequences have gaps for private events). */
   events: number;
-  /** Number of round summaries held (append-only). */
+  /** Number of round summaries held. Early finishes revise the last summary. */
   summaries: number;
 };
 /** The whole answer when nothing changed since the cursor. */
@@ -53,6 +53,13 @@ export function slimFor(view: RoomView, since?: Since): Reply {
     return view;
   if (since.version === view.version)
     return unchangedReply(view.version, view.serverNow);
+  // A viewer who saw the recap needs the revised final scores, even though
+  // the number of rounds did not change.
+  if (
+    view.state.plannedRounds &&
+    since.summaries === view.state.summaries.length
+  )
+    return view;
   return {
     ...view,
     state: {

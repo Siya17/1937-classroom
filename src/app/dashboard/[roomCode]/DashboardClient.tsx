@@ -54,6 +54,7 @@ import { RollReveal, actionRoll } from "@/components/classroom/RollReveal";
 import DecisionResult from "@/components/classroom/DecisionResult";
 import PracticeTutorial from "@/components/classroom/PracticeTutorial";
 import TeacherControls, {
+  BreakControls,
   JoiningCode,
 } from "@/components/classroom/TeacherControls";
 import ResourceDisplay from "@/components/classroom/ResourceDisplay";
@@ -391,7 +392,12 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     } catch (e) {
       restoring.current = true;
       setConnected(false);
-      if (e instanceof ServerError && e.message.startsWith("Join this room")) {
+      const missing =
+        e instanceof ServerError && e.message.startsWith("Room not found");
+      if (
+        missing ||
+        (e instanceof ServerError && e.message.startsWith("Join this room"))
+      ) {
         viewRef.current = null;
         setView(null);
         setPending(null);
@@ -399,7 +405,14 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
           sessionStorage.removeItem("pending_" + roomCode);
         } catch {}
       }
-      setError(friendlyError(e, lang));
+      setError(
+        missing
+          ? copy(
+              "This classroom no longer exists. Check the room code with your teacher.",
+              "このルームはありません。先生にルームコードを確認してください。",
+            )
+          : friendlyError(e, lang),
+      );
     }
   }, [roomCode, lang, show]);
   const gameId = view?.gameId;
@@ -746,7 +759,6 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     />
   );
   const viewer = !!c && !leads(view);
-  const autoBreak = s.automatic && s.phase === "BETWEEN_ROUNDS";
   const summary = (
     <PhaseSummary state={s} lang={lang} clock={clock} country={c?.name} />
   );
@@ -815,10 +827,6 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     !practice &&
     (tourOnScreen || !waitingSpotlights) &&
     tourAgain;
-  const startLabel =
-    s.phase === "LOBBY"
-      ? L("Start first round", "最初のラウンドを開始")
-      : L(`Start round ${s.round + 1}`, `ラウンド${s.round + 1}を開始`);
   if (projection) {
     const publicView = forProjector(view),
       publicState = publicView.state;
@@ -955,25 +963,18 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                   {L("Retry pending request", "保留中の操作を再試行")}
                 </button>
               )}
-              {autoBreak && (
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    send({ type: s.deadline === null ? "RESUME" : "PAUSE" })
-                  }
-                >
-                  {s.deadline === null
-                    ? L("Resume recap", "結果表示を再開")
-                    : L("Pause recap", "結果表示を一時停止")}
-                </button>
-              )}
-              {(s.phase === "LOBBY" ||
-                (!autoBreak && s.phase === "BETWEEN_ROUNDS")) && (
+              <BreakControls
+                state={s}
+                lang={lang}
+                send={send}
+                busy={busy || !!pending}
+              />
+              {s.phase === "LOBBY" && (
                 <button
                   disabled={busy || view.teams.length < 2}
                   onClick={() => send({ type: "START" })}
                 >
-                  ▶ {startLabel}
+                  ▶ {L("Start first round", "最初のラウンドを開始")}
                 </button>
               )}
               {s.phase === "RUNNING" && (

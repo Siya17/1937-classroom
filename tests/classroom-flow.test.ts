@@ -7,6 +7,8 @@ import {
   projectedRoundScore,
   closeRound,
   settleClock,
+  canJoin,
+  canDeleteGame,
   type State,
 } from "../src/lib/classroom";
 import { suggestions } from "../src/lib/suggestions";
@@ -14,6 +16,75 @@ import { get, world, now } from "./helpers-v4";
 
 const host = (s: State, type: string, time: number) =>
   execute(s, { type, round: s.round }, null, true, time, () => 1);
+
+test("a scheduled stop survives an expired timer and lasts only one recap", () => {
+  const s = host(classroomPreset(), "START", now);
+  const end = s.deadline!;
+  const scheduled = host(s, "HOLD_AFTER_ROUND", now);
+  assert.equal(scheduled.deadline, end);
+  const held = settleClock(scheduled, end + 60000, () => assert.fail());
+  assert.equal(held.phase, "BETWEEN_ROUNDS");
+  assert.equal(held.deadline, null);
+  assert.equal(held.remaining, 15);
+  assert.ok(canDeleteGame(held));
+  const next = host(held, "START", end + 70000);
+  assert.equal(next.round, 2);
+  assert.equal(host(next, "CLOSE", end + 71000).deadline, end + 86000);
+  const cancelled = host(scheduled, "CANCEL_HOLD", now);
+  const timed = host(cancelled, "CLOSE", now);
+  assert.equal(timed.deadline, now + 15000);
+  assert.ok(!canDeleteGame(timed));
+  assert.ok(!canDeleteGame(s));
+  assert.ok(canDeleteGame(host(s, "PAUSE", now)));
+});
+
+test("late joining is a teacher choice and closes for the next round", () => {
+  const s = host(classroomPreset(), "START", now);
+  assert.equal(canJoin(s, now), false);
+  for (const type of [
+    "OPEN_JOINING",
+    "CLOSE_JOINING",
+    "HOLD_AFTER_ROUND",
+    "CANCEL_HOLD",
+    "FINISH",
+  ])
+    assert.throws(
+      () => execute(s, { type, round: 1 }, "UK", false, now, () => 1),
+      /Teacher/,
+    );
+  const open = host(s, "OPEN_JOINING", now);
+  assert.equal(open.locked, true);
+  assert.ok(canJoin(open, now));
+  assert.ok(!canJoin(open, open.deadline!));
+  const paused = host(open, "PAUSE", now);
+  assert.ok(canJoin(paused, now));
+  assert.ok(!canJoin(host(paused, "CLOSE_JOINING", now), now));
+  const recap = host(paused, "CLOSE", now);
+  assert.ok(canJoin(recap, now));
+  assert.ok(!canJoin(host(recap, "START", now), now));
+  assert.ok(!canJoin(host(recap, "FINISH", now), now));
+});
+
+test("finishing a recap gives the same results as a scheduled final round, without a second tribute or score", () => {
+  for (const tension of [3, 6, 9]) {
+    const s = world("France", "UK");
+    get(s, "UK").master = "France";
+    s.tension = tension;
+    assert.throws(() => host(s, "FINISH", now));
+    const expected = host({ ...s, totalRounds: 1 }, "CLOSE", now);
+    const recap = host(s, "CLOSE", now);
+    assert.ok(canDeleteGame(recap));
+    const final = host(recap, "FINISH", now + 1000);
+    assert.deepEqual(final.countries, expected.countries);
+    assert.deepEqual(final.summaries, expected.summaries);
+    assert.equal(final.phase, "FINISHED");
+    assert.equal(final.totalRounds, 1);
+    assert.equal(final.plannedRounds, 3);
+    assert.equal(final.deadline, null);
+    assert.throws(() => host(final, "FINISH", now + 2000));
+    assert.throws(() => host(final, "START", now + 2000));
+  }
+});
 
 test("nine rounds give 50 minutes of play and eight recaps, including late and duplicate polls", () => {
   let s = host(classroomPreset(), "START", now);

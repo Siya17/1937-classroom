@@ -163,7 +163,9 @@ The authoritative engine and bilingual action reference live in `src/lib/classro
 
 The teacher's private student roster manages names, practice completion, seat limits, transfers, leadership and recovery (see the [teacher guide](classroom-rehearsal.md) for how to use it). Moves and swaps are only allowed in the lobby or during a paused round or recap. A Firestore transaction protects the membership update and both leadership changes. Each seat assignment has a revision that is checked on every command, practice acknowledgement and poll; a new assignment invalidates the previous history cursor. Projection view runs on the teacher's signed-in device, so keep physical control of it.
 
-Automatic rooms run a 15-second recap between rounds. A long disconnection pauses progress. Custom rooms wait for the teacher to start each round.
+Automatic rooms run a 15-second recap between rounds. A long disconnection pauses progress. The teacher can schedule a pause at the next recap or pause it directly. Custom rooms wait for the teacher to start each round. Finishing early revises the last summary with the peace bonus, so clients that already saw that recap receive a full update. Rematches use the original round count.
+
+After play starts, the teacher can reopen enrollment for existing teams and raise seat limits. Starting a round or finishing the game closes enrollment. Only the room owner can delete a game. The transaction checks that the game is in the lobby, paused, waiting between rounds without a timer, finished or archived.
 
 ## Data and security
 

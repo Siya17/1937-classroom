@@ -133,6 +133,12 @@ export type State = {
   duration: number;
   /** Absent on existing rooms, which remain teacher-paced. */
   automatic?: boolean;
+  /** One-shot hold on the next automatic recap. */
+  pauseAfterRound?: boolean;
+  /** Late arrivals may take seats, but the participating countries stay fixed. */
+  lateJoining?: boolean;
+  /** Retain the original settings for a rematch when the teacher ends early. */
+  plannedRounds?: number;
   deadline: number | null;
   remaining: number;
   locked: boolean;
@@ -443,6 +449,26 @@ export function projectedRoundScore(c: Country, s: State) {
   const econ = capResource(c.econ + (tributeTransfers(s).get(c.name) ?? 0));
   return score({ ...c, econ }, s) + projectedPeace(c, s);
 }
+export function stoppedBetweenRounds(s: State) {
+  return s.phase === "BETWEEN_ROUNDS" && s.deadline === null;
+}
+
+export function canDeleteGame(s: State) {
+  return (
+    ["LOBBY", "PAUSED", "FINISHED", "ARCHIVED"].includes(s.phase) ||
+    stoppedBetweenRounds(s)
+  );
+}
+
+export function canJoin(s: State, now: number) {
+  if (s.phase === "LOBBY") return !s.locked;
+  return (
+    !!s.lateJoining &&
+    ["RUNNING", "PAUSED", "BETWEEN_ROUNDS"].includes(s.phase) &&
+    (s.deadline === null || now < s.deadline)
+  );
+}
+
 export function closeRound(s: State, now: number) {
   if (s.phase !== "RUNNING" && s.phase !== "PAUSED") return;
   s.proposals
@@ -482,11 +508,8 @@ export function closeRound(s: State, now: number) {
     });
   }
   const scores: Record<string, number> = {};
-  // When the last round closes, a calm world rewards every independent country.
-  const peace =
-    s.round >= s.totalRounds ? peaceBonus(s.tension, s.generalWar) : 0;
   for (const c of s.countries) {
-    scores[c.name] = score(c, s) + (peace && !c.master ? peace : 0);
+    scores[c.name] = score(c, s);
     c.vp += scores[c.name];
   }
   s.summaries.push({
@@ -498,25 +521,11 @@ export function closeRound(s: State, now: number) {
   });
   s.phase = s.round >= s.totalRounds ? "FINISHED" : "BETWEEN_ROUNDS";
   const recap = s.automatic && s.phase === "BETWEEN_ROUNDS";
-  s.deadline = recap ? now + CLASSROOM.recap * 1000 : null;
+  s.deadline =
+    recap && !s.pauseAfterRound ? now + CLASSROOM.recap * 1000 : null;
   s.remaining = recap ? CLASSROOM.recap : 0;
-  if (s.round >= s.totalRounds)
-    s.events.push({
-      sequence: s.events.length + 1,
-      round: s.round,
-      at: now,
-      category: "EVENT",
-      message: peace
-        ? {
-            en: `Peace held at world tension ${s.tension}: every independent country earns ${peace} victory points.`,
-            ja: `世界の緊張度${s.tension}で平和を保ちました。独立国はすべて勝利点${peace}を獲得します。`,
-          }
-        : {
-            en: `The game ended at world tension ${s.tension}: no peace bonus.`,
-            ja: `世界の緊張度${s.tension}でゲームが終了しました。平和ボーナスはありません。`,
-          },
-      draws: [],
-    });
+  delete s.pauseAfterRound;
+  if (s.phase === "FINISHED") finishGame(s, now);
   s.events.push({
     sequence: s.events.length + 1,
     round: s.round,
@@ -526,6 +535,41 @@ export function closeRound(s: State, now: number) {
       en: "Round closed. Review the scoring summary.",
       ja: "ラウンド終了。得点を確認してください。",
     },
+    draws: [],
+  });
+}
+
+// The round is already scored. Apply only the end-of-game bonus, once.
+function finishGame(s: State, now: number) {
+  const last = s.summaries.at(-1);
+  requireRule(last && last.round === s.round, "No scored round");
+  if (s.totalRounds > s.round) s.plannedRounds = s.totalRounds;
+  s.totalRounds = s.round;
+  s.phase = "FINISHED";
+  s.deadline = null;
+  s.remaining = 0;
+  delete s.lateJoining;
+  const peace = peaceBonus(last.tension ?? s.tension, s.generalWar);
+  for (const c of s.countries) {
+    if (last.resources[c.name].master) continue;
+    c.vp += peace;
+    last.scores[c.name] += peace;
+    last.resources[c.name].vp += peace;
+  }
+  s.events.push({
+    sequence: s.events.length + 1,
+    round: s.round,
+    at: now,
+    category: "EVENT",
+    message: peace
+      ? {
+          en: `Peace held at world tension ${s.tension}: every independent country earns ${peace} victory points.`,
+          ja: `世界の緊張度${s.tension}で平和を保ちました。独立国はすべて勝利点${peace}を獲得します。`,
+        }
+      : {
+          en: `The game ended at world tension ${s.tension}: no peace bonus.`,
+          ja: `世界の緊張度${s.tension}でゲームが終了しました。平和ボーナスはありません。`,
+        },
     draws: [],
   });
 }
@@ -807,9 +851,20 @@ export function execute(
   };
   if (cmd.type === "SYNC") return s;
   if (
-    ["START", "PAUSE", "RESUME", "CLOSE", "LOCK", "ADJUST", "ARCHIVE"].includes(
-      cmd.type,
-    )
+    [
+      "START",
+      "PAUSE",
+      "RESUME",
+      "CLOSE",
+      "LOCK",
+      "ADJUST",
+      "ARCHIVE",
+      "HOLD_AFTER_ROUND",
+      "CANCEL_HOLD",
+      "FINISH",
+      "OPEN_JOINING",
+      "CLOSE_JOINING",
+    ].includes(cmd.type)
   ) {
     requireRule(teacher, "Teacher access required / 教員権限が必要です");
     requireRule(
@@ -818,7 +873,33 @@ export function execute(
       "STALE_ROUND",
     );
     requireRule(s.phase !== "ARCHIVED", "Game is archived");
-    if (cmd.type === "LOCK") s.locked = !s.locked;
+    if (cmd.type === "LOCK") {
+      requireRule(s.phase === "LOBBY", "Only the lobby can be locked");
+      s.locked = !s.locked;
+    }
+    if (cmd.type === "OPEN_JOINING" || cmd.type === "CLOSE_JOINING") {
+      requireRule(
+        ["RUNNING", "PAUSED", "BETWEEN_ROUNDS"].includes(s.phase),
+        "No active game",
+      );
+      s.lateJoining = cmd.type === "OPEN_JOINING";
+    }
+    if (cmd.type === "HOLD_AFTER_ROUND" || cmd.type === "CANCEL_HOLD") {
+      requireRule(
+        s.automatic &&
+          s.round < s.totalRounds &&
+          (s.phase === "RUNNING" || s.phase === "PAUSED"),
+        "No automatic next round",
+      );
+      s.pauseAfterRound = cmd.type === "HOLD_AFTER_ROUND";
+    }
+    if (cmd.type === "FINISH") {
+      requireRule(
+        s.phase === "BETWEEN_ROUNDS",
+        "Finish only between rounds / ラウンド間に終了してください",
+      );
+      finishGame(s, now);
+    }
     if (cmd.type === "ARCHIVE") {
       requireRule(
         s.phase === "FINISHED" || s.phase === "LOBBY",
@@ -881,6 +962,7 @@ export function execute(
       s.round++;
       s.phase = "RUNNING";
       s.locked = true;
+      delete s.lateJoining;
       s.remaining =
         s.automatic && s.round === 1 ? CLASSROOM.opening : s.duration;
       s.deadline = now + s.remaining * 1000;

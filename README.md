@@ -20,9 +20,9 @@ Students play on their phones or laptops. The teacher runs the game from their o
 
 1. **The teacher creates a room.** Choose **9 rounds · Automatic** (recommended) or **Custom · Teacher starts each round**.
 2. **Everyone joins.** Students scan the same QR code, type a nickname and choose a country. The first person in a country becomes its leader. Each country has three seats, and the teacher can add a seat. Teams read **Briefing & power** together, then each student can try one practice decision.
-3. **The teacher starts the game.** At least two countries need players. Countries nobody picked stay out, and no new teams can join after the start.
+3. **The teacher starts the game.** At least two countries need players. Countries nobody picked stay out, and **Add students** lets late arrivals join an existing team.
 4. **Each round** begins with a world event that changes some countries' resources. Teams talk, then use their two actions: develop their country, send or answer offers, attack, spy or use their special power. All of a team's devices share the same two actions.
-5. **When time is up**, teams see their points and a 15-second recap before the next round starts. The teacher can pause, end a round early or start the next round.
+5. **When time is up**, teams see their points and a 15-second recap before the next round starts. Choose **Pause after this round** to hold the recap for discussion. You can then start the next round or finish the game early with final scores.
 6. **At the end**, everyone sees the winning country (or countries, if tied), the class result, the score history and medals. The teacher can download the results, archive the game or start a rematch.
 
 ## The rules in brief

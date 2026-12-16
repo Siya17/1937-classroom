@@ -19,6 +19,9 @@ import {
   type Team,
 } from "@/lib/rooms";
 import {
+  canDeleteGame,
+  canJoin,
+  stoppedBetweenRounds,
   effectivePhase,
   execute,
   initialState,
@@ -63,6 +66,7 @@ const requestSchema = z.object({
     .regex(/^[A-Z0-9-]{3,20}$/)
     .optional(),
   title: z.string().trim().min(1).max(100).optional(),
+  gameId: z.string().max(64).optional(),
   name: z.string().trim().min(1).max(60).optional(),
   country: z.enum(INITIAL_COUNTRIES.map((c) => c.name_en)).optional(),
   code: z.string().max(40).optional(),
@@ -93,6 +97,11 @@ const requestSchema = z.object({
         "SYNC",
         "START",
         "CLOSE",
+        "HOLD_AFTER_ROUND",
+        "CANCEL_HOLD",
+        "FINISH",
+        "OPEN_JOINING",
+        "CLOSE_JOINING",
         "PAUSE",
         "RESUME",
         "LOCK",
@@ -259,13 +268,18 @@ export async function POST(req: NextRequest) {
       if (data.op === "roster") {
         return NextResponse.json(
           {
-            open: game.state.phase === "LOBBY" && !game.state.locked,
+            open: canJoin(game.state, Date.now()),
+            existingOnly: game.state.phase !== "LOBBY",
             returning: !!device,
-            seats: game.teams.map((t) => ({
-              country: t.country,
-              count: t.sessions.filter(active).length,
-              capacity: t.capacity,
-            })),
+            seats: game.teams
+              .filter((t) =>
+                game.state.countries.some((c) => c.name === t.country),
+              )
+              .map((t) => ({
+                country: t.country,
+                count: t.sessions.filter(active).length,
+                capacity: t.capacity,
+              })),
             claimed: game.teams.map((t) => t.country),
           },
           { headers: { "Cache-Control": "no-store" } },
@@ -295,6 +309,10 @@ export async function POST(req: NextRequest) {
     }
     const result = await transact(ref.path, async (tx) => {
       const game = readGame(await tx.get(ref));
+      if (data.gameId && data.gameId !== game.id)
+        throw new Error(
+          "Room has changed. Refresh first. / ルームが変わりました。再読み込みしてください。",
+        );
       const original = game.state;
       const isTeacher = game.teacherId === teacherId;
       const membership = findDevice(game, token);
@@ -394,7 +412,10 @@ export async function POST(req: NextRequest) {
           if (original.phase === "ARCHIVED")
             throw new Error("Game archived / このゲームはアーカイブ済みです");
         } else {
-          if (original.locked || original.phase !== "LOBBY")
+          if (
+            !canJoin(original, Date.now()) ||
+            (original.phase !== "LOBBY" && (!enrolling || !team))
+          )
             throw new Error(
               "Room is closed to new teams / このルームは新規参加を締め切りました",
             );
@@ -453,10 +474,15 @@ export async function POST(req: NextRequest) {
           return { pin };
         }
         const lobby = original.phase === "LOBBY";
+        const addingSeat =
+          data.op === "capacity" &&
+          (data.capacity ?? 0) > source.capacity &&
+          ["RUNNING", "BETWEEN_ROUNDS"].includes(original.phase);
         if (
           !lobby &&
           original.phase !== "PAUSED" &&
-          !(original.phase === "BETWEEN_ROUNDS" && original.deadline === null)
+          !stoppedBetweenRounds(original) &&
+          !addingSeat
         )
           throw new Error("Pause first / 一時停止してください");
         if (data.op === "capacity") {
@@ -546,8 +572,10 @@ export async function POST(req: NextRequest) {
         if (!isTeacher)
           throw new Error("Teacher access required / 教員権限が必要です");
         if (data.op === "delete") {
-          if (!["FINISHED", "ARCHIVED", "LOBBY"].includes(original.phase))
-            throw new Error("Finish the game first");
+          if (!canDeleteGame(original))
+            throw new Error(
+              "Pause or finish the game first / ゲームを一時停止または終了してください",
+            );
           await deleteGame(tx, room, game);
           return { deleted: true };
         }

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { api } from "@/lib/client";
+import { canDeleteGame, type State } from "@/lib/classroom";
 import {
   RESOURCE_INFO,
   countryName,
@@ -58,6 +59,82 @@ export function JoiningCode({
     </div>
   );
 }
+export function BreakControls({
+  state: s,
+  lang,
+  send,
+  busy,
+}: {
+  state: State;
+  lang: Lang;
+  send: Send;
+  busy: boolean;
+}) {
+  const L = (en: string, ja: string) => text(lang, copy(en, ja));
+  if (s.phase === "BETWEEN_ROUNDS") {
+    return (
+      <>
+        {s.automatic && (
+          <button
+            disabled={busy}
+            onClick={() =>
+              send({ type: s.deadline === null ? "RESUME" : "PAUSE" })
+            }
+          >
+            {s.deadline === null
+              ? L("Resume recap", "結果表示を再開")
+              : L("Pause recap", "結果表示を一時停止")}
+          </button>
+        )}
+        {s.deadline === null && (
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => send({ type: "START" })}
+          >
+            {L("Start next round", "次のラウンド開始")}
+          </button>
+        )}
+        <button
+          disabled={busy}
+          onClick={() => {
+            if (
+              confirm(
+                L(
+                  `Finish the game after round ${s.round}? Final scores will include any peace bonus. You cannot resume this game.`,
+                  `ラウンド${s.round}でゲームを終了しますか？条件を満たす場合は平和ボーナスを加えて最終得点を確定します。再開はできません。`,
+                ),
+              )
+            )
+              send({ type: "FINISH" });
+          }}
+        >
+          {L("Finish game early", "ここでゲームを終了")}
+        </button>
+      </>
+    );
+  }
+  if (
+    !s.automatic ||
+    s.round >= s.totalRounds ||
+    (s.phase !== "RUNNING" && s.phase !== "PAUSED")
+  )
+    return null;
+  return (
+    <button
+      disabled={busy}
+      aria-pressed={!!s.pauseAfterRound}
+      onClick={() =>
+        send({ type: s.pauseAfterRound ? "CANCEL_HOLD" : "HOLD_AFTER_ROUND" })
+      }
+    >
+      {s.pauseAfterRound
+        ? L("Pause scheduled · Cancel", "停止予約済み・取り消す")
+        : L("Pause after this round", "このラウンドの後で一時停止")}
+    </button>
+  );
+}
+
 export default function TeacherControls({
   view,
   lang,
@@ -135,7 +212,7 @@ export default function TeacherControls({
       const r = await api<{ room: string }>({
         op: "create",
         title: view.title,
-        rounds: s.totalRounds,
+        rounds: s.plannedRounds ?? s.totalRounds,
         duration: s.duration,
         automatic: s.automatic,
       });
@@ -272,30 +349,21 @@ export default function TeacherControls({
           </section>
         )}
         <div className="controls">
-          {(s.phase === "LOBBY" ||
-            (!s.automatic && s.phase === "BETWEEN_ROUNDS")) && (
+          {s.phase === "LOBBY" && (
             <button
               className="primary"
               disabled={busy || view.teams.length < 2}
               onClick={() => send({ type: "START" })}
             >
-              {s.phase === "LOBBY"
-                ? L("Start first round", "最初のラウンドを開始")
-                : L("Start next round", "次のラウンド開始")}
+              {L("Start first round", "最初のラウンドを開始")}
             </button>
           )}
-          {s.automatic && s.phase === "BETWEEN_ROUNDS" && (
-            <button
-              disabled={busy}
-              onClick={() =>
-                send({ type: s.deadline === null ? "RESUME" : "PAUSE" })
-              }
-            >
-              {s.deadline === null
-                ? L("Resume recap", "結果表示を再開")
-                : L("Pause recap", "結果表示を一時停止")}
-            </button>
-          )}
+          <BreakControls
+            state={s}
+            lang={lang}
+            send={send}
+            busy={busy || working}
+          />
           {s.phase === "RUNNING" && (
             <button disabled={busy} onClick={() => send({ type: "PAUSE" })}>
               {L("Pause round", "一時停止")}
@@ -325,12 +393,88 @@ export default function TeacherControls({
             {L("At least two to start", "開始には2か国以上が必要")}
           </p>
         )}
-        <JoiningCode room={view.room} lang={lang} showQr={showQr} />
+        {(progress.open || s.phase === "BETWEEN_ROUNDS") && (
+          <section className="late-joining">
+            <div className="controls">
+              <button
+                disabled={busy || working}
+                onClick={() =>
+                  send({
+                    type: s.lateJoining ? "CLOSE_JOINING" : "OPEN_JOINING",
+                  })
+                }
+              >
+                {s.lateJoining
+                  ? L("Close joining", "参加受付を締切")
+                  : L("Add students", "生徒を追加")}
+              </button>
+              <strong role="status">
+                {s.lateJoining
+                  ? L("Joining open", "参加受付中")
+                  : L("Joining closed", "参加受付停止中")}
+              </strong>
+            </div>
+            <p>
+              {L(
+                "Students can join existing teams until the next round starts. If a team is full, use + Seat in Student roster.",
+                "次のラウンド開始まで、参加中のチームに加われます。満員の場合は参加者名簿で「定員＋1」を選んでください。",
+              )}
+            </p>
+          </section>
+        )}
+        <JoiningCode
+          room={view.room}
+          lang={lang}
+          showQr={s.phase === "LOBBY" ? showQr && !s.locked : !!s.lateJoining}
+        />
         {s.phase === "LOBBY" && (
           <button onClick={() => setShowQr(!showQr)}>
             {showQr
               ? L("Hide joining QR", "参加用QRを隠す")
               : L("Show joining QR", "参加用QRを表示")}
+          </button>
+        )}
+        {canDeleteGame(s) && (
+          <button
+            className="danger"
+            disabled={busy || working}
+            onClick={async () => {
+              const typed = prompt(
+                L(
+                  `Permanently delete ${view.title}, including all scores and student seats? Type the room code ${view.room} to confirm.`,
+                  `「${view.title}」の得点と参加者名簿を含む全記録を完全に削除しますか？確認のためルームコード ${view.room} を入力してください。`,
+                ),
+              );
+              if (typed === null) return;
+              if (typed.trim().toUpperCase() !== view.room) {
+                setError(
+                  L(
+                    "Room code did not match. Nothing was deleted.",
+                    "ルームコードが一致しないため、削除しませんでした。",
+                  ),
+                );
+                return;
+              }
+              setWorking(true);
+              try {
+                await api({
+                  op: "delete",
+                  room: view.room,
+                  gameId: view.gameId,
+                });
+                router.replace("/");
+              } catch {
+                setWorking(false);
+                setError(
+                  L(
+                    "Deletion failed. Check that the game is still paused or finished.",
+                    "削除できませんでした。一時停止中または終了済みか確認してください。",
+                  ),
+                );
+              }
+            }}
+          >
+            {L("Delete this game permanently", "ゲームを完全に削除")}
           </button>
         )}
         <details className="teacher-secondary">
@@ -477,30 +621,6 @@ export default function TeacherControls({
             </button>
           </form>
         </details>
-        {["FINISHED", "ARCHIVED", "LOBBY"].includes(s.phase) && (
-          <button
-            className="danger"
-            onClick={async () => {
-              if (
-                prompt(
-                  L(
-                    "Type the room code to permanently delete this game",
-                    "完全削除するにはルームコードを入力",
-                  ),
-                ) !== view.room
-              )
-                return;
-              try {
-                await api({ op: "delete", room: view.room });
-                router.push("/");
-              } catch {
-                setError(L("Deletion failed.", "削除できませんでした。"));
-              }
-            }}
-          >
-            {L("Delete this game permanently", "ゲームを完全に削除")}
-          </button>
-        )}
       </div>
     </section>
   );

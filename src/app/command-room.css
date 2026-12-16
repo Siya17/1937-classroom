@@ -119,6 +119,22 @@ button:disabled .em-icon {
   padding: 8px 0;
   border-top: 1px solid #ffffff24;
 }
+.late-joining {
+  margin: 16px 0 10px;
+  padding: 14px;
+  background: #132c3c;
+  border: 1px solid #507085;
+  border-radius: 10px;
+}
+.late-joining .controls {
+  align-items: center;
+  gap: 12px;
+  color: var(--gold);
+}
+.late-joining p {
+  margin: 8px 0 0;
+  color: #dce7ef;
+}
 .score-pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
@@ -579,6 +595,11 @@ button:disabled .em-icon {
   min-width: 0;
 }
 .projector-controls {
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  justify-content: center;
+  border-radius: 18px;
   opacity: 1;
   background: #102435;
   border-color: #62788c;

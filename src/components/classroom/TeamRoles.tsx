@@ -1,6 +1,7 @@
 import { SymbolIcon } from "./Symbols";
 import { useState } from "react";
 import { api } from "@/lib/client";
+import { stoppedBetweenRounds } from "@/lib/classroom";
 import type { RoomView } from "@/lib/view";
 import { copy, text, countryName, type Lang } from "@/lib/presentation";
 
@@ -22,10 +23,7 @@ export default function TeamRoles({
     canAssign = view.teacher || leads(view),
     s = view.state;
   const lobby = s.phase === "LOBBY",
-    movable =
-      lobby ||
-      s.phase === "PAUSED" ||
-      (s.phase === "BETWEEN_ROUNDS" && s.deadline === null);
+    movable = lobby || s.phase === "PAUSED" || stoppedBetweenRounds(s);
   const [pin, setPin] = useState("");
   type Student = (typeof students)[number];
   const label = (d: Student) =>
@@ -84,8 +82,8 @@ export default function TeamRoles({
                 "移動・交換できます。提案と得点は各国に残ります。移動前の交渉を覚えている場合があります。",
               )
             : L(
-                "Pause to move or swap students.",
-                "移動や交換には一時停止が必要です。",
+                "Use + Seat to increase capacity during play. Pause to move or swap students.",
+                "プレイ中でも「定員＋1」で空席を追加できます。移動や交換には一時停止が必要です。",
               )
           : L(
               "Everyone can review choices. Only the leader submits.",
@@ -122,9 +120,9 @@ export default function TeamRoles({
                 {title} · {team.length}/{cap}
               </strong>
               {view.teacher &&
-                movable &&
                 [1, -1].map(
                   (delta) =>
+                    (movable || delta > 0) &&
                     cap + delta >= Math.max(3, team.length) &&
                     cap + delta <= 25 && (
                       <button

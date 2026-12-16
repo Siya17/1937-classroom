@@ -16,6 +16,7 @@ import { portrait } from "@/lib/portrait";
 type Roster = {
   room: string;
   open: boolean;
+  existingOnly: boolean;
   returning: boolean;
   seats: { country: string; count: number; capacity: number }[];
 };
@@ -135,10 +136,15 @@ export default function Enrollment({
       ) : current?.open ? (
         <>
           <p>
-            {L(
-              "Choose the same country as your teammates. The first to join leads.",
-              "仲間と同じ国を選ぼう。最初の人がリーダーです。",
-            )}
+            {current.existingOnly
+              ? L(
+                  "The game has started. Join a participating team with a free seat.",
+                  "ゲームは始まっています。空席のある参加チームを選んでください。",
+                )
+              : L(
+                  "Choose the same country as your teammates. The first to join leads.",
+                  "仲間と同じ国を選ぼう。最初の人がリーダーです。",
+                )}
           </p>
           <label>
             {L("Nickname", "ニックネーム")}
@@ -175,7 +181,11 @@ export default function Enrollment({
             </div>
           )}
           <div className="country-grid">
-            {INITIAL_COUNTRIES.map((c) => {
+            {INITIAL_COUNTRIES.filter(
+              (c) =>
+                !current.existingOnly ||
+                current.seats.some((t) => t.country === c.name_en),
+            ).map((c) => {
               const id = c.name_en,
                 { count, capacity } = current.seats.find(
                   (t) => t.country === id,

@@ -59,7 +59,10 @@ Press **Start first round**. After that, with the automatic pace, rounds run the
 
 - **Two actions per team per round.** Sending an offer reserves one action until the other team answers. If the offer is withdrawn or declined, the action comes back. Offers nobody answered expire when the round closes, and nobody pays for them.
 - **Pausing.** Use **Pause round** / **Resume round** (or **Pause** on the projector) for questions or a fire drill. During a recap, the buttons read **Pause recap** / **Resume recap**.
-- **Ending a round early.** When every team has used its actions, a card tells you so and **Close round early** appears. The round is scored immediately.
+- **Stopping between rounds.** In automatic games, choose **Pause after this round** before the timer runs out. The teams finish playing and the recap waits indefinitely. Choose **Resume recap** for the countdown or **Start next round** to continue immediately. Custom games already wait for you.
+- **Ending a round early.** Choose **Close round early** to score the current round immediately. Unanswered offers expire.
+- **Finishing the game early.** During a recap, select **Finish game early** and confirm. The game awards any peace bonus and shows final scores. You cannot resume it.
+- **Deleting a session.** Pause the round or recap, choose **Delete this game permanently** on the teacher dashboard and type the room code. This erases the roster, results and game history. Download the game record first if you want a copy.
 - **The last round** ends on the results screen.
 - **The peace bonus** at the end goes only to independent (not occupied) countries: 3 points if tension is 0–4, 1 point at 5–7, none at 8–10. Once tension has reached 10, there is no bonus even if it falls again.
 
@@ -89,7 +92,7 @@ A good discussion question: _"Which choice helped your country but made cooperat
 | A student's decision seems stuck           | If a reply was lost, the student sees **Retry pending request**. It checks whether the original decision went through before sending anything again, so nothing is paid twice.                                                                                                                         |
 | The class needs more time                  | Pause the round, then resume when ready.                                                                                                                                                                                                                                                               |
 | Everyone has finished early                | Use **Close round early**.                                                                                                                                                                                                                                                                             |
-| A student arrives after the start          | Joining closes when the game starts. Seat the late student next to a team so they can advise from a teammate's device.                                                                                                                                                                                 |
+| A student arrives after the start          | Choose **Add students** and share the QR code or room code. Students can join an existing team while the clock runs. Choose **Close joining** when everyone is in. Joining closes automatically at the start of the next round.                                                                        |
 | "That nickname is in use"                  | Two students picked the same name. Ask the second one to add an initial (for example "Ken S").                                                                                                                                                                                                         |
 
 ## What has not been tried yet

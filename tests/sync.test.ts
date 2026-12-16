@@ -36,6 +36,17 @@ function fullView(
     teams: [],
   };
 }
+test("a student already viewing a recap receives the final peace bonus after an early finish", () => {
+  const step = (s: State, type: string) =>
+    execute(s, { type, round: s.round }, null, true, 1000, () => 1);
+  const recap = step(step(initialState(3), "START"), "CLOSE");
+  const before = fullView(recap, 3, "UK");
+  const final = fullView(step(recap, "FINISH"), 4, "UK");
+  assert.ok(final.state.summaries[0].scores.UK > recap.summaries[0].scores.UK);
+  const merged = mergeReply(before, slimFor(final, cursorOf(before)));
+  assert.deepEqual(merged, { kind: "view", view: final });
+});
+
 /** Plays a whole game, calling `after` with the state after every change. */
 function play(after: (s: State, version: number) => void) {
   // The same game every time, whatever ran before it.
