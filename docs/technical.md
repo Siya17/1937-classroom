@@ -191,7 +191,7 @@ The UI uses locally bundled Source Serif 4, Source Sans 3, Noto Serif JP and Not
 Shared rules are in `src/lib/rules.ts` and `src/lib/classroom.ts`. Presentation metadata lives in `src/lib/presentation.ts` and the training flow in `src/lib/practice.ts`.
 
 - **Joining.** Illustrated cards show each country's strength, goal and remaining seats. Names are visible to teammates and the teacher.
-- **Short briefing.** "Your country in 30 seconds": who you are, how you score (with a progress bar) and your special power, on three cards. The longer explanations fold underneath.
+- **Briefing & power** opens above solo practice in the lobby. Each country has eight historical points covering the full year of 1937, with source links in [briefings.ts](../src/lib/briefings.ts). Separate cards explain the team's resources, scoring and special power. Students can collapse or reopen the briefing without losing practice progress.
 - **Practice.** Private development and trade use the live engine. Starting the game closes lobby practice.
 - **Screen tour.** Students can open the tour from Help.
 - **Results.** The persistent result card uses recorded country changes and the estimate at the time of the action. Medals are derived from confirmed events and accepted agreements in `src/lib/bulletins.ts`. They never modify scoring.

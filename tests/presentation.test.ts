@@ -16,6 +16,24 @@ import {
   practiceFinish,
 } from "../src/lib/practice";
 import { getNotices } from "../src/lib/notifications";
+import { briefings } from "../src/lib/briefings";
+
+test("every country has a sourced bilingual briefing with 7–10 distinct points", () => {
+  for (const country of initialState().countries) {
+    const { home, abroad, sources } = briefings[country.name];
+    const points = home.concat(abroad);
+    assert.ok(points.length >= 7 && points.length <= 10, country.name);
+    assert.ok(
+      sources.length && sources.every(({ url }) => url.startsWith("https://")),
+    );
+    for (const lang of ["en", "ja"] as const) {
+      const lines = points.map((point) => point[lang].trim());
+      assert.ok(lines.every(Boolean));
+      assert.equal(new Set(lines).size, points.length);
+    }
+  }
+});
+
 test("themes are stable across refresh and vary by round", () => {
   assert.deepEqual(
     themeFor("BUILD_MIL", "Germany", 1),

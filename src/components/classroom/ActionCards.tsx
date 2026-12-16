@@ -192,7 +192,7 @@ export default function ActionCards({
                   <Image
                     src={"/art/" + a.art + ".webp"}
                     alt=""
-                    width={240}
+                    width={360}
                     height={240}
                     sizes="(max-width:760px) 90px, 130px"
                   />
@@ -274,7 +274,7 @@ export default function ActionCards({
                               src={"/art/" + (theme?.art ?? a.art) + ".webp"}
                               alt=""
                               width={480}
-                              height={240}
+                              height={320}
                               sizes="(max-width: 760px) 100vw, 480px"
                               loading={cardIndex === 0 ? "eager" : undefined}
                             />

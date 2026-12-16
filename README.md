@@ -19,7 +19,7 @@ Students play on their phones or laptops. The teacher runs the game from their o
 ## How a class works
 
 1. **The teacher creates a room.** Choose **9 rounds · Automatic** (recommended) or **Custom · Teacher starts each round**.
-2. **Everyone joins.** Students scan the same QR code, type a nickname and choose a country. The first person in a country becomes its leader. Up to three students can join each country; the teacher can add a seat. Everyone tries one practice decision on their own.
+2. **Everyone joins.** Students scan the same QR code, type a nickname and choose a country. The first person in a country becomes its leader. Each country has three seats, and the teacher can add a seat. Teams read **Briefing & power** together, then each student can try one practice decision.
 3. **The teacher starts the game.** At least two countries need players. Countries nobody picked stay out, and no new teams can join after the start.
 4. **Each round** begins with a world event that changes some countries' resources. Teams talk, then use their two actions: develop their country, send or answer offers, attack, spy or use their special power. All of a team's devices share the same two actions.
 5. **When time is up**, teams see their points and a 15-second recap before the next round starts. The teacher can pause, end a round early or start the next round.

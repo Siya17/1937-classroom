@@ -112,9 +112,6 @@
   background: var(--move-paper);
   border-color: var(--move-edge);
 }
-.practice-grid .engraving {
-  border-bottom: 3px solid var(--move-accent);
-}
 .practice-grid .illustrated h3,
 .practice-effects strong {
   color: var(--move-ink);
@@ -275,8 +272,7 @@
   width: 30px;
   height: 34px;
 }
-.country-grid .engraving,
-.practice-grid .engraving {
+.country-grid .engraving {
   filter: none;
 }
 .country-grid .illustrated {
@@ -777,6 +773,11 @@ button.atlas-pin:focus-visible {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px;
   margin: 9px 0;
+}
+@media (max-width: 420px) {
+  .empire .suggestions {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .empire .action-menu {
@@ -1416,10 +1417,6 @@ button.atlas-pin:focus-visible {
     font-size: 15px;
     padding: 7px;
   }
-  .training .practice-grid .engraving {
-    margin: -7px -7px 0;
-    min-height: 65px;
-  }
   .training .practice-grid .illustrated h3 {
     font-size: 17px;
   }
@@ -1685,13 +1682,50 @@ button.atlas-pin:focus-visible {
   line-height: 1.2;
   text-align: center;
 }
+.move-layout {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
 .move-art {
-  display: block;
+  display: grid;
+  place-items: center;
   flex: none;
-  height: clamp(48px, 6.5vh, 82px);
-  background-size: cover;
-  background-position: center 43%;
+  min-width: 0;
+  background: #152635;
   border-bottom: 3px solid var(--move-accent);
+}
+.move-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+@container (min-width: 440px) {
+  .move-layout {
+    display: grid;
+    grid-template-columns: 46% minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+  }
+  .move-layout .move-art {
+    grid-row: 1 / 4;
+    border-bottom: none;
+    border-right: 3px solid var(--move-accent);
+    background: var(--move-paper);
+    padding: 8px;
+  }
+  .move-layout .move-art img {
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px #49361a45;
+  }
+  .move-layout .move-effects {
+    grid-row: 2;
+  }
+  .move-layout .move-label {
+    grid-row: 3;
+  }
 }
 .move-card .move-advice {
   padding: 6px 5px 0;
@@ -1755,9 +1789,6 @@ button.atlas-pin:focus-visible {
   .move-card .move-effects {
     font-size: 15px;
   }
-  .move-card .move-art {
-    height: 45px;
-  }
 }
 @container (max-width:148px) {
   .move-card .move-label {
@@ -1791,9 +1822,6 @@ button.atlas-pin:focus-visible {
   grid-column: 1/-1;
   width: min(100%, 420px);
   justify-self: center;
-}
-.move-card .move-art {
-  background-position: center 34%;
 }
 .move-card .move-effects {
   min-height: 48px;
@@ -1841,8 +1869,26 @@ button.atlas-pin:focus-visible {
 }
 .review-panel .move-art {
   border-radius: 11px 11px 0 0;
-  height: clamp(46px, 7vh, 86px);
+  overflow: hidden;
   border-color: var(--move-edge);
+}
+.review-panel .move-art img {
+  max-height: 190px;
+}
+@media (min-width: 840px) {
+  .review-panel.move-panel {
+    display: grid;
+    grid-template-columns: minmax(220px, 30%) minmax(0, 1fr);
+    align-items: start;
+  }
+  .review-panel .move-art {
+    margin: 14px 0 14px 14px;
+    border: 1px solid var(--move-edge);
+    border-radius: 8px;
+  }
+  .review-panel .move-art img {
+    max-height: none;
+  }
 }
 .move-panel :is(p, label, small, .hint) {
   color: #e4eef5;

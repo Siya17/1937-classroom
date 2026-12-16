@@ -1,9 +1,15 @@
 "use client";
 import { RollReveal, actionRoll } from "./RollReveal";
-import { moveFamily } from "./MoveCard";
+import { moveFamily, MoveArt } from "./MoveCard";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPractice, tryDecision } from "@/lib/practice";
-import { text, copy, countryName, type Lang } from "@/lib/presentation";
+import {
+  ACTIONS,
+  text,
+  copy,
+  countryName,
+  type Lang,
+} from "@/lib/presentation";
 import type { State } from "@/lib/classroom";
 import { DevelopmentOdds, UpgradePreview, ValueLine } from "./DecisionPreview";
 import { TRADE_COST, TENSION } from "@/lib/rules";
@@ -135,12 +141,12 @@ export default function PracticeTutorial({
                 className="illustrated"
                 data-move={moveFamily[trade ? "TRADE" : "BUILD_ECON"]}
               >
-                <div
-                  className="engraving"
-                  style={{
-                    backgroundImage:
-                      "url(/cities/" + (trade ? partner : "port") + ".webp)",
-                  }}
+                <MoveArt
+                  action={ACTIONS.find(
+                    (a) => a.id === (trade ? "TRADE" : "BUILD_ECON"),
+                  )!}
+                  country={me}
+                  round={state.round}
                 />
                 <div className="practice-effects">
                   <strong className="payer">

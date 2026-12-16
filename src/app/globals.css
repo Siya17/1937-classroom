@@ -647,8 +647,86 @@ progress {
 .country-briefing .resource-vp {
   grid-column: auto;
 }
-.country-briefing .dossier-cover {
-  padding: 35px;
+.lobby-intro {
+  max-width: 1000px;
+  margin: 0 auto 20px;
+}
+.lobby-intro > .team-briefing > summary {
+  font: 700 1.2rem/1.4 var(--font-serif);
+  padding: 12px 16px;
+  background: #19374a;
+  border: 1px solid #587182;
+  border-radius: 9px;
+}
+.lobby-intro .training {
+  max-width: none;
+}
+#solo-practice {
+  scroll-margin-top: 12px;
+}
+.dossier .dossier-cover {
+  padding: clamp(16px, 3vw, 30px);
+  background: #142d3e;
+  border-top: 3px solid var(--gold);
+}
+.dossier .dossier-cover h2 {
+  font: 700 clamp(26px, 4vw, 38px)/1.2 var(--font-serif);
+  margin: 5px 0 18px;
+}
+.history-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+  gap: 18px 32px;
+}
+.history-columns h3 {
+  color: var(--gold);
+  border-bottom: 1px solid #567184;
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  font-size: 1.15rem;
+}
+.history-columns ol {
+  list-style: decimal outside;
+  padding-inline-start: 1.65em;
+  margin: 0;
+}
+.history-columns li {
+  padding-inline-start: 0.28em;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.history-columns li + li {
+  margin-top: 10px;
+}
+.history-columns li::marker {
+  color: var(--gold);
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+.history-sources {
+  margin-top: 16px;
+  border-top: 1px solid #567184;
+}
+.history-sources summary {
+  color: var(--gold);
+  cursor: pointer;
+  padding: 10px 0;
+}
+.history-sources ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.history-sources a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.country-briefing .panel-body > .primary {
+  margin-top: 14px;
+  width: 100%;
+}
+.country-briefing .briefing-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
 }
 .decision-groups > section {
   margin-bottom: 34px;
@@ -673,8 +751,8 @@ progress {
 }
 .decision-card > img {
   width: 100%;
-  height: 180px;
-  object-fit: cover;
+  height: auto;
+  object-fit: contain;
   filter: saturate(0.75);
   border-bottom: 1px solid #8b7c5d;
 }
@@ -1083,9 +1161,6 @@ table {
 .room-link-tools {
   margin-top: 18px;
 }
-.command-room .decision-card > img {
-  height: 110px;
-}
 .command-room .decision-content .card-cost {
   padding-top: 7px;
   margin: 8px 0 12px;
@@ -1134,7 +1209,6 @@ table {
     font-size: 0.72rem;
   }
   .command-room .decision-card > img {
-    height: 64px;
     order: 1;
     border-top: 1px solid #8b7c5d;
     border-bottom: 0;
@@ -1679,11 +1753,28 @@ table {
   font-weight: bold;
 }
 .country-briefing .briefing-card .resource-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
   margin: 10px 0 0;
 }
-.country-briefing .briefing-card .resource-vp {
-  grid-column: 1/-1;
+.briefing-card .resource {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+}
+.briefing-card .resource dd {
+  font-size: 1.1rem;
+  margin: 0;
+}
+.briefing-card .goal-progress {
+  display: block;
+  margin: 12px 0;
+}
+.briefing-card .goal-progress progress {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
 }
 .practice-steps {
   display: flex;

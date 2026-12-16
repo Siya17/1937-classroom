@@ -214,7 +214,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     (view?.country ?? "teacher") +
     ":" +
     (view?.assignment ?? 0);
-  const [, setAcknowledged, briefReady] = usePreference(
+  const [acknowledged, setAcknowledged, briefReady] = usePreference(
       "1937-briefing-v1:" + preferenceKey,
       false,
     ),
@@ -637,7 +637,8 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
     });
   }
   function openBriefing() {
-    setForceBriefing(true);
+    if (view?.state.phase === "LOBBY") setAcknowledged(false);
+    else setForceBriefing(true);
     setTab("decisions");
     requestAnimationFrame(() =>
       document
@@ -1323,21 +1324,53 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
         ))}
       </nav>
       {c && s.phase === "LOBBY" && tab === "decisions" && !needsBriefing && (
-        <PracticeTutorial
-          key={"practice:" + preferenceKey}
-          inline
-          country={c.name}
-          lang={lang}
-          done={view.devices?.find((d) => d.id === view.deviceId)?.practiceDone}
-          onFinish={async () => {
-            await api({
-              op: "practice",
-              room: roomCode,
-              assignment: view.assignment,
-            });
-            await refresh();
-          }}
-        />
+        <div className="lobby-intro" key={"intro:" + preferenceKey}>
+          <details
+            id="country-briefing"
+            className="team-briefing"
+            open={!acknowledged}
+            onToggle={(event) => {
+              if (briefReady) setAcknowledged(!event.currentTarget.open);
+            }}
+          >
+            <summary>
+              <SymbolIcon id="SPECIAL" />{" "}
+              {L("Briefing & power", "国の概要・特殊能力")}
+            </summary>
+            <CountryDossier
+              country={c}
+              state={s}
+              lang={lang}
+              briefing
+              onReady={() => {
+                setAcknowledged(true);
+                requestAnimationFrame(() => {
+                  const practice = document.getElementById("solo-practice");
+                  practice?.focus({ preventScroll: true });
+                  practice?.scrollIntoView({ block: "start" });
+                });
+              }}
+            />
+          </details>
+          <div id="solo-practice" tabIndex={-1}>
+            <PracticeTutorial
+              inline
+              country={c.name}
+              lang={lang}
+              done={
+                view.devices?.find((d) => d.id === view.deviceId)?.practiceDone
+              }
+              onFinish={async () => {
+                await api({
+                  op: "practice",
+                  room: roomCode,
+                  assignment: view.assignment,
+                });
+                await refresh();
+              }}
+            />
+          </div>
+        </div>
       )}
       {practice && (
         <PracticeTutorial
@@ -1412,7 +1445,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                 )}
               </>
             )}
-            {c && !roundClosed && (
+            {c && !roundClosed && s.phase !== "LOBBY" && (
               <div hidden={tab !== "decisions"} key={s.round}>
                 {empire ? (
                   <>
@@ -1472,59 +1505,52 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
                     />
                   </div>
                 )}
-                {s.phase === "LOBBY" ? (
-                  <button onClick={openBriefing}>
-                    {L("Read the full country briefing", "国の概要を読む")}
-                  </button>
-                ) : (
-                  <>
-                    {action && (
-                      <ActionReview
-                        state={s}
-                        country={c}
-                        lang={lang}
-                        action={action}
-                        viewer={viewer}
-                        leader={
-                          view.devices?.find(
-                            (d) => d.country === c.name && d.leader,
-                          )?.nickname ?? undefined
-                        }
-                        target={target}
-                        onTarget={setTarget}
-                        onClose={() => setAction(null)}
-                        onSend={send}
-                        busy={
-                          busy ||
-                          !!pending ||
-                          !connected ||
-                          (s.phase === "RUNNING" && seconds === 0)
-                        }
-                      />
-                    )}
-                    {reviewing && alerts}
-                    <ActionCards
-                      onOffer={(id) => {
-                        rememberDecision("diplomacy");
-                        setSelectedOffer(id);
-                        setTab("diplomacy");
-                        requestAnimationFrame(() =>
-                          document.getElementById("dispatch-" + id)?.focus(),
-                        );
-                      }}
-                      state={s}
-                      country={c}
-                      lang={lang}
-                      disabled={
-                        busy ||
-                        !!pending ||
-                        !connected ||
-                        (s.phase === "RUNNING" && seconds === 0)
-                      }
-                      onChoose={choose}
-                    />
-                  </>
+
+                {action && (
+                  <ActionReview
+                    state={s}
+                    country={c}
+                    lang={lang}
+                    action={action}
+                    viewer={viewer}
+                    leader={
+                      view.devices?.find(
+                        (d) => d.country === c.name && d.leader,
+                      )?.nickname ?? undefined
+                    }
+                    target={target}
+                    onTarget={setTarget}
+                    onClose={() => setAction(null)}
+                    onSend={send}
+                    busy={
+                      busy ||
+                      !!pending ||
+                      !connected ||
+                      (s.phase === "RUNNING" && seconds === 0)
+                    }
+                  />
                 )}
+                {reviewing && alerts}
+                <ActionCards
+                  onOffer={(id) => {
+                    rememberDecision("diplomacy");
+                    setSelectedOffer(id);
+                    setTab("diplomacy");
+                    requestAnimationFrame(() =>
+                      document.getElementById("dispatch-" + id)?.focus(),
+                    );
+                  }}
+                  state={s}
+                  country={c}
+                  lang={lang}
+                  disabled={
+                    busy ||
+                    !!pending ||
+                    !connected ||
+                    (s.phase === "RUNNING" && seconds === 0)
+                  }
+                  onChoose={choose}
+                />
                 {open && lastSummary && (
                   <details className="team-briefing">
                     <summary>
@@ -1586,14 +1612,7 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
               <HelpPanel
                 lang={lang}
                 onPractice={() => setPractice(true)}
-                onBriefing={
-                  c
-                    ? () => {
-                        setForceBriefing(true);
-                        setTab("decisions");
-                      }
-                    : undefined
-                }
+                onBriefing={c ? openBriefing : undefined}
                 onTour={
                   c
                     ? () => {

@@ -30,7 +30,8 @@ This guide takes you through one lesson with Can 1937 Go Right?, from the day be
 4. **Explain how to win.** There are two results:
    - **National winner:** the country with the most victory points wins. Ties share the win.
    - **Class result:** the whole class succeeds if world tension never reaches 10. Even if general war breaks out, there is still a national winner.
-5. **Everyone tries one practice decision** on their own device. Ask them to find three things: the cost, what actually changed, and the estimated points. The **Student roster** shows who has finished practice. Practice is optional: you can start whenever you are ready, and teams still get both of their real actions.
+5. **Read Briefing & power together.** Ask each team to pick one issue at home and one abroad that shaped its country in 1937. Have them find their scoring goal and special power.
+6. **Select Continue to solo practice.** Each student can try one decision on their own device. Ask them to identify the cost, what changed and the estimated points. The **Student roster** shows who has finished practice. You can start at any time, and teams still get both of their real actions.
 
 ## 2. Show one turn · 3–5 minutes
 

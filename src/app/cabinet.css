@@ -68,10 +68,6 @@
     padding: 12px;
     gap: 5px;
   }
-  .practice-grid .illustrated .engraving {
-    min-height: 58px;
-    margin: -12px -12px 3px;
-  }
   .command-room .suggestions .classic-suggestion {
     grid-template-columns: 1fr;
     gap: 0;

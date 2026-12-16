@@ -1,4 +1,5 @@
 import { SymbolIcon } from "./Symbols";
+import { briefings } from "@/lib/briefings";
 import { INITIAL_COUNTRIES } from "@/lib/gameEngine";
 import {
   activeEffects,
@@ -19,6 +20,51 @@ import {
   type Lang,
 } from "@/lib/presentation";
 import ResourceDisplay from "./ResourceDisplay";
+
+function HistoricalBriefing({ name, lang }: { name: string; lang: Lang }) {
+  const { home, abroad, sources } = briefings[name];
+  const title = countryName(name, lang);
+  return (
+    <header className="dossier-cover">
+      <span className="eyebrow">
+        {lang === "ja" ? "歴史背景" : "Historical briefing"}
+      </span>
+      <h2>{lang === "ja" ? `1937年の${title}` : `${title} in 1937`}</h2>
+      <div className="history-columns">
+        {[home, abroad].map((points, index) => (
+          <div key={index}>
+            <h3>
+              {text(
+                lang,
+                index === 0
+                  ? copy("At home", "国内情勢")
+                  : copy("Beyond the border", "対外関係"),
+              )}
+            </h3>
+            <ol start={index === 0 ? 1 : home.length + 1}>
+              {points.map((point) => (
+                <li key={point.en}>{text(lang, point)}</li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+      <details className="history-sources">
+        <summary>{lang === "ja" ? "参考資料" : "Historical sources"}</summary>
+        <ul>
+          {sources.map(({ url, name }) => (
+            <li key={url}>
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                {name} ↗
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </header>
+  );
+}
+
 export default function CountryDossier({
   country: c,
   state: s,
@@ -40,7 +86,7 @@ export default function CountryDossier({
     L = (en: string, ja: string) => text(lang, copy(en, ja));
   if (briefing)
     return (
-      <ShortBriefing
+      <GameBriefing
         country={c}
         state={s}
         lang={lang}
@@ -53,17 +99,7 @@ export default function CountryDossier({
       className="dossier panel"
       aria-label={L("Your country briefing", "自国の概要")}
     >
-      <div className="dossier-cover">
-        <span className="eyebrow">{L("National dossier", "国家資料")}</span>
-        <h2>{countryName(c.name, lang)}</h2>
-        <p>
-          <a href={d.historySource} target="_blank" rel="noopener noreferrer">
-            {L("Historical background ↗", "史実・出典 ↗")}
-          </a>
-          <br />
-          {text(lang, copy(d.history_en, d.history_ja))}
-        </p>
-      </div>
+      <HistoricalBriefing name={c.name} lang={lang} />
       <div className="panel-body">
         <h3>{L("Your country briefing", "自国の概要")}</h3>
         <ResourceDisplay country={c} lang={lang} />
@@ -186,11 +222,7 @@ export default function CountryDossier({
   );
 }
 
-/**
- * "Your country in 30 seconds": who you are, how you score and your special
- * power on three cards. The longer explanations fold underneath.
- */
-function ShortBriefing({
+function GameBriefing({
   country: c,
   state: s,
   lang,
@@ -213,21 +245,7 @@ function ShortBriefing({
       className="dossier panel country-briefing"
       aria-label={L("Your country briefing", "自国の概要")}
     >
-      <div className="dossier-cover">
-        <span className="eyebrow">
-          {L("Your country in 30 seconds", "30秒でわかる自国")}
-        </span>
-        <h2>
-          <span aria-hidden="true">{d.flag}</span> {countryName(c.name, lang)}
-        </h2>
-        <p>
-          <a href={d.historySource} target="_blank" rel="noopener noreferrer">
-            {L("Historical background ↗", "史実・出典 ↗")}
-          </a>
-          <br />
-          {text(lang, copy(d.history_en, d.history_ja))}
-        </p>
-      </div>
+      <HistoricalBriefing name={c.name} lang={lang} />
       <div className="panel-body">
         <div className="briefing-cards">
           <article className="briefing-card">
@@ -352,7 +370,9 @@ function ShortBriefing({
         </details>
         {onReady && (
           <button className="primary" onClick={onReady}>
-            {L("Enter the command room", "作戦室へ進む")}
+            {s.phase === "LOBBY"
+              ? L("Continue to solo practice", "個人練習へ進む")
+              : L("Enter the command room", "作戦室へ進む")}
           </button>
         )}
         {onPractice && (
