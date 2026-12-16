@@ -6,7 +6,7 @@ import { cursorOf } from "../src/lib/sync";
 const baseURL =
   "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 
-for (const size of [16, 25]) {
+for (const size of [16, 25, 30]) {
   test(
     size +
       " devices keep one leader per team through handover, replay and round changes",
@@ -37,7 +37,8 @@ for (const size of [16, 25]) {
         "Turkey",
         "USSR",
         "Poland",
-      ].slice(0, size === 16 ? 8 : 9);
+        "Italy",
+      ].slice(0, size === 16 ? 8 : size === 25 ? 9 : 10);
       const devices = await Promise.all(
         Array.from({ length: size }, () =>
           playwright.request.newContext({ baseURL }),

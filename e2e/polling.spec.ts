@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { signInTeacher } from "./auth";
-import { Client } from "pg";
+import { database } from "../src/lib/db";
+import { readGame, roomRef, saveGame } from "../src/lib/rooms";
 import { cursorOf, mergeReply, type Reply } from "../src/lib/sync";
 import type { RoomView } from "../src/lib/view";
 
@@ -49,13 +50,11 @@ test("polls send only what changed, protect access, and settle expired rounds", 
     call(client, { op: "join", room, country, name: country });
   // Backdates the open round's deadline, as if its time had run out.
   const expireRound = async () => {
-    const db = new Client({ connectionString: process.env.DATABASE_URL });
-    await db.connect();
-    await db.query(
-      `UPDATE "Game" SET state = jsonb_set(state, '{deadline}', to_jsonb($1::bigint)) WHERE "roomCode" = $2`,
-      [Date.now() - 5000, room],
-    );
-    await db.end();
+    await database().runTransaction(async (tx) => {
+      const game = readGame(await tx.get(roomRef(room)));
+      game.state.deadline = Date.now() - 5000;
+      saveGame(tx, room, game);
+    });
   };
 
   try {

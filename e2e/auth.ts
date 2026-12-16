@@ -4,7 +4,7 @@ const origin =
   "http://localhost:" + (process.env.CLASSROOM_TEST_PORT ?? "3000");
 
 /**
- * Signs the test teacher in. Better Auth allows 3 sign-ins per 10 seconds
+ * Signs the test teacher in. The sign-in route allows 3 sign-ins per 10 seconds
  * from one address, and every test runs from localhost, so a quick run of
  * specs can hit that limit; wait as long as the server asks and try again.
  */

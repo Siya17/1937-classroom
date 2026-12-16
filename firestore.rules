@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only the revision is visible to a browser holding the random game ID.
+    // All classroom data and all writes go through the server.
+    match /roomVersions/{gameId} {
+      allow get: if true;
+    }
+  }
+}

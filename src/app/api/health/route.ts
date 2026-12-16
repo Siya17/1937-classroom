@@ -1,8 +1,8 @@
-import { db } from "@/lib/db";
+import { database } from "@/lib/db";
 export const dynamic = "force-dynamic";
 export async function GET() {
   try {
-    await db.$queryRaw`SELECT 1`;
+    await database().collection("health").doc("probe").get();
     return Response.json(
       { ok: true },
       { headers: { "Cache-Control": "no-store" } },

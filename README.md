@@ -30,6 +30,7 @@ The teacher can move or swap students before play and during pauses, reassign le
 Countries and political labels are simplified for teaching.
 
 ## What students see
+
 - **Illustrated country cards** show a goal, starting strength and available seats.
 - **Solo practice** lets each student develop their economy or accept a simulated trade.
 - **Advisers** suggest moves throughout the game. Only the leader submits. The optional screen tour is available through Help.
@@ -42,33 +43,34 @@ The teacher sees which teams have used their actions and can end the round early
 
 ## Running it on your own computer
 
-You need Node.js 22.12 or newer, and Docker for the database. In PowerShell, in this folder:
+Use Node.js 22.12 or newer, Java 21 and the Firebase CLI. The local setup uses the Firestore and Authentication emulators. In PowerShell from the project folder, run
 
 ```powershell
-Copy-Item .env.example .env   # then edit .env (see below)
-npm ci                        # install what the app needs
-docker compose up -d          # start the database
-npm run db:migrate            # create the database tables
-$env:TEACHER_EMAIL = 'teacher@example.com'
-$env:TEACHER_PASSWORD = 'a-unique-password-at-least-12-characters'
-npm run teacher:setup         # create the teacher account
-Remove-Item Env:TEACHER_PASSWORD
-npm run dev                   # start the site
+npm ci
+npm install -g firebase-tools  # if the CLI is missing
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+npm run test:db
 ```
 
-In `.env`, set the database address, a long random secret, and the site's address. Then open http://localhost:3000.
+Keep that terminal open. If you have an existing `.env`, copy the five demo settings from `.env.example` into it for local play. In a second terminal, create a local teacher and start the site.
 
-There is no public sign-up: `teacher:setup` creates the teacher account, or resets its password if it exists. Never save that password in a file.
+```powershell
+$env:TEACHER_EMAIL = 'teacher@example.test'
+$env:TEACHER_PASSWORD = 'local-emulator-only'
+npm run teacher:setup
+Remove-Item Env:TEACHER_PASSWORD
+npm run dev
+```
+
+Open http://localhost:3000 and sign in with the local teacher credentials. The default emulators clear their data on exit. Repeat teacher setup after restarting them. Students join using the room code.
 
 ## Putting it online
 
-This has not been done yet. The plan is Vercel for the site and Neon for the database; the steps and safety rules are in the [technical notes](docs/technical.md#vercel-and-neon). Before the first real class, rehearse: create a room, join from two devices, play a short game, download the results and test reconnecting.
-
-**Update the site between classes, never while a round is running.**
+Use a dedicated Firebase project with Firestore and email/password authentication. The [Firebase setup guide](docs/technical.md#firebase-deployment) covers private credentials, security rules, teacher access and hosting the Next.js server. Rehearse a short game with two devices before class. Always deploy between classes.
 
 ## Backups
 
-Turn on the database provider's automatic backups. Before big changes or important classes, also make a manual backup; see the [technical notes](docs/technical.md#backups-and-recovery). The results you download from the teacher's screen are a record of the class, not a full backup.
+The teacher's CSV and JSON exports contain game results. See [backups and recovery](docs/technical.md#backups-and-recovery) for database and teacher account recovery.
 
 ## Checking that everything works
 
@@ -78,12 +80,12 @@ npm run typecheck      # the code fits together
 npm run lint           # common code mistakes
 npm run format:check   # formatting (npm run format fixes it)
 npm run build          # builds the site
-npm run test:e2e       # plays real games in a browser; needs a test database
+npm run test:e2e       # plays real games in a browser; requires both emulators and a test teacher
 ```
 
 GitHub is set up to run these on every push. [VERIFICATION.md](VERIFICATION.md) records what was checked and when.
 
 ## More detail
 
-- [Technical notes](docs/technical.md): how the app is built, data and security, the rule changes in v3 and v4, deployment, backups and testing without Docker.
+- [Technical notes](docs/technical.md): how the app is built, data and security, the rule changes in v3 and v4, deployment, backups and testing with emulators.
 - Teaching material: [video narration](docs/tutorial-narration.md), [NotebookLM source](docs/notebooklm-source.md) and [illustration prompts](docs/art-prompts.md).

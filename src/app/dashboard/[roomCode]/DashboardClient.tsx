@@ -402,12 +402,60 @@ export default function DashboardClient({ roomCode }: { roomCode: string }) {
       setError(friendlyError(e, lang));
     }
   }, [roomCode, lang, show]);
+  const gameId = view?.gameId;
+  const listening = useRef(false);
+  useEffect(() => {
+    if (!gameId) return;
+    let stopped = false;
+    let unsubscribe: (() => void) | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    // Coalesce a burst of changes and fetch each viewer's authorized delta.
+    // If a concurrent command won the race, check the version again.
+    let requested = 0;
+    let fetching = false;
+    async function catchUp() {
+      if (stopped || fetching) return;
+      fetching = true;
+      const phase = await refresh();
+      fetching = false;
+      if (stopped) return;
+      if (!phase) listening.current = false;
+      else if (viewRef.current && viewRef.current.version < requested)
+        timer = setTimeout(catchUp, 200);
+    }
+    import("@/lib/roomListener")
+      .then(({ watchRoom }) => {
+        if (stopped) return;
+        unsubscribe = watchRoom(gameId, (version) => {
+          if (stopped) return;
+          listening.current = version !== null;
+          if (version === null || version > (viewRef.current?.version ?? -1)) {
+            requested = version ?? 0;
+            clearTimeout(timer);
+            timer = setTimeout(catchUp, 100);
+          }
+        });
+      })
+      .catch(() => {
+        if (!stopped) listening.current = false;
+      });
+    return () => {
+      stopped = true;
+      listening.current = false;
+      clearTimeout(timer);
+      unsubscribe?.();
+    };
+  }, [gameId, refresh]);
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       const phase = await refresh();
-      if (!stopped) timer = setTimeout(poll, pollDelay(phase));
+      if (!stopped)
+        timer = setTimeout(
+          poll,
+          phase && listening.current ? 30000 : pollDelay(phase),
+        );
     }
     poll();
     // A phone that was locked, or a laptop back online, catches up at once.

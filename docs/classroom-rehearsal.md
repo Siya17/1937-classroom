@@ -4,7 +4,7 @@ Use **9 rounds · Automatic** when creating a room. The existing custom setting 
 
 ## Before students join
 
-Run `npm run db:migrate` against the intended database before launching this version. It preserves existing sessions and adds student seats, names, practice status and assignment tracking. Use **Projection view** on the classroom display. Keep the teacher roster private.
+Check the [Firebase setup](technical.md#firebase-deployment) and sign in as a teacher before class. Use **Projection view** on the classroom display. Keep the teacher roster private.
 
 ## Introduction · 5–7 minutes
 
@@ -49,7 +49,7 @@ Every country meeting a condition receives the medal once. Medals add no points 
 
 ## Rehearsal coverage
 
-On 13 December 2026, 142 unit tests passed along with the 16-test Playwright suite. An additional teacher swap test passed twice with a lost network reply. Type checking, lint and the production build passed. In the two-room test with 60 polling clients, 95% of requests finished within 2.86 seconds on the local rehearsal server.
+Before the Firebase migration, on 13 December 2026, 142 unit tests passed along with the 16-test Playwright suite. An additional teacher swap test passed twice with a lost network reply. Type checking, lint and the production build passed. In the two-room test with 60 polling clients, 95% of requests finished within 2.86 seconds on the local rehearsal server.
 
 The automated checks used a separate PostgreSQL database. The clock tests simulated all nine deadlines and all eight recaps. The browser suite included an automatic recap and accelerated other rounds through teacher commands. It covered 16 and 25 student sessions, both practice decisions for all 14 countries in unit tests, competing requests for the last seat, a replacement phone, offer privacy, leader changes, duplicate requests and matching results.
 

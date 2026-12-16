@@ -31,7 +31,8 @@ test("result items explain the change without leaving practice", async ({
     ["日本語", 390],
   ] as const) {
     await page.setViewportSize({ width, height: 844 });
-    if (language === "日本語") await page.emulateMedia({ reducedMotion: "reduce" });
+    if (language === "日本語")
+      await page.emulateMedia({ reducedMotion: "reduce" });
     await page.getByRole("button", { name: language, exact: true }).click();
     await page
       .getByRole("button", { name: /Try a practice decision|行動を1つ練習/ })

@@ -1,4 +1,13 @@
+import "dotenv/config";
 import { defineConfig } from "@playwright/test";
+if (
+  process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID !== "demo-classroom" ||
+  !process.env.FIRESTORE_EMULATOR_HOST ||
+  !process.env.FIREBASE_AUTH_EMULATOR_HOST
+)
+  throw new Error(
+    "Run the browser suite against the demo-classroom Firebase emulators.",
+  );
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,

@@ -2,28 +2,13 @@
 
 The full technical reference for Can 1937 Go Right?: setup, rules details, data and security, deployment, backups and how the app works inside. The [README](../README.md) gives the plain-language overview.
 
-Built with Next.js 16, React 19, Prisma 7, PostgreSQL and Better Auth.
+Built with Next.js 16, React 19, Cloud Firestore and Firebase Authentication.
 
 ## Local setup
 
-Use Node.js 22.12+ (or a supported newer LTS) and PostgreSQL 17. From the repository root:
+Follow the [PowerShell quick start](../README.md#running-it-on-your-own-computer). The Firebase CLI runs Firestore on port 8187 and Authentication on 9197. Use the same demo project ID in the CLI, web client and Admin SDK. Keep the emulator settings together. The server rejects mixed demo and real environments. The browser connects to the Firestore emulator on the local computer.
 
-```powershell
-Copy-Item .env.example .env
-# Edit .env: PostgreSQL URL, unique random auth secret, public app URL.
-npm ci
-docker compose up -d
-npm run db:migrate
-$env:TEACHER_EMAIL = 'teacher@example.com'
-$env:TEACHER_PASSWORD = 'a-unique-password-at-least-12-characters'
-npm run teacher:setup
-Remove-Item Env:TEACHER_PASSWORD
-npm run dev
-```
-
-Open http://localhost:3000. Public registration is disabled. `teacher:setup` creates an account or resets an existing account's password and revokes its sessions. Teachers can also change passwords in their workspace. No email delivery service is required. Never save bootstrap passwords in committed files or deployment settings.
-
-To test without Docker, `npm run test:db` starts a native PostgreSQL test server at port 55433. Set `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55433/postgres` in the shell that runs migrations, teacher setup, and the app. Run `npm run db:migrate` before setup. Each fixture run creates a new database directory under ignored `.test-postgres`; it is a development fixture, not the production database. Stop it with Ctrl+C. Data is retained for inspection.
+`npm run teacher:setup` creates a teacher or resets an existing account's password, revokes its sessions and adds the `teacher` custom claim. Supply the email and password only while running setup. Teachers can change passwords from the app.
 
 ## Classroom flow
 
@@ -34,7 +19,7 @@ To test without Docker, `npm run test:db` starts a native PostgreSQL test server
 5. Expiry scores the round. Automatic rooms run a 15-second recap before the next round. A long disconnection pauses progression. Custom rooms wait for a teacher command.
 6. After the final round, review joint rankings, export CSV/JSON, archive, or create a fresh rematch.
 
-Use the private student roster to manage names, practice completion, seat limits, transfers, leadership and recovery. Moves and swaps require the lobby or a paused round or recap. The database room lock protects the membership update and both leadership changes. Assignments have a revision checked on each command, practice acknowledgement and poll. A new assignment invalidates the previous history cursor. Projection view runs on the teacher's authenticated device, so keep physical control of it.
+Use the private student roster to manage names, practice completion, seat limits, transfers, leadership and recovery. Moves and swaps require the lobby or a paused round or recap. A Firestore transaction protects the membership update and both leadership changes. Assignments have a revision checked on each command, practice acknowledgement and poll. A new assignment invalidates the previous history cursor. Projection view runs on the teacher's authenticated device, so keep physical control of it.
 
 ## Rules v4
 
@@ -56,15 +41,17 @@ Occupied teams can rebuild, resist or trade. Every team earns survival VP; indep
 - **Distinct special powers.** France (Maginot) and Czech (Fortify) raise defence until the end of next round; China gets +3 defence and regains independence at once if occupied (the only special usable while occupied); Poland +3 Military for 1 Economy; Spain lifts every resource below 3 to 3; Italy +3 Political power; Japan's next attack this round ignores the defender's allied support; Turkey gains 1 Economy on every accepted trade for the rest of the round. Active effects are stored in `state.effects` and shown in the country dossier and in the attack odds.
 - **Secret sabotage.** A successful spy is not named: other teams see "UK suffered sabotage (−1 Economy)" and the spy's own resource changes are hidden from the event log; the target gets a notice. A failed spy is public ("Germany's agents were caught in UK") and raises tension by 1. Resource tables are public, so a careful student can still infer who paid for the action.
 - **Upgrade in place.** The saved state's `rulesVersion` became `classroom-v3`. Games saved under v2 are upgraded with defaults (tension 3, no effects) the next time they are read or changed, so they continue under the new rules from that moment. Finish or archive running games before deploying this version. No database migration is needed.
-- **Shared events.** New lobbies start with an empty `usedEvents` list. Under the room lock, each round start samples one unused code uniformly. After the tenth event, all codes become eligible again. Rooms already running without this field keep independent draws. The history stores the code and eligible count in `worldDraw`. Oil has a separate recipient entry. An ongoing penalty records only the changes after the event.
+- **Shared events.** New lobbies start with an empty `usedEvents` list. Inside the transaction, each round start samples one unused code uniformly. After the tenth event, all codes become eligible again. Rooms already running without this field keep independent draws. The history stores the code and eligible count in `worldDraw`. Oil has a separate recipient entry. An ongoing penalty records only the changes after the event.
 - **Decision review.** `src/lib/decision.ts` supplies capped gains and payment rules to previews and resolution. A rejected `NO_GAIN` command leaves the room unchanged. A new request with `confirmNoGain` can proceed only if the full cost is still available. Only new visible action rolls animate. The history and skip control reuse the stored draws.
 - **Practice** runs one decision in an isolated non-final round with a simulated trade partner from another political group. Only a completion flag is saved.
 
 ## Persistence and trust boundary
 
-A game's canonical state is a versioned JSON snapshot. Related teams, sessions, commands, events, completed rounds, alliances and treaty proposals have relational records. Every command, join, removal and round settlement locks its PostgreSQL game row in a transaction. Normalized relationship records and snapshots update atomically. This deliberately serializes a small classroom's game commands and works across Vercel instances. Plain state polls take no lock (see below).
+Each private `rooms/{roomCode}` document holds the teacher UID, teams, device sessions, clock and a compressed JSON snapshot. Compression preserves nested arrays and reduces the size of the event history. The [Firestore document limit](https://firebase.google.com/docs/firestore/quotas#collections_documents_and_fields) is 1 MiB. This design targets small classes with a bounded number of rounds.
 
-Device tokens and team codes are stored as hashes. Country ownership comes from an HTTP-only cookie, never a URL or actor ID. Teacher sessions use Better Auth. State responses contain no credentials. Pending offers, and their declines and cancellations, are visible only to their two parties and the teacher, in both the offer list and the event history (`redactFor` in `src/lib/classroom.ts` decides this for every response). Accepted agreements and game outcomes are public within the room.
+Creating a room atomically reserves its code and creates a random game ID. Transactions update the game, the public version signal and any command receipt together. Requests on the same server queue by document to reduce contention. Firestore transactions also cover requests handled by different servers. Deleting a room removes the receipts and signal in the same transaction.
+
+Device tokens and team codes are stored as hashes. Country ownership comes from an HTTP-only cookie. Teacher sign-in uses Firebase email/password authentication and a seven-day [session cookie](https://firebase.google.com/docs/auth/admin/manage-cookies). The server verifies revocation, the [teacher claim](https://firebase.google.com/docs/auth/admin/custom-claims) and game ownership. State responses contain no credentials. Pending offers, and their declines and cancellations, are visible only to their two parties and the teacher, in both the offer list and the event history (`redactFor` in `src/lib/classroom.ts` decides this for every response). Accepted agreements and game outcomes are public within the room.
 
 Commands carry a request UUID and intended round. Their result is persisted, so replay cannot spend resources twice. The browser retains an interrupted request in session storage and offers a safe retry. On an expired deadline, the next authorized room request settles the round once at the recorded deadline. With every browser offline, settlement is deferred until reconnection; expired orders still cannot execute. No cron or always-running timer is needed.
 
@@ -76,45 +63,38 @@ npm run typecheck
 npm run lint
 npm run format:check   # npm run format fixes what it reports
 npm run build
-# Requires a running, migrated PostgreSQL test database and bootstrapped teacher:
+# Start npm run test:db in another terminal. Use .env.example's settings.
+$env:TEACHER_EMAIL = 'teacher@example.test'
+$env:TEACHER_PASSWORD = 'local-emulator-only'
+npm run teacher:setup
 npx playwright install chromium
 npm run test:e2e
+Remove-Item Env:TEACHER_PASSWORD
 ```
 
-The browser tests use `TEACHER_EMAIL` and `TEACHER_PASSWORD` against an isolated test database. They create and delete rehearsal rooms. Never point them at production. CI runs them against PostgreSQL 17. The native local fixture and CI both support concurrent PostgreSQL connections.
+Playwright uses the demo emulators and creates and deletes rehearsal rooms. The test suite includes a 30-device classroom, simultaneous seat claims, direct security rule checks and live notifications. Historical performance results in [VERIFICATION.md](../VERIFICATION.md) describe the previous database.
 
-## Vercel and Neon
+## Firebase deployment
 
-- Import the repository in Vercel and use the repository root as the project root.
-- Add Neon PostgreSQL using the Vercel Marketplace. Put app and database in nearby regions.
-- Configure `DATABASE_URL`, `BETTER_AUTH_SECRET` (32+ random characters) and `BETTER_AUTH_URL` (the canonical HTTPS deployment URL). Production cookies require HTTPS.
-- Provision a separate database/Neon branch for previews. Never supply production credentials to previews or untrusted pull requests.
-- Run `npm run db:migrate` against the target database as the controlled migration step before promoting a deployment. The normal build generates Prisma Client and builds Next.js; it does not alter production data.
-- Run the teacher bootstrap locally against that database once; remove its password environment variable afterward.
-- Verify `/api/health`, create a rehearsal room, join on two devices, finish a short game, export results and test reconnection before class.
-- Set provider spending limits and review request/database usage during the rehearsal. No hosting account or paid resource is created by repository setup.
+1. In a dedicated Firebase project, register a web app, create a Standard Firestore database in Native mode using the default database ID and enable Authentication's email/password provider. Choose a location near the Next.js server. For a class in Japan, Tokyo is a natural choice.
+2. Review [Firestore rules](../firestore.rules) and publish them to the dedicated project with `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID`. This replaces that project's Firestore rules. The only permitted client operation is reading an individual version document. Private data and writes require the server.
+3. Deploy the Next.js app on a Node.js host such as Vercel. Supply the web app's `NEXT_PUBLIC_FIREBASE_PROJECT_ID` and `NEXT_PUBLIC_FIREBASE_API_KEY` at build and runtime. Omit all three emulator settings. The public key identifies the project. Keep the service account private.
+4. Use [Firebase Admin credentials](https://firebase.google.com/docs/admin/setup) with Firestore and Firebase Authentication access. On Google infrastructure use Application Default Credentials. Elsewhere use a server-only `FIREBASE_SERVICE_ACCOUNT_JSON` secret containing the service account JSON, or `GOOGLE_APPLICATION_CREDENTIALS` pointing to a protected file. Keep previews and automated tests isolated from classroom data.
+5. In a trusted shell, use the same real project settings and server credentials for `npm run teacher:setup`. Remove the local demo settings from the environment and dotenv file for this command. Set `TEACHER_EMAIL` and a unique `TEACHER_PASSWORD` of at least 12 characters, then clear the password after setup. An ordinary Firebase user cannot create classes.
+6. Check `/api/health` over HTTPS. Sign in, join a rehearsal room on two devices, play through a round, export results and test reconnection. Check usage in the Firebase console after rehearsal.
 
 ## Backups and recovery
 
-Enable provider backups with a retention period suited to your course. Before migrations and important classes, take a PostgreSQL custom-format backup using `pg_dump --format=custom --file=classroom.backup` with a direct database connection. Keep this encrypted and outside the repository. The teacher's JSON/CSV exports are useful classroom records but do not include login credentials or device sessions and are **not a full database backup**.
-
-Restore with `pg_restore --no-owner --dbname=<separate-test-database> classroom.backup`, then run a preview deployment against that restored database. Confirm teacher login, game history, round summaries and a rejoining team before declaring recovery successful. Never rehearse restoration into the live database. Restore checks and a live classroom rehearsal remain deployment responsibilities.
-
-## Verification record
-
-See [VERIFICATION.md](../VERIFICATION.md) for the executed checks, workload, results and deployment boundaries. The local backup rehearsal can be repeated with `npx tsx scripts/rehearse-backup.ts` against the native fixture on port 55433 after teacher setup. It creates a completed test game, restores a snapshot into a separate temporary database, checks the restored state and cleans up its own test game/database. Its ignored backup file contains test authentication records and must not be published.
+Use [Firestore scheduled backups](https://firebase.google.com/docs/firestore/backups) for room data. Test recovery into an isolated database. Preserve the corresponding Firebase Authentication accounts and UIDs separately because they identify the teachers who own each room. The CSV and JSON downloads are classroom records. They omit device credentials and sign-in data.
 
 ## Operational notes
 
-`GET /api/health` returns a boolean database health result. Failed API operations log a random correlation identifier and error class, without credentials. The app uses short HTTP polling, so no persistent WebSocket server is needed: every 2.5 seconds while a round runs, every 3 seconds in the lobby, during a pause and in the debrief (so a start or a resume reaches students within about 3 seconds), and every 15 seconds once the game is finished or archived. A page also checks at once when it becomes visible again or the device comes back online. Polling is built to stay cheap as a game grows:
+The browser subscribes to `roomVersions/{gameId}`, which carries only a version number. A change triggers an authenticated request for the viewer's own data. Notifications arriving together are combined. The dashboard also refreshes at deadlines, on reconnect and on return to a visible tab. It checks every 30 seconds while subscribed and falls back to short polling when the listener is unavailable.
 
-- A poll carries a cursor (`since`: game, version, last event, summary count). If the version matches, the server answers `{ unchanged: true }` from a small version-only query and never reads the game state. If it differs, the reply holds only the events and round summaries the client lacks, plus their full totals. The client merges them and falls back to a full download if the totals do not add up (`src/lib/sync.ts`).
-- Polls take no row lock, so they never queue behind each other or behind commands. Only a poll that finds an expired round takes the lock to settle it.
-- Anything a viewer can see must bump `Game.version`: state saves, team joins and team removals do. A new kind of change that skips this would leave clients showing stale data.
-- A command reply already contains the full current room, so the browser uses it instead of fetching again.
-- The public roster returns the joining state, country counts and capacities, plus whether this browser already has a seat. The limit is 600 roster reads per minute per room and address to accommodate classroom networks. Enrollment uses a random browser retry key until confirmation. A valid cookie restores the existing assignment. A lost device can be replaced with a teacher-issued single-use PIN that expires after five minutes.
-
-Archive retains results. Permanent deletion requires typing the room code and removes only the owning teacher's selected game and related records. There is no automatic deletion policy.
+- Requests carry a cursor with the game ID, seat assignment, version, last visible event and summary count. The server returns an unchanged response or the missing history. The client verifies totals and requests a full view if necessary.
+- A command reply contains the current room. Stale replies cannot overwrite newer views.
+- The public roster returns country counts, capacities, joining status and whether this device has a seat. Joining uses a retry key until confirmation. The teacher can issue a five-minute single-use recovery PIN.
+- Archiving retains results. Deletion requires the owning teacher to confirm the room code.
 
 ## Learning interface and tutorial sources
 

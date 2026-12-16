@@ -10,7 +10,6 @@ const eslintConfig = defineConfig([
     ".test-postgres/**",
     "test-results/**",
     "src/generated/**",
-    "prisma/generated/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

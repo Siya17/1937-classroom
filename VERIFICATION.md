@@ -1,4 +1,10 @@
-# Verification — 17 November 2026
+# Firebase verification — 16 December 2026
+
+Local Windows tests used Node.js 24, Next.js 16, Chrome, the Firestore emulator and the Firebase Authentication emulator. All 154 unit tests and 22 classroom Playwright cases passed. Two additional Firebase cases passed in a separate run. They checked the teacher claim, password changes, sign-out, direct database access restrictions, version notifications and room deletion.
+
+The 30-device test used ten teams over nine accelerated rounds. It covered concurrent enrollment, leader transfer, private offers, retries and shared results. With 60 polling clients across two rooms, the local 95th percentile was 3,128 ms. These measurements cover the local emulator setup. A hosted rehearsal and a physical classroom pilot are pending.
+
+## Earlier database verification — 17 November 2026
 
 Verified locally on Windows with Node.js 24, PostgreSQL 18.6, Next.js 16.4.6 and Prisma 7.10.1. CI is configured separately for Node.js 22 and PostgreSQL 17; the hosted CI workflow has not been run from this workspace.
 
